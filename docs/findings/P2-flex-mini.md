@@ -135,3 +135,59 @@ M3 must therefore leave the line out for a trunk and always send it for an acces
 | `switch.port.2.isolation=enabled` | Accepted. With only port 2 isolated, it still reached the router and port 5, so the effect is **not shown yet**. It probably needs two isolated ports. |
 
 **The first inform after a config change is short (657 bytes) and has no `port_table`.** The full one follows about 10 seconds later. Status code must not read that as "no ports".
+
+## 2e and 3a. LED and Identify on the real switch
+
+Matt watched the light. It is blue throughout, because the switch is adopted.
+
+| Sent | Light | Inform |
+|---|---|---|
+| `led_enabled=false` in `mgmt_cfg` | off | config confirmed |
+| `led_enabled=true` | on | config confirmed |
+| `set-locate` | flashing | `locating: true` |
+| `unset-locate` | stops flashing, back to the LED setting | `locating: false` |
+
+Both work.
+
+**Identify also works with the LED set to off:** it flashed, then went dark again when stopped. So the daemon does not need to change the LED setting around Identify.
+
+## 2d. Mirroring on the real switch
+
+**Works,** with the lines UniFi sends: `switch.port.3.opmode=mirror`, `switch.port.3.mirror_port=5`. The WAN cable was moved to port 3 to listen. The laptop on port 5 pinged the router throughout, and lost none of 95 pings.
+
+| Mirror | Heard on port 3 in 8 seconds |
+|---|---|
+| Off | nothing |
+| On | 8 pings from the laptop, 8 replies to it, and one ARP each way |
+| Off again (lines left out) | nothing |
+
+- It copies both directions, and tagged frames keep their tag (200 of 200 on VLAN 30).
+- **The mirror port still accepts traffic coming in.** 200 of 200 frames sent into port 3 reached the router. So a device plugged into it for monitoring is still on the network, and its own traffic gets through.
+
+## 2c. Isolation on the real switch
+
+**Works between isolated ports.** Ports 3 (WAN) and 5 (laptop) were given `isolation=enabled`, with a 60-second undo.
+
+| Path | Normal | Both isolated |
+|---|---|---|
+| Port 3 to port 5 | 700 of 700 | **0 of 700** |
+| Port 5 to port 3 | 300 of 300 | **0 of 300** |
+| Port 3 to router (port 1) | 700 of 700 | 700 of 700 |
+| Router to port 3 | 50 of 50 | 50 of 50 |
+| Port 5 to router | works | 300 of 300; no pings lost |
+
+- **An isolated port is only cut off from other isolated ports.** With port 2 isolated on its own (above), it still reached port 5. The page should say so.
+- Test frames were broadcasts, all on VLAN 1. Isolation between two Flex Minis was not tested, and is not expected: each switch only knows its own ports.
+- Leaving the lines out turned isolation off again.
+
+## 3b. Check-in interval
+
+**The switch ignores the `interval` in a `noop` reply.** Asked for 5, 2 and 1 seconds, it kept checking in every 10.2 seconds each time. Not tested: whether a longer interval is honoured, or what sets the 10 seconds.
+
+It does check in about 1.3 seconds after taking a config, but not after a command such as `set-locate`.
+
+So a change, or Identify, takes up to about 10 seconds to reach the switch, and page data can be that old.
+
+## Bench put back
+
+WAN cable removed at both ends, then `ifup wan`: autostart is on again and there is no link, as before. The switch is on its normal config. The bench daemon is still running from RAM, using 10 MB after about 1 hour 45 minutes.

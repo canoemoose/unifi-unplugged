@@ -410,7 +410,7 @@ The switch then informs to that URL with the default key and adoption continues 
 - **Reconcile, don't restore.** The router's UCI is the desired state. Whenever a switch checks in with a cfgversion that isn't the one last applied (after a reset, a re-adoption, or a swap), the daemon simply pushes the current config again.
 
 ### 6.4 Other commands
-- `noop`: `{"_type":"noop","interval":10,"server_time_in_utc":"<ms>"}`. Default interval 10s; 1–2s while a LuCI detail page is open, if the firmware honours it.
+- `noop`: `{"_type":"noop","interval":10,"server_time_in_utc":"<ms>"}`. Interval 10s. **P2 (28 Dec 2026): the Flex Mini ignores shorter ones,** so it always checks in about every 10 seconds, plus once about 1.3 seconds after taking a config.
 - `setdefault`: factory reset. Snapshot, send `setdefault`, then the switch comes back as a factory device and is re-adopted and reconciled like any other (6.2, 6.3). No separate restore step.
 - `reboot`: `{"_type":"reboot","reboot_type":"soft"}`. Expose in UI.
 - `upgrade`: see 6.4.1.
@@ -451,7 +451,7 @@ Flashes the switch's LED so it can be found in a rack or under a desk, like UniF
 - The daemon stops it automatically after 2 minutes.
 - It doesn't change config or cfgversion, and isn't part of staged changes.
 - Disabled for offline switches.
-- The inform interval drops to 1–2s while identifying, so Stop takes effect quickly.
+- Start and Stop each take up to about 10 seconds to reach a Flex Mini, because it ignores a shorter inform interval (P2, 28 Dec 2026). The button should show "Starting…" and "Stopping…" until `locating` changes. Identify also works with the LED turned off.
 
 ### 6.5 Status parsing
 From the inform JSON payload: identity (`mac`, `serial`, `model`, `version`), `port_table` (link, speed, duplex, rx/tx bytes, packets and errors), uptime, `locating`, the applied `cfgversion`, and where present `mac_table` per port and `lldp_table`. Field names are in unifi-emu's protocol spec. Save a real Flex Mini inform in P2 and check which of these it sends.

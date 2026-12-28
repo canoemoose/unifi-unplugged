@@ -125,18 +125,18 @@ On the router, with `B="/tmp/unplugged/unifi-unplugged cli -socket /tmp/unplugge
 
 For each: send it, check the cfgversion comes back, and check the effect as well as the report.
 
-- [ ] **2a. Green.** Port 2 name, and PVID 20 then back to 1. Does leaving the `pvid` line out reset it to 1?
+- [x] **2a. Green. (Done 28 Dec 2026: PVID works, and leaving the line out makes the port a trunk. The name was only ever accepted as part of a fake-switch capture, not tried on the real one.)** Port 2 name, and PVID 20 then back to 1. Does leaving the `pvid` line out reset it to 1?
 - [x] **2b. Green. (Done 28 Dec 2026 on port 2: `status=disabled` works.)** Port 3 off and on. Try `switch.port.3.status=disabled`, then other forms. The inform's `enable` field and the link light show the result.
-- [ ] **2c. Green.** Isolation on ports 2 and 3: can they reach each other, and the router?
-- [ ] **2d. Green.** Mirror to port 3 (`switch.port.3.opmode=mirror`, `switch.port.3.mirror_port=5`). Move the WAN cable to port 3 to listen, and use port 5 (the laptop) as the source instead of port 2.
-- [ ] **2e. Green.** LED off and on (`led_enabled` in `mgmt_cfg`).
+- [x] **2c. Green. (Done 28 Dec 2026: works, but only between isolated ports.)** Isolation on ports 2 and 3: can they reach each other, and the router?
+- [x] **2d. Green. (Done 28 Dec 2026: works, both directions.)** Mirror to port 3 (`switch.port.3.opmode=mirror`, `switch.port.3.mirror_port=5`). Move the WAN cable to port 3 to listen, and use port 5 (the laptop) as the source instead of port 2.
+- [x] **2e. Green. (Done 28 Dec 2026: works.)** LED off and on (`led_enabled` in `mgmt_cfg`).
 - [ ] **2f. Amber.** An invalid value on port 4. Is it ignored, or does the whole config fail? The daemon stops after 3 tries.
-- [ ] **2g. Green.** Power-cycle the switch. Do the settings survive, and is it still in sync?
+- [x] **2g. Not needed (Matt, 28 Dec 2026): UniFi switches keep their config and run without a controller (spec section 0).** Power-cycle the switch. Do the settings survive, and is it still in sync?
 
 ### 3. Commands
 
-- [ ] **3a. Green.** `set-locate`, then `unset-locate`. Does the LED flash, and does `locating` change?
-- [ ] **3b. Green.** Check-in interval of 5, 2 and 1 seconds. Which are honoured?
+- [x] **3a. Green. (Done 28 Dec 2026: flashes blue, and `locating` changes.)** `set-locate`, then `unset-locate`. Does the LED flash, and does `locating` change?
+- [x] **3b. Green. (Done 28 Dec 2026: none. It stays at about 10 seconds.)** Check-in interval of 5, 2 and 1 seconds. Which are honoured?
 - [ ] **3c. Green.** `reboot`. How long is it away?
 - [ ] **3d. Amber.** Change the inform URL with `inform_url=` in `mgmt_cfg`, to `http://192.168.8.1:8088/inform`, then back. If that does nothing, try `set-adopt` with a `uri`. Does the change survive a power cycle?
 
