@@ -22,7 +22,7 @@
 
   ```
   chmod 755 /tmp/unplugged/unifi-unplugged; chmod 600 /tmp/unplugged/state/devices.json
-  start-stop-daemon -S -b -m -p /tmp/unplugged/pid -x /bin/sh -- -c 'exec /tmp/unplugged/unifi-unplugged daemon -debug -listen 192.168.8.1:8088 -luci http://127.0.0.1:8080 -inform-url http://unifi:8080/inform -state-dir /tmp/unplugged/state -socket /tmp/unplugged/sock -leases "" 2>/tmp/unplugged/daemon.log'
+  start-stop-daemon -S -b -m -p /tmp/unplugged/pid -x /bin/sh -- -c 'exec /tmp/unplugged/unifi-unplugged daemon -debug -bench -listen 192.168.8.1:8088 -luci http://127.0.0.1:8080 -inform-url http://unifi:8080/inform -state-dir /tmp/unplugged/state -socket /tmp/unplugged/sock -leases "" 2>/tmp/unplugged/daemon.log'
   iptables -t nat -I PREROUTING -i br-lan -d 192.168.8.1 -p tcp --dport 8080 -m comment --comment unplugged-p1 -j REDIRECT --to-ports 8088
   ```
 
@@ -52,6 +52,7 @@ Do this in order:
 
 1. With the cable out, turn the WAN connection off: `ifdown wan`. Otherwise it asks its own LAN for an address, which could confuse the router's routing and cut off SSH.
 2. Check that `ubus call network.interface.wan status` says `"up": false` and `"autostart": false`, and that `wan` is not in `br-lan` (that would be a loop).
+   - `ifdown` also switches the port itself off, so it would have no link: `ip link set wan up` (seen 28 Dec 2026). Check that `/proc/sys/net/ipv6/conf/wan/disable_ipv6` is 1, as it already was, or the port could pick up an IPv6 address from its own LAN.
 3. Matt plugs in the cable: Mango 2 WAN to Flex Mini port 2.
 4. Check again straight away, and after a minute, that WAN is still off and has no address. GL's software reacts to cables and may turn it back on. **If it does, unplug the cable first**, then work out why.
 5. At the end: unplug the cable, then `ifup wan`.
@@ -64,24 +65,53 @@ For the isolation test (2c), the two devices can be the WAN port and the laptop,
 
 ## Before the bench: tools to build
 
-- [ ] **Bench commands in the daemon**, only present when it is started with `-bench`:
+- [x] **Bench commands in the daemon**, only present when it is started with `-bench`:
   - send extra `system_cfg` lines with a new cfgversion, with an optional timed undo. It refuses lines for port 1 and `switch.managementvlan`;
   - send one raw command (`set-locate`, `reboot` and so on), but not `upgrade`;
   - set the check-in interval;
   - save decoded informs to a folder.
 
   The timed undo works because the switch still reaches the daemon through port 1. It is a bench aid, not the automatic rollback that spec section 2 rules out.
-- [ ] **`cmd/vlanprobe`**, because the Mango 2 has no `tcpdump` or `arping`. It sends a counted burst of VLAN-tagged test frames, and listens for them and reports the tag. It uses raw frames on a named port (`lan` or `wan`), so no VLANs need setting up on the router.
-- [ ] Tests for both, against the fake switch.
+- [x] **`cmd/vlanprobe`**, because the Mango 2 has no `tcpdump` or `arping`. It sends a counted burst of VLAN-tagged test frames, and listens for them and reports the tag. It uses raw frames on a named port (`lan` or `wan`), so no VLANs need setting up on the router.
+- [x] Tests for both: the bench commands against the fake switch, `vlanprobe` over virtual network cables (the fake switch does not carry traffic).
+
+### Using them (built 28 Dec 2026)
+
+Build from `daemon/`, then copy both to `/tmp/unplugged/` on the router:
+
+```
+for c in unifi-unplugged vlanprobe; do CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -ldflags="-s -w" -o bin/$c-mipsle ./cmd/$c; done
+```
+
+On the router, with `B="/tmp/unplugged/unifi-unplugged cli -socket /tmp/unplugged/sock bench"`:
+
+| To do | Command |
+|---|---|
+| Send settings | `$B config <mac> switch.port.2.pvid=20` |
+| Send with a timed undo | `$B config -undo 60s -undo-line switch.port.5.pvid=1 <mac> switch.port.5.pvid=20` |
+| Back to the normal config | `$B config <mac>` |
+| LED off, or another inform URL | `$B config -mgmt led_enabled=false <mac>` |
+| One command | `$B cmd <mac> set-locate`, or raw JSON in quotes |
+| Check-in interval | `$B interval <mac> 2` (0 is the normal 10 s) |
+| Test 1a | `vlanprobe -send lan -vlan 30`; leave `-vlan` out for the untagged control |
+| Test 1b, 1c | `vlanprobe -send lan -listen wan -vlan 30`, then swap `lan` and `wan` |
+| Mirror test 2d | `vlanprobe -listen wan -all -for 30s` |
+
+- **Each `config` replaces the one before**; it does not add to it.
+- **The undo clock starts when the config is sent**, and the undo goes out at the first check-in after that, so it can be one interval late.
+- **An undo by leaving a line out may not reset the setting**, and the command warns about it. For `pvid` it does (seen 28 Dec 2026): no line means trunk. `-undo-line` with `pvid=1` is not the same, as it makes an access port. Other settings are not known yet.
+- Bench settings are never saved. Restarting the daemon sends the normal config again and **forgets a pending undo**.
+- Stricter than planned: only `switch.port.2` to `.5` and `switch.vlan.*` lines are accepted, and `mirror_port=1` and VLAN ID 1 are refused.
+- Decoded informs go to `/tmp/unplugged/informs`, newest 500 only, with the switch's own key taken out. The log line for each check-in gives the gap since the last one, which answers 3b.
 
 ## Tests
 
 ### 1. Tagged VLANs (first: it decides the port design)
 
-- [ ] **1a. Green. Router to port 5, everything on VLAN 1.** Send 1,000 frames tagged VLAN 30 into port 1. Does port 5's `tx_broadcast` counter rise by about 1,000? Repeat untagged as a control. This shows whether tagged frames get through, but not whether they keep their tag.
-- [ ] **1b. Green. Same, listening on the WAN port, with port 2 on PVID 20.** Does the VLAN 30 burst still reach it, and is it still tagged 30? With the cable out nothing should arrive: check that first.
-- [ ] **1c. Green. The other way, and the tag itself.** The WAN port sends VLAN 30 frames into port 2 while the LAN port listens. Do they arrive still tagged 30? This is the test in spec 6.7.
-- [ ] **1d. Amber. Full-firmware `switch.vlan.*` lines** with `exclude` for VLAN 30 on port 2, then repeat 1b and 1c.
+- [x] **1a. Green. (Done 28 Dec 2026: yes, all 1,000.) Router to port 5, everything on VLAN 1.** Send 1,000 frames tagged VLAN 30 into port 1. Does port 5's `tx_broadcast` counter rise by about 1,000? Repeat untagged as a control. This shows whether tagged frames get through, but not whether they keep their tag.
+- [x] **1b. Green. (Done 28 Dec 2026: no, port 2 on PVID 20 drops VLAN 30.) Same, listening on the WAN port, with port 2 on PVID 20.** Does the VLAN 30 burst still reach it, and is it still tagged 30? With the cable out nothing should arrive: check that first.
+- [x] **1c. Green. (Done 28 Dec 2026: dropped on PVID 20; still tagged 30 with no `pvid` line.) The other way, and the tag itself.** The WAN port sends VLAN 30 frames into port 2 while the LAN port listens. Do they arrive still tagged 30? This is the test in spec 6.7.
+- [x] **1d. Amber. (Done 28 Dec 2026: did nothing, and UniFi does not send these to a Flex Mini.) Full-firmware `switch.vlan.*` lines** with `exclude` for VLAN 30 on port 2, then repeat 1b and 1c.
 
 | Result | Port design (spec 6.7) |
 |---|---|
@@ -96,7 +126,7 @@ For the isolation test (2c), the two devices can be the WAN port and the laptop,
 For each: send it, check the cfgversion comes back, and check the effect as well as the report.
 
 - [ ] **2a. Green.** Port 2 name, and PVID 20 then back to 1. Does leaving the `pvid` line out reset it to 1?
-- [ ] **2b. Green.** Port 3 off and on. Try `switch.port.3.status=disabled`, then other forms. The inform's `enable` field and the link light show the result.
+- [x] **2b. Green. (Done 28 Dec 2026 on port 2: `status=disabled` works.)** Port 3 off and on. Try `switch.port.3.status=disabled`, then other forms. The inform's `enable` field and the link light show the result.
 - [ ] **2c. Green.** Isolation on ports 2 and 3: can they reach each other, and the router?
 - [ ] **2d. Green.** Mirror to port 3 (`switch.port.3.opmode=mirror`, `switch.port.3.mirror_port=5`). Move the WAN cable to port 3 to listen, and use port 5 (the laptop) as the source instead of port 2.
 - [ ] **2e. Green.** LED off and on (`led_enabled` in `mgmt_cfg`).

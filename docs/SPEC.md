@@ -398,8 +398,8 @@ The switch then informs to that URL with the default key and adoption continues 
 
 ### 6.3 Provisioning
 - Build `mgmt_cfg` and `system_cfg` from UCI. For the Flex Mini, the keys (from Flex Direct's builders and its list of keys found in firmware 2.1.6):
-  - `switch.port.N.name`, `switch.port.N.opmode` (`switch` or `mirror`), `switch.port.N.mirror_port`, `switch.port.N.pvid` (Flex Direct omits it when the VLAN is 1);
-  - `switch.port.N.isolation`, `switch.port.N.status` (port on/off): present in the firmware, value formats to be confirmed in P2;
+  - `switch.port.N.name`, `switch.port.N.opmode` (`switch` or `mirror`), `switch.port.N.mirror_port`, `switch.port.N.pvid` (left out for a trunk, always sent for an access port, see 6.7);
+  - `switch.port.N.isolation`, `switch.port.N.status` (port on/off): `isolation=enabled`, `status=disabled`, and no line for the normal state. Seen from UniFi Network 10.6.111 on 28 Dec 2026; `status` also works on the real switch;
   - also present, unused in v1: `autoneg`, `speed`, `duplex`, `flowctrl`, `stormctrl.{bcast,mcast,ucast}`, `egress_rate_limit_kbps`;
   - `switch.managementvlan`, `switch.jumboframes`, `switch.mtu`;
   - a fixed preamble of network, DHCP client and NTP lines, as in Flex Direct's `defaultSystemConfig`. Set the NTP server lines to the router rather than Ubiquiti's pool (5.8).
@@ -492,7 +492,16 @@ Tests, with the switch adopted (by Flex Direct or the early daemon):
 1. Port 2 on PVID 20, port 1 on PVID 1. Send frames tagged VLAN 30 into port 2; see whether they leave port 1 still tagged.
 2. Add `switch.vlan.*` lines with `exclude` for VLAN 30 on port 2, re-apply, repeat.
 
-The mockups currently show the third row. If the first row is confirmed, the port cards lose the toggle and the "Carries all VLANs" warning, and "Native VLAN (+ all tagged)" becomes plain "VLAN".
+**Decided (Matt, 28 Dec 2026): keep the Access/Trunk choice, with these two types only.**
+
+| Type | Lines sent | What the port carries |
+|---|---|---|
+| **Access** | `switch.port.N.pvid=<VLAN>`, always, including `pvid=1` | That VLAN untagged. Other tags are dropped both ways. |
+| **Trunk** | no `pvid` line | VLAN 1 untagged and every other VLAN tagged. Nothing to choose. |
+
+The router's port must stay a trunk, so it never gets a `pvid` line. P2 test 1 showed this on the real switch, and UniFi Network 10.6.111 sends the same lines. It refuses a trunk with another untagged VLAN or with a VLAN left out on this model, so those are not offered here either. None of the three rows above was right. See `docs/findings/P2-flex-mini.md`.
+
+The mockups already show an Access/Trunk toggle, so it stays. Their choice of native VLAN on a trunk goes, because it is always VLAN 1.
 
 ## 7. Networking and security
 - Bind the inform listener and TLS client to the configured switch-facing interface only (6.2.2). Never listen on WAN.
