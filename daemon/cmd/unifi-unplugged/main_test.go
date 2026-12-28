@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -233,5 +236,31 @@ func TestSecondDaemonIsRefused(t *testing.T) {
 	}
 	if _, err := r.Status(); err != nil {
 		t.Errorf("the first daemon stopped answering: %v", err)
+	}
+}
+
+// LuCI and a switch share the port, as they will on GL firmware.
+func TestEndToEndSharedWithLuCI(t *testing.T) {
+	luci := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "LuCI "+r.URL.Path) }))
+	defer luci.Close()
+	r := newRig(t)
+	r.start("-auto-adopt", mac1, "-luci", luci.URL)
+	r.fleet(mac1)
+	r.waitFor(mac1, controller.InSync)
+	resp, err := http.Get("http://" + r.addr + "/cgi-bin/luci/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if b, _ := io.ReadAll(resp.Body); string(b) != "LuCI /cgi-bin/luci/" {
+		t.Errorf("got %q", b)
+	}
+}
+
+func TestLuCILoopIsRefused(t *testing.T) {
+	d := t.TempDir()
+	err := daemon(context.Background(), []string{"-listen", "127.0.0.1:8080", "-luci", "http://127.0.0.1:8080", "-state-dir", d, "-socket", filepath.Join(d, "sock"), "-leases", ""})
+	if err == nil || !strings.Contains(err.Error(), "circles") {
+		t.Errorf("got %v", err)
 	}
 }

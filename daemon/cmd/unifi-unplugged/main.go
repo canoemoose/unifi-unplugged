@@ -21,6 +21,7 @@ import (
 	"unifi-unplugged/daemon/internal/controller"
 	"unifi-unplugged/daemon/internal/fallback"
 	"unifi-unplugged/daemon/internal/flexmini"
+	"unifi-unplugged/daemon/internal/luciproxy"
 	"unifi-unplugged/daemon/internal/store"
 )
 
@@ -64,6 +65,7 @@ func daemon(ctx context.Context, args []string) error {
 	stateDir := fs.String("state-dir", app.StateDir(), "folder for keys and state")
 	socket := fs.String("socket", app.Socket(), "control socket")
 	leases := fs.String("leases", "/tmp/dhcp.leases", "DHCP lease file for the port 22 fallback; empty turns it off")
+	luci := fs.String("luci", "", "pass everything except informs on to LuCI here, e.g. http://127.0.0.1:8080; empty turns it off")
 	debug := fs.Bool("debug", false, "log ignored requests too")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -92,6 +94,15 @@ func daemon(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	var handler http.Handler = c
+	if *luci != "" {
+		if strings.TrimSuffix(strings.TrimPrefix(*luci, "http://"), "/") == *listen {
+			return fmt.Errorf("-luci and -listen are both %s: requests would go round in circles", *listen)
+		}
+		if handler, err = luciproxy.Handler(c, *luci, log); err != nil {
+			return err
+		}
+	}
 	il, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err
@@ -115,7 +126,7 @@ func daemon(ctx context.Context, args []string) error {
 	timeouts := func(h http.Handler) *http.Server {
 		return &http.Server{Handler: h, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
 	}
-	inform, ctl := timeouts(c), timeouts(control.Handler(c))
+	inform, ctl := timeouts(handler), timeouts(control.Handler(c))
 	failed := make(chan error, 2)
 	go func() { failed <- inform.Serve(il) }()
 	go func() { failed <- ctl.Serve(cl) }()
