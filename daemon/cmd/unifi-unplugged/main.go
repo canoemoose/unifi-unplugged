@@ -21,6 +21,7 @@ import (
 	"unifi-unplugged/daemon/internal/controller"
 	"unifi-unplugged/daemon/internal/fallback"
 	"unifi-unplugged/daemon/internal/flexmini"
+	"unifi-unplugged/daemon/internal/informdir"
 	"unifi-unplugged/daemon/internal/luciproxy"
 	"unifi-unplugged/daemon/internal/store"
 )
@@ -30,7 +31,8 @@ func usage() error {
   %[1]s daemon [flags]            run the controller (-h lists the flags)
   %[1]s cli status                list switches
   %[1]s cli adopt <mac>           adopt a waiting switch
-  %[1]s cli forget [-force] <mac> drop a switch and its key`, app.Name)
+  %[1]s cli forget [-force] <mac> drop a switch and its key
+  %[1]s cli bench ...             bench tests, if the daemon was started with -bench`, app.Name)
 }
 
 func main() {
@@ -67,6 +69,8 @@ func daemon(ctx context.Context, args []string) error {
 	leases := fs.String("leases", "/tmp/dhcp.leases", "DHCP lease file for the port 22 fallback; empty turns it off")
 	luci := fs.String("luci", "", "pass everything except informs on to LuCI here, e.g. http://127.0.0.1:8080; empty turns it off")
 	debug := fs.Bool("debug", false, "log ignored requests too")
+	bench := fs.Bool("bench", false, "allow the bench commands (raw config and commands): tests only")
+	benchDir := fs.String("bench-dir", "/tmp/unplugged/informs", "with -bench, folder for decoded informs; empty turns saving off")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -87,8 +91,16 @@ func daemon(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	var onInform func(string, []byte)
+	if *bench && *benchDir != "" {
+		d, err := informdir.Open(*benchDir, log)
+		if err != nil {
+			return err
+		}
+		onInform = d.Save
+	}
 	c, err := controller.New(controller.Config{
-		Store: st, InformURL: *informURL, Log: log,
+		Store: st, InformURL: *informURL, Log: log, OnInform: onInform,
 		AutoAdopt: strings.FieldsFunc(*auto, func(r rune) bool { return r == ',' || r == ' ' }),
 	})
 	if err != nil {
@@ -126,11 +138,15 @@ func daemon(ctx context.Context, args []string) error {
 	timeouts := func(h http.Handler) *http.Server {
 		return &http.Server{Handler: h, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
 	}
-	inform, ctl := timeouts(handler), timeouts(control.Handler(c))
+	inform, ctl := timeouts(handler), timeouts(control.Handler(c, *bench))
 	failed := make(chan error, 2)
 	go func() { failed <- inform.Serve(il) }()
 	go func() { failed <- ctl.Serve(cl) }()
 	log.Info("listening", "inform", il.Addr().String(), "inform_url", *informURL, "state", *stateDir)
+
+	if *bench {
+		log.Warn("bench commands are on: for tests only", "informs", *benchDir)
+	}
 
 	select {
 	case err = <-failed:
@@ -177,6 +193,8 @@ func cli(args []string) error {
 		}
 		fmt.Println("adopting: it takes the switch a few check-ins, see status")
 		return nil
+	case cmd == "bench":
+		return benchCLI(c, rest)
 	case cmd == "forget":
 		ff := flag.NewFlagSet("forget", flag.ContinueOnError)
 		force := ff.Bool("force", false, "forget it even though it is online")

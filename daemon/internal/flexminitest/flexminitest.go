@@ -34,6 +34,10 @@ type Switch struct {
 
 	// SystemCfg is the last system_cfg received.
 	SystemCfg string
+	// MgmtCfg is the last mgmt_cfg received.
+	MgmtCfg string
+	// Reply is the last reply received, as JSON.
+	Reply string
 	// KeepCfg makes it ignore config, like a switch that rejects it.
 	KeepCfg bool
 	lastCfg string
@@ -100,6 +104,7 @@ func (f *Switch) Receive(reply []byte) string {
 	var r struct {
 		Type      string `json:"_type"`
 		SystemCfg string `json:"system_cfg"`
+		MgmtCfg   string `json:"mgmt_cfg"`
 	}
 	if err := json.Unmarshal(p.Payload, &r); err != nil {
 		f.t.Errorf("bad reply JSON: %v", err)
@@ -107,6 +112,10 @@ func (f *Switch) Receive(reply []byte) string {
 	if r.SystemCfg != "" {
 		f.SystemCfg = r.SystemCfg
 	}
+	if r.MgmtCfg != "" {
+		f.MgmtCfg = r.MgmtCfg
+	}
+	f.Reply = string(p.Payload)
 	f.s.Apply(time.Now(), p.Payload)
 	return r.Type
 }

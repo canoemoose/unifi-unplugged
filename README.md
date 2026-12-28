@@ -14,7 +14,7 @@ You need Go 1.27.4 or later (an older Go 1.21+ downloads it by itself). From `da
 go test ./...
 ```
 
-That one command runs everything, including adoptions of fake switches. No hardware or network is needed.
+That one command runs everything, including adoptions of fake switches. No hardware or network is needed. The `vlanprobe` socket test uses virtual cables; it skips itself where Linux user namespaces or the `ip` command are missing.
 
 Build for the Mango 2 (the result goes in `daemon/bin/`, which git ignores):
 
@@ -33,7 +33,7 @@ unifi-unplugged cli forget <mac>
 
 The router must answer the name `unifi` with its own address. On GL.iNet firmware LuCI already uses port 8080, so listen on another port, redirect LAN traffic for 8080 to it, and add `-luci http://127.0.0.1:8080` so LuCI still works (spec 6.2.1). `daemon -h` lists the other settings.
 
-`cmd/informlog` (logs what a switch sends) and `cmd/handoff` (sends the port 22 message) are bench tools.
+`cmd/informlog` (logs what a switch sends), `cmd/handoff` (sends the port 22 message) and `cmd/vlanprobe` (sends VLAN-tagged test frames and reports what arrives) are bench tools. The daemon also has bench commands, off unless it is started with `-bench`. `docs/p2-scope.md` shows how to use them.
 
 ## Layout
 

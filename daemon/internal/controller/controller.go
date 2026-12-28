@@ -63,6 +63,9 @@ type Config struct {
 	AutoAdopt []string
 	Log       *slog.Logger
 	Now       func() time.Time // for tests; nil means time.Now
+	// OnInform, if set, gets every decoded inform, with the keys taken out. It
+	// must not call the Controller.
+	OnInform func(mac string, payload []byte)
 }
 
 type device struct {
@@ -76,6 +79,8 @@ type device struct {
 	inSync   bool
 	sends    int  // times the config was sent without being confirmed
 	failed   bool // gave up sending
+
+	bench benchState
 }
 
 // Controller is safe for concurrent use.
@@ -170,6 +175,7 @@ func (c *Controller) startAdoption(d *device) error {
 		d.stored, d.Adopted, d.reset = true, false, false
 		d.Key, d.CfgVersion = randomHex(16), randomHex(8)
 		d.inSync, d.failed, d.sends = false, false, 0
+		d.bench = benchState{}
 	})
 	if err == nil {
 		c.cfg.Log.Info("adopting", "mac", d.MAC, "model", d.Model)
@@ -230,6 +236,9 @@ func (c *Controller) Inform(packet []byte) []byte {
 
 	c.devices[mac] = d
 	d.seen, d.lastSeen, d.otherKey = true, c.cfg.Now(), false
+	if c.cfg.OnInform != nil {
+		c.cfg.OnInform(mac, withoutKeys(d, msg.Payload))
+	}
 	var reply map[string]any
 	if msg.Key == wire.DefaultKey {
 		reply = c.onDefaultKey(d, b)
@@ -318,29 +327,32 @@ func (c *Controller) onOwnKey(d *device, b informBody, key string) map[string]an
 	}
 	d.reset = false
 
-	noop := map[string]any{"_type": "noop", "interval": int(noopInterval.Seconds())}
-	if b.CfgVersion == d.CfgVersion {
+	c.benchUndoIfDue(d)
+	want := d.wantVersion()
+	if b.CfgVersion == want {
 		if !d.inSync {
-			c.cfg.Log.Info("adopted and in sync", "mac", d.MAC, "cfgversion", d.CfgVersion)
+			c.cfg.Log.Info("adopted and in sync", "mac", d.MAC, "cfgversion", want)
 		}
 		d.inSync, d.sends, d.failed = true, 0, false
-		return noop
+		return c.idleReply(d)
 	}
 	d.inSync = false
 	if d.sends >= maxSends {
 		if !d.failed {
-			c.cfg.Log.Warn("switch did not confirm its config", "mac", d.MAC, "reported", b.CfgVersion, "want", d.CfgVersion)
+			c.cfg.Log.Warn("switch did not confirm its config", "mac", d.MAC, "reported", b.CfgVersion, "want", want)
 		}
 		d.failed = true
-		return noop
+		return c.idleReply(d)
 	}
 	d.sends++
-	c.cfg.Log.Info("sending config", "mac", d.MAC, "cfgversion", d.CfgVersion, "attempt", d.sends)
+	c.cfg.Log.Info("sending config", "mac", d.MAC, "cfgversion", want, "attempt", d.sends)
+	c.benchSent(d)
+	system, mgmt := d.benchConfigText(flexmini.SystemConfig(c.host), flexmini.MgmtConfig(want, c.cfg.InformURL, ""))
 	return map[string]any{
 		"_type":      "setparam",
-		"cfgversion": d.CfgVersion,
-		"system_cfg": flexmini.SystemConfig(c.host),
-		"mgmt_cfg":   flexmini.MgmtConfig(d.CfgVersion, c.cfg.InformURL, ""),
+		"cfgversion": want,
+		"system_cfg": system,
+		"mgmt_cfg":   mgmt,
 	}
 }
 

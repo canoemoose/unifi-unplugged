@@ -14,7 +14,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 | `docs/SPEC.md` | The design. Source of truth for scope and behaviour. |
 | `docs/mockups/` | Screen images of the planned LuCI pages, plus their source under `source/`. |
 | `docs/findings/` | What hardware checks actually showed. One file per check. |
-| `daemon/` | Go module: the controller and two bench tools. |
+| `daemon/` | Go module: the controller and three bench tools. |
 | `luci/`, `openwrt/` | Later milestones. Don't create them early. |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |
 | `test/captures/raw/` | Unscrubbed captures. Git-ignored. Never commit. |

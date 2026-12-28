@@ -19,12 +19,20 @@ import (
 )
 
 type request struct {
-	MAC   string `json:"mac"`
-	Force bool   `json:"force,omitempty"`
+	MAC     string          `json:"mac"`
+	Force   bool            `json:"force,omitempty"`
+	Command json.RawMessage `json:"command,omitempty"`
+	Seconds int             `json:"seconds,omitempty"`
 }
 
-// Handler serves the control methods.
-func Handler(c *controller.Controller) http.Handler {
+type benchRequest struct {
+	MAC    string                 `json:"mac"`
+	Change controller.BenchChange `json:"change"`
+}
+
+// Handler serves the control methods. The bench ones are only there if bench
+// is set.
+func Handler(c *controller.Controller, bench bool) http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -44,6 +52,24 @@ func Handler(c *controller.Controller) http.Handler {
 	}
 	m.HandleFunc("POST /adopt", action(func(q request) error { return c.Adopt(q.MAC) }))
 	m.HandleFunc("POST /forget", action(func(q request) error { return c.Forget(q.MAC, q.Force) }))
+	if bench {
+		m.HandleFunc("POST /bench/config", func(w http.ResponseWriter, r *http.Request) {
+			var q benchRequest
+			err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&q)
+			var leftOut []string
+			if err == nil {
+				leftOut, err = c.BenchConfig(q.MAC, q.Change)
+			}
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(leftOut)
+		})
+		m.HandleFunc("POST /bench/cmd", action(func(q request) error { return c.BenchCommand(q.MAC, q.Command) }))
+		m.HandleFunc("POST /bench/interval", action(func(q request) error { return c.BenchInterval(q.MAC, q.Seconds) }))
+	}
 	return m
 }
 
@@ -103,6 +129,9 @@ func (c *Client) do(method, path string, in, out any) error {
 		return fmt.Errorf("is the daemon running? %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound && strings.HasPrefix(path, "/bench/") {
+		return errors.New("bench commands need the daemon to be started with -bench")
+	}
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return errors.New(strings.TrimSpace(string(b)))
@@ -126,4 +155,20 @@ func (c *Client) Adopt(mac string) error {
 // Forget drops a switch and its key.
 func (c *Client) Forget(mac string, force bool) error {
 	return c.do(http.MethodPost, "/forget", request{MAC: mac, Force: force}, nil)
+}
+
+// BenchConfig sends a trial config. It returns the lines an undo leaves out.
+func (c *Client) BenchConfig(mac string, ch controller.BenchChange) (leftOut []string, err error) {
+	err = c.do(http.MethodPost, "/bench/config", benchRequest{mac, ch}, &leftOut)
+	return leftOut, err
+}
+
+// BenchCommand sends one raw reply.
+func (c *Client) BenchCommand(mac string, command json.RawMessage) error {
+	return c.do(http.MethodPost, "/bench/cmd", request{MAC: mac, Command: command}, nil)
+}
+
+// BenchInterval sets the check-in interval.
+func (c *Client) BenchInterval(mac string, seconds int) error {
+	return c.do(http.MethodPost, "/bench/interval", request{MAC: mac, Seconds: seconds}, nil)
 }

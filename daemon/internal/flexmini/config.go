@@ -62,3 +62,21 @@ func SystemConfig(ntpServer string) string {
 		fmt.Sprintf("ntpclient.1.server=%s", ntpServer),
 	}, "\n") + "\n"
 }
+
+// Override returns cfg with each key=value line put in place of the one that
+// has the same key, or added at the end.
+func Override(cfg string, lines []string) string {
+	out := strings.Split(strings.TrimSuffix(cfg, "\n"), "\n")
+next:
+	for _, l := range lines {
+		k, _, _ := strings.Cut(l, "=")
+		for i := range out {
+			if strings.HasPrefix(out[i], k+"=") {
+				out[i] = l
+				continue next
+			}
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n") + "\n"
+}
