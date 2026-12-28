@@ -84,8 +84,8 @@ These were raised and judged no worse than the plain unmanaged switches the kit 
 | Stock OpenWrt 25.12+ | 25.12 | `.apk` | `mipsel_24kc` initially, any later | Mango 2 not yet supported upstream (unmerged PR), so test on another MT7621 device or in a VM. fw4/nftables. |
 
 Resource budget on the Mango 2 (128MB RAM, 128MB NAND):
-- daemon RSS < 15MB;
-- installed size < 10MB;
+- daemon RSS < 15MB (28 Dec 2026, M2 with one switch: 6.8MB);
+- installed size < 10MB (28 Dec 2026, M2 binary: 8.3MB uncompressed, so there is about 1.7MB left);
 - flash writes only on config/state change (no periodic writes).
 
 ## 4. Prior art and reuse
@@ -348,7 +348,7 @@ Use unifi-emu's `inform` package (`packet.go`, `crypto.go`) rather than writing 
 
 The package is written for a device, which encodes requests and decodes replies. A controller does the reverse with the same packet format. Confirm in M1 that its exported functions cover both directions; if not, add a thin wrapper here and offer it upstream. Flex Direct sends replies uncompressed with GCM and refuses snappy; do the same for the Flex Mini driver.
 
-**Seen on 28 Dec 2026 (P0/P1):** `Decode` reads real Flex Mini informs, so no wrapper is needed for requests. The switch sends header version 0, no compression, and either GCM or CBC: a factory switch that keeps getting 404 alternates the two, so accept both. unifi-emu's encoders always use zlib, so uncompressed replies would need a small encoder of our own; whether the switch accepts zlib is untested.
+**Seen on 28 Dec 2026 (P0/P1):** `Decode` reads real Flex Mini informs, so no wrapper is needed for requests. The switch sends header version 0, no compression, and either GCM or CBC: a factory switch that keeps getting 404 alternates the two, so accept both. unifi-emu's encoders always use zlib, so `internal/wire` has a small encoder for uncompressed replies, which the real switch accepts. Whether it accepts zlib is untested. `internal/wire` also refuses unencrypted packets, which `Decode` would accept under any key.
 
 Add golden-file tests from real Flex Mini packets once P2 has captured some.
 
@@ -554,7 +554,7 @@ The project will be public on GitHub.
 ## 10. Test devices
 No simulator is written from scratch.
 - **unifi-emu** provides the fake devices: as a Go library in unit and integration tests, and as a container in CI. Its fleet includes a `USMINI`. This covers inform, adoption over inform, key handling, cfgversion confirmation, commands, the pretended upgrade and reboot, and multi-switch.
-- **A small Flex Mini shim** in `test/flexmini` adds what unifi-emu's generic device doesn't have: the TLS listener on port 22 that accepts the adopt message (Path B), and a check that the `system_cfg` it's sent contains only keys the Flex Mini firmware knows (6.3). Offer the port-22 behaviour upstream to unifi-emu if P1 confirms it's real.
+- **A small Flex Mini shim** in `daemon/internal/flexminitest` (moved from `test/flexmini` on 28 Dec 2026, because Go only lets the daemon's own module use its internal packages) adds what unifi-emu's generic device doesn't have: the TLS listener on port 22 that accepts the adopt message (Path B), and a check that the `system_cfg` it's sent contains only keys the Flex Mini firmware knows (6.3). Offer the port-22 behaviour upstream to unifi-emu if P1 confirms it's real.
 - **dragoman's simulated switch** is a second device for the v2 driver.
 - The LuCI UI is developed on a PC against the daemon plus unifi-emu.
 - Real Flex Mini informs and replies captured in P2 become golden files (scrubbed, 9.1).
@@ -635,8 +635,8 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 ## 14. Milestones
 (v2 multi-model work comes after M9 and needs its own test switch; see 5.7.)
 
-1. **M1 — foundations:** unifi-emu wired in as codec and test fleet; the controller answers a fake device's informs (404 while waiting).
-2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed.
+1. **M1 — foundations:** unifi-emu wired in as codec and test fleet; the controller answers a fake device's informs (404 while waiting). **Done 28 Dec 2026.**
+2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/findings/M2-real-adoption.md`).
 3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots.
 4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, dual-SDK CI; runs headless on the Mango 2.
 5. **M5 — VLAN read-through (5.5.1–5.5.2)** and LuCI UI.
@@ -670,7 +670,7 @@ Answered by P0 on 28 Dec 2026 (9: DSA, Bootstrap theme, LuCI on 8080; 10: a dhcp
 Needs a decision:
 - LuCI holds 8080 on GL firmware and Path A needs it (6.2.1). Permanent LAN-only redirect, move LuCI, or Path B with another port?
 
-Desk work before M1 (11: yes; 12: 7.0 MB for `informlog`, of which unifi-emu is about 0.26 MB):
+Desk work before M1 (11: yes; 12: 8.3 MB for the M2 daemon; unifi-emu's `inform` package is about 0.26 MB of that):
 11. Do unifi-emu's exported `inform` functions cover the controller's direction (decode requests, encode replies)?
 12. Binary size on the Mango 2 with unifi-emu linked in.
 13. Check the licences of unifi-openwrt and OpenInform before reusing anything from them.

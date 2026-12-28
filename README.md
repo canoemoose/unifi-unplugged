@@ -2,11 +2,43 @@
 
 A lightweight controller for UniFi switches that runs on an OpenWrt router, for kits that work with no internet.
 
-**Status:** pre-build. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
+**Status:** early development. The daemon can adopt a USW-Flex-Mini (milestones M1 and M2); there is no port config, web page or package yet. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
 
 UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
 
+## Build and test
+
+You need Go 1.27.4 or later (an older Go 1.21+ downloads it by itself). From `daemon/`:
+
+```
+go test ./...
+```
+
+That one command runs everything, including adoptions of fake switches. No hardware or network is needed.
+
+Build for the Mango 2 (the result goes in `daemon/bin/`, which git ignores):
+
+```
+CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -ldflags="-s -w" -o bin/unifi-unplugged-mipsle ./cmd/unifi-unplugged
+```
+
+## Run
+
+```
+unifi-unplugged daemon -listen 192.168.8.1:8080
+unifi-unplugged cli status
+unifi-unplugged cli adopt <mac>
+unifi-unplugged cli forget <mac>
+```
+
+The router must answer the name `unifi` with its own address. On GL.iNet firmware LuCI already uses port 8080: see spec 6.2.1. `daemon -h` lists the other settings.
+
+`cmd/informlog` (logs what a switch sends) and `cmd/handoff` (sends the port 22 message) are bench tools.
+
 ## Layout
+
+- `daemon/`: the controller, in Go
+- `test/golden/`: scrubbed real packets used by the tests
 
 - `brief.md`: the current task for Claude Code
 - `CLAUDE.md`: project conventions

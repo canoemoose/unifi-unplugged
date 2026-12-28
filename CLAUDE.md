@@ -14,7 +14,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 | `docs/SPEC.md` | The design. Source of truth for scope and behaviour. |
 | `docs/mockups/` | Screen images of the planned LuCI pages, plus their source under `source/`. |
 | `docs/findings/` | What hardware checks actually showed. One file per check. |
-| `daemon/` | Go module (created in the first session). |
+| `daemon/` | Go module: the controller and two bench tools. |
 | `luci/`, `openwrt/` | Later milestones. Don't create them early. |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |
 | `test/captures/raw/` | Unscrubbed captures. Git-ignored. Never commit. |
@@ -36,6 +36,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 ## Technical conventions
 
 - **Daemon:** Go, one static binary, `CGO_ENABLED=0`. Cross-compile for the Mango 2 with `GOOS=linux GOARCH=mipsle GOMIPS=softfloat` (confirm the architecture on the device first).
+- **Tests:** Go's built-in runner, because it needs nothing extra installed. Run `go test ./...` in `daemon/`.
 - **Web UI:** LuCI client-side views in plain JavaScript. No TypeScript, no build step, no Lua/CBI.
 - **No Python** anywhere in the build, tests or tooling. Use Go or shell.
 - **No Docker requirement.** The OpenWrt SDKs run directly in WSL or in CI.
