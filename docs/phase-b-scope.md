@@ -29,7 +29,7 @@
 
 ## Open questions
 
-- Permanent answer for port 8080 on GL firmware (spec 16). Not needed for Phase B.
+- None. Port 8080 on GL firmware was settled afterwards: see spec 6.2.1.
 
 ## Assumptions made
 

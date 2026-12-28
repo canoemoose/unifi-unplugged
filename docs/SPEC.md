@@ -85,7 +85,7 @@ These were raised and judged no worse than the plain unmanaged switches the kit 
 
 Resource budget on the Mango 2 (128MB RAM, 128MB NAND):
 - daemon RSS < 15MB (28 Dec 2026, M2 with one switch: 6.8MB);
-- installed size < 10MB (28 Dec 2026, M2 binary: 8.3MB uncompressed, so there is about 1.7MB left);
+- installed size < 10MB (28 Dec 2026, M2 binary: 8.4MB uncompressed with the LuCI pass-through, so there is about 1.6MB left);
 - flash writes only on config/state change (no periodic writes).
 
 ## 4. Prior art and reuse
@@ -388,7 +388,7 @@ The switch then informs to that URL with the default key and adoption continues 
 - The name is plain `unifi` on purpose. It's the name factory switches already look for, so one record serves both this and Path A adoption (6.2). And it keeps the project's own name out of anything stored on a switch, so the project could be renamed without touching adopted switches.
 - **P1 (28 Dec 2026): it resolves names,** looking up plain `unifi` before check-ins, both in factory state and while adopted by its previous controller. The original check, for the record: check the switch resolves names when informing (its factory default `http://unifi:8080/inform` suggests it does). If it doesn't, fall back to the IP and warn in Settings whenever the LAN address differs from the one the switches hold.
 - **Changing the port or name later:** the daemon first sends the new URL to every online switch, waits for each to check in on the new URL, then switches over. How the URL is sent to an adopted Flex Mini is to be confirmed in P2: Flex Direct puts `inform_url=` in `mgmt_cfg`; the general protocol also has a `set-adopt` command with a `uri` field. It listens on both old and new ports for 10 minutes. Switches that were offline need re-adopting, and the UI says which.
-- **Port:** Path A adoption only works on 8080, the port factory switches look for, so 8080 is the default and P0 checks it's free on the LAN side. If it isn't, another port can be used, but then every new switch needs the Path B handoff. **P0 (28 Dec 2026): it isn't free on GL firmware 4.11.2.** LuCI's `uhttpd` holds 8080 on all addresses. P1 used a temporary LAN-only redirect from 8080 to 8088. The permanent answer is **undecided** (section 16).
+- **Port:** Path A adoption only works on 8080, the port factory switches look for, so 8080 is the default and P0 checks it's free on the LAN side. If it isn't, another port can be used, but then every new switch needs the Path B handoff. **P0 (28 Dec 2026): it isn't free on GL firmware 4.11.2.** LuCI's `uhttpd` holds 8080 on all addresses. **Decision (28 Dec 2026):** on GL firmware a LAN-only firewall redirect sends 8080 to the daemon's own port. The daemon answers `/inform` and passes everything else through to LuCI at `127.0.0.1:8080` (`daemon -luci`), so GL's Advanced Settings button, which opens `http://<router>:8080/cgi-bin/luci/`, still works. GL's and LuCI's own settings aren't touched. The redirect must exist only while the daemon runs (M4), with automatic restart and a health check, because a frozen daemon would take LuCI on 8080 with it. Rejected: sending browsers to port 80 (LuCI's login page loads there, but its pages then fail with "No related RPC reply", because GL's web server has no `/ubus/`) or to 8443 (expired self-signed certificate). See `docs/findings/P0-mango2.md`.
 
 #### 6.2.2 Which VLAN adoption happens on
 - A factory switch has no VLAN config, so it sits untagged in whatever VLAN the port it's plugged into gives it, and takes a DHCP lease there.
@@ -667,8 +667,8 @@ Answered by P0 on 28 Dec 2026 (9: DSA, Bootstrap theme, LuCI on 8080; 10: a dhcp
 9. GL firmware: DSA or swconfig on the LAN port; LuCI theme; what's on port 8080.
 10. Does the GL UI revert UCI network/firewall/dhcp changes made outside it?
 
-Needs a decision:
-- LuCI holds 8080 on GL firmware and Path A needs it (6.2.1). Permanent LAN-only redirect, move LuCI, or Path B with another port?
+To check in M4:
+- Does the GL UI keep a firewall redirect added through UCI when it changes firewall settings? (6.2.1)
 
 Desk work before M1 (11: yes; 12: 8.3 MB for the M2 daemon; unifi-emu's `inform` package is about 0.26 MB of that):
 11. Do unifi-emu's exported `inform` functions cover the controller's direction (decode requests, encode replies)?

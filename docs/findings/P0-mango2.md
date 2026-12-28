@@ -27,9 +27,21 @@ One recursive search I ran for references to port 8080 hung on the router and wa
 
 Also seen: the adopted Flex Mini holds a DHCP lease with the hostname `USW-Flex-Mini`, and passes traffic between its ports. The factory-state answer to that belongs in P1.
 
+### Ways to reach LuCI (checked later on 28 Dec 2026)
+
+| Address | Result |
+|---|---|
+| `http://192.168.8.1:8080/cgi-bin/luci/` | Works. This is what GL's Advanced Settings button opens. |
+| `http://192.168.8.1/cgi-bin/luci` | The login page loads, then "Error: No related RPC reply". LuCI tries `/ubus/`, and GL's nginx answers with its home page instead of an error. |
+| `https://192.168.8.1:8443/cgi-bin/luci/` | Works with command-line tools. The certificate is self-signed and expired on 8 Apr 2025, so browsers warn. Plain `http://` on this port hangs. |
+
+GL's `/usr/bin/init_luci.sh` sets `uhttpd` to 8080 and 8443, so a LuCI port changed by hand would probably be put back.
+
+**Sharing 8080, tested the same day:** the daemon ran on 8088 with `-luci http://127.0.0.1:8080` and the P1 redirect. Matt opened LuCI from GL's button, logged in and used it normally, while the adopted Flex Mini stayed managed on the same port.
+
 ## Outcome
 
-- Path A needs port 8080, so the clash with LuCI needs a design decision (spec 6.2.1, 8).
+- Path A needs port 8080, so the clash with LuCI needed a design decision, made in spec 6.2.1.
 - The GL web UI kept a hand-added dnsmasq entry in `/etc/config/dhcp` when the LAN lease time was changed (details in `P1-adoption-path.md`).
 
 ## Command output

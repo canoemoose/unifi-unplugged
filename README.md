@@ -31,7 +31,7 @@ unifi-unplugged cli adopt <mac>
 unifi-unplugged cli forget <mac>
 ```
 
-The router must answer the name `unifi` with its own address. On GL.iNet firmware LuCI already uses port 8080: see spec 6.2.1. `daemon -h` lists the other settings.
+The router must answer the name `unifi` with its own address. On GL.iNet firmware LuCI already uses port 8080, so listen on another port, redirect LAN traffic for 8080 to it, and add `-luci http://127.0.0.1:8080` so LuCI still works (spec 6.2.1). `daemon -h` lists the other settings.
 
 `cmd/informlog` (logs what a switch sends) and `cmd/handoff` (sends the port 22 message) are bench tools.
 

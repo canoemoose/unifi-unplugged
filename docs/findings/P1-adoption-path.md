@@ -24,7 +24,7 @@
 | `logread` copying dnsmasq messages to `/tmp/informlog/dns.log` | Until reboot | `start-stop-daemon -K -p /tmp/dnslog.pid` |
 | `/tmp/dhcp.before-p1`, a copy of the original DHCP config | Until reboot | Delete it |
 
-The redirect was not in the brief. LuCI already holds 8080 on all addresses (P0), so Matt approved it for this test. While it is in place LuCI is reached at `https://192.168.8.1:8443`.
+The redirect was not in the brief. LuCI already holds 8080 on all addresses (P0), so Matt approved it for this test. While it was in place LuCI was only reachable at `https://192.168.8.1:8443` (with `https://` typed in full, and a certificate warning).
 
 ### Listener (desk check, spec 6.1)
 
@@ -108,4 +108,4 @@ Against the decision rule in spec 6.2: **Path A works**, so it is the default, w
 
 Spec sections changed: 0, 3, 6.1, 6.2, 6.2.1, 6.6, 8, 12, 16.
 
-**Needs a decision:** LuCI holds port 8080 on GL firmware, and Path A only works on 8080. Options are a permanent LAN-only redirect (what this test used), moving LuCI to another port, or relying on Path B with another port.
+**Decided later the same day:** LuCI holds port 8080 on GL firmware, so the daemon will share it (spec 6.2.1).
