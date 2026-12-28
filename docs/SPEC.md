@@ -18,8 +18,8 @@ Most of the protocol is now described the same way by several independent projec
 | Flex Mini hardware: Nuvoton MCU, RTL8367RB, no SSH; config survives power cycles with no controller | jade.wtf, finngineering, Flex Direct | Settled |
 | Flex Mini config keys: `switch.port.N.{name,opmode,pvid,mirror_port,isolation,status,…}`, `switch.managementvlan`; no tagged-membership key | Flex Direct (static analysis of 2.1.6), jade.wtf (capture from 1.x) for a subset | Two sources, consistent |
 | Flex Mini firmware image: ~512KB recognised by the switch inside a 2.7MB download | Flex Direct's analysis, one forum report | Two sources, consistent |
-| **A factory Flex Mini must be told its inform URL over a TLS JSON channel on TCP port 22** | **Flex Direct only.** jade.wtf saw a TLS listener on 22 but not its purpose. No other project mentions it. | **Single source: verify first** |
-| A factory Flex Mini informs to `http://unifi:8080/inform` by itself | Follows from the documented default URL and from adoption over inform; jade.wtf's log shows the switch attempting HTTP requests. Not shown end to end for this model. | **Unverified: verify first** |
+| **A factory Flex Mini must be told its inform URL over a TLS JSON channel on TCP port 22** | **Flex Direct only.** jade.wtf saw a TLS listener on 22 but not its purpose. No other project mentions it. | **Settled by P1 (28 Dec 2026):** the channel is real and works, but it isn't needed |
+| A factory Flex Mini informs to `http://unifi:8080/inform` by itself | Follows from the documented default URL and from adoption over inform; jade.wtf's log shows the switch attempting HTTP requests. Seen on real hardware in P1. | **Settled by P1 (28 Dec 2026):** it does |
 | What a Flex Mini does with tagged frames on a port (pass or drop) | Community reports of "Allow All" trunks working; no key for it in the firmware | **Unverified** |
 
 **The odd one out is the port-22 handoff.** Every other source describes adoption as something that happens entirely over inform. Flex Direct is alone in needing a separate channel first, and it's a four-commit project nobody else has confirmed. It isn't implausible: bigger switches are told their inform URL over SSH, the Flex Mini has no SSH, and the port-22 message has the same fields as the SSH command. But the design shouldn't depend on it until it's been seen working.
@@ -80,7 +80,7 @@ These were raised and judged no worse than the plain unmanaged switches the kit 
 
 | Target | OpenWrt base | Package format | Arch | Notes |
 |---|---|---|---|---|
-| GL.iNet Mango 2 (GL-MG1300), stock GL firmware 4.10.x | 22.03.4 | `.ipk` (opkg) | `mipsel_24kc` (MT7621A) | Primary target. LuCI reachable via GL admin → System → Advanced Settings. fw3/iptables. |
+| GL.iNet Mango 2 (GL-MG1300), stock GL firmware 4.10.x (bench unit: 4.11.2, P0, 28 Dec 2026) | 22.03.4 | `.ipk` (opkg) | `mipsel_24kc` (MT7621A) | Primary target. LuCI reachable via GL admin → System → Advanced Settings. fw3/iptables. |
 | Stock OpenWrt 25.12+ | 25.12 | `.apk` | `mipsel_24kc` initially, any later | Mango 2 not yet supported upstream (unmerged PR), so test on another MT7621 device or in a VM. fw4/nftables. |
 
 Resource budget on the Mango 2 (128MB RAM, 128MB NAND):
@@ -348,12 +348,14 @@ Use unifi-emu's `inform` package (`packet.go`, `crypto.go`) rather than writing 
 
 The package is written for a device, which encodes requests and decodes replies. A controller does the reverse with the same packet format. Confirm in M1 that its exported functions cover both directions; if not, add a thin wrapper here and offer it upstream. Flex Direct sends replies uncompressed with GCM and refuses snappy; do the same for the Flex Mini driver.
 
+**Seen on 28 Dec 2026 (P0/P1):** `Decode` reads real Flex Mini informs, so no wrapper is needed for requests. The switch sends header version 0, no compression, and either GCM or CBC: a factory switch that keeps getting 404 alternates the two, so accept both. unifi-emu's encoders always use zlib, so uncompressed replies would need a small encoder of our own; whether the switch accepts zlib is untested.
+
 Add golden-file tests from real Flex Mini packets once P2 has captured some.
 
 ### 6.2 Adoption
 Adoption itself always happens over inform. That part is common to every UniFi device and well supported (section 0):
 
-1. A factory device informs to its URL every few seconds using the default key. Until someone adopts it, the daemon answers HTTP 404 with no body, as the official controller does, and lists it as waiting.
+1. A factory device informs to its URL about every 30 seconds (P1) using the default key. Until someone adopts it, the daemon answers HTTP 404 with no body, as the official controller does, and lists it as waiting.
 2. On Adopt (or immediately, for a MAC on the auto-adopt list), the daemon answers the next default-key inform with `setparam` containing only `mgmt_cfg`, encrypted with the default key. `mgmt_cfg` is newline-separated `key=value` text carrying `authkey=<32 hex>` (16 random bytes), `cfgversion=`, `use_aes_gcm=true`, `led_enabled=` and the inform URL. `authkey=` and `cfgversion=` must start a line.
 3. The next inform arrives under the new key. The daemon answers with `setparam` carrying `system_cfg` (and `mgmt_cfg`) and a new cfgversion.
 4. When the device reports that cfgversion, it's adopted and in sync.
@@ -373,7 +375,9 @@ The only open question is **how a factory Flex Mini comes to inform to this rout
 
 The switch then informs to that URL with the default key and adoption continues from step 1. To use Path B the daemon must find the switch's IP: UDP :10001 discovery, a DHCP lease lookup by MAC in `/tmp/dhcp.leases`, or manual entry.
 
-**Decision rule after P1 (section 13):**
+**Decision (P1, 28 Dec 2026): Path A works on firmware 2.1.6.762, so it's the default, with Path B as the automatic fallback.** Path B was also seen working, with another port. See `docs/findings/P1-adoption-path.md`.
+
+**Decision rule used for P1 (section 13):**
 - Path A works: ship Path A as the default and Path B as an automatic fallback (if a factory Flex Mini has a DHCP lease but hasn't informed within 60s, try the handoff).
 - Only Path B works: ship Path B; the DNS name is still used as the inform host (6.2.1).
 - Neither works: stop. The remaining route is capturing a real controller adopting the switch, port 22 included.
@@ -382,9 +386,9 @@ The switch then informs to that URL with the default key and adoption continues 
 - The switch stores the inform URL it's given. If that URL holds the router's IP and the LAN address later changes, or a spare router comes up on a different address, every switch is orphaned.
 - So the default URL uses a **hostname the router's own dnsmasq answers**: `http://unifi:<port>/inform`, added as a dnsmasq host record pointing at the router's address on the switch-facing interface. The switch gets the router as its DNS server by DHCP.
 - The name is plain `unifi` on purpose. It's the name factory switches already look for, so one record serves both this and Path A adoption (6.2). And it keeps the project's own name out of anything stored on a switch, so the project could be renamed without touching adopted switches.
-- **Depends on P1:** check the switch resolves names when informing (its factory default `http://unifi:8080/inform` suggests it does). If it doesn't, fall back to the IP and warn in Settings whenever the LAN address differs from the one the switches hold.
+- **P1 (28 Dec 2026): it resolves names,** looking up plain `unifi` before check-ins, both in factory state and while adopted by its previous controller. The original check, for the record: check the switch resolves names when informing (its factory default `http://unifi:8080/inform` suggests it does). If it doesn't, fall back to the IP and warn in Settings whenever the LAN address differs from the one the switches hold.
 - **Changing the port or name later:** the daemon first sends the new URL to every online switch, waits for each to check in on the new URL, then switches over. How the URL is sent to an adopted Flex Mini is to be confirmed in P2: Flex Direct puts `inform_url=` in `mgmt_cfg`; the general protocol also has a `set-adopt` command with a `uri` field. It listens on both old and new ports for 10 minutes. Switches that were offline need re-adopting, and the UI says which.
-- **Port:** Path A adoption only works on 8080, the port factory switches look for, so 8080 is the default and P0 checks it's free on the LAN side. If it isn't, another port can be used, but then every new switch needs the Path B handoff.
+- **Port:** Path A adoption only works on 8080, the port factory switches look for, so 8080 is the default and P0 checks it's free on the LAN side. If it isn't, another port can be used, but then every new switch needs the Path B handoff. **P0 (28 Dec 2026): it isn't free on GL firmware 4.11.2.** LuCI's `uhttpd` holds 8080 on all addresses. P1 used a temporary LAN-only redirect from 8080 to 8088. The permanent answer is **undecided** (section 16).
 
 #### 6.2.2 Which VLAN adoption happens on
 - A factory switch has no VLAN config, so it sits untagged in whatever VLAN the port it's plugged into gives it, and takes a DHCP lease there.
@@ -453,7 +457,7 @@ Flashes the switch's LED so it can be found in a rack or under a desk, like UniF
 From the inform JSON payload: identity (`mac`, `serial`, `model`, `version`), `port_table` (link, speed, duplex, rx/tx bytes, packets and errors), uptime, `locating`, the applied `cfgversion`, and where present `mac_table` per port and `lldp_table`. Field names are in unifi-emu's protocol spec. Save a real Flex Mini inform in P2 and check which of these it sends.
 
 ### 6.6 Connected devices per port (conditional on P2)
-Full-firmware switches report a `mac_table` per port and an `lldp_table`. **Only if** P2 shows the Flex Mini does too. Without that the router can't tell which port a device is on, and the feature is dropped.
+Full-firmware switches report a `mac_table` per port and an `lldp_table`. **Only if** P2 shows the Flex Mini does too. Without that the router can't tell which port a device is on, and the feature is dropped. **P1 (28 Dec 2026): it reports both, even in factory state,** so the feature stays.
 
 - **Source:** the switch's per-port MAC table (and LLDP neighbours, if reported).
 - **Resolving names**, all local on the router:
@@ -499,7 +503,7 @@ The mockups currently show the third row. If the first row is confirmed, the por
 
 ## 8. GL.iNet compatibility layer
 Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selected at runtime by detecting GL firmware (e.g. presence of `/etc/glversion` or `gl-sdk4-*` packages; confirm in P0). Items:
-- **dnsmasq:** if the optional DNS path is used, write `/tmp/dnsmasq.d/unifi-unplugged.conf` (or the GL equivalent conf-dir) rather than editing `/etc/config/dhcp`, in case the GL UI rewrites it.
+- **dnsmasq:** if the optional DNS path is used, write `/tmp/dnsmasq.d/unifi-unplugged.conf` (or the GL equivalent conf-dir) rather than editing `/etc/config/dhcp`, in case the GL UI rewrites it. (P1, 28 Dec 2026: a hand-added entry in `/etc/config/dhcp` survived a lease-time change in the GL UI.)
 - **Interface naming:** resolve the LAN device/bridge via `ubus call network.interface.lan status`, not hard-coded names.
 - **Ports in use:** pick the default inform port from P0 results.
 - **Firmware upgrades remove the plugin.** On GL firmware, user-installed packages are gone after a firmware upgrade even with "Keep settings"; only config survives. With no internet they can't be re-downloaded. So:
@@ -584,7 +588,7 @@ No simulator is written from scratch.
 
 ## 12. Router-side notes
 1. The Mango 2 has one LAN port. A trunk to the Flex Mini needs VLANs on that port, with one OpenWrt interface (and DHCP) per VLAN. In v1 this is set up in LuCI by hand and read by the plugin (5.5). From v1.x the helper (5.5.3) can create it.
-2. Check how GL firmware 4.10 on MT7621 exposes the LAN port (DSA vs swconfig) and whether the GL UI tolerates VLAN config done in LuCI. Record the working config in `/docs/kit-router.md`.
+2. GL firmware 4.11.2 on the Mango 2 uses DSA: `br-lan` contains the port `lan` (P0, 28 Dec 2026). Still to check: whether the GL UI tolerates VLAN config done in LuCI. Record the working config in `/docs/kit-router.md`.
 3. The uplink native VLAN is derived automatically (5.5.2), so it can't mismatch.
 
 ## 13. Prerequisite tasks (before implementation)
@@ -647,7 +651,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 - **X3 — self-reinstall after a GL firmware upgrade:** a small script in the keep list that installs `/etc/unifi-unplugged/pkg/*.ipk` on first boot if the package is missing.
 
 ## 16. Open questions
-Answered by P1:
+Answered by P1 on 28 Dec 2026 (1: yes; 2: real, not needed; 3: yes, both):
 1. Does a factory Flex Mini inform to `unifi:8080` by itself (Path A)?
 2. Is the port-22 TLS channel real, and is it needed (Path B)?
 3. Does the Flex Mini's inform include a MAC table and LLDP neighbours?
@@ -659,11 +663,14 @@ Answered by P2:
 7. How to change the inform URL on an adopted Flex Mini.
 8. Shortest inform interval the firmware honours.
 
-Answered by P0:
+Answered by P0 on 28 Dec 2026 (9: DSA, Bootstrap theme, LuCI on 8080; 10: a dhcp edit survived, network and firewall not tested):
 9. GL firmware: DSA or swconfig on the LAN port; LuCI theme; what's on port 8080.
 10. Does the GL UI revert UCI network/firewall/dhcp changes made outside it?
 
-Desk work before M1:
+Needs a decision:
+- LuCI holds 8080 on GL firmware and Path A needs it (6.2.1). Permanent LAN-only redirect, move LuCI, or Path B with another port?
+
+Desk work before M1 (11: yes; 12: 7.0 MB for `informlog`, of which unifi-emu is about 0.26 MB):
 11. Do unifi-emu's exported `inform` functions cover the controller's direction (decode requests, encode replies)?
 12. Binary size on the Mango 2 with unifi-emu linked in.
 13. Check the licences of unifi-openwrt and OpenInform before reusing anything from them.
