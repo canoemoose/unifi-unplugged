@@ -45,10 +45,10 @@ type bench struct {
 	now time.Time
 }
 
-func newBench(t *testing.T, st *memStore, auto ...string) *bench {
+func newBench(t *testing.T, st *memStore) *bench {
 	t.Helper()
 	b := &bench{t: t, st: st, log: &bytes.Buffer{}, now: time.Now()}
-	c, err := New(Config{Store: st, InformURL: "http://unifi:8080/inform", AutoAdopt: auto,
+	c, err := New(Config{Store: st, InformURL: "http://unifi:8080/inform",
 		Log: slog.New(slog.NewTextHandler(b.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Now: func() time.Time { return b.now }})
 	if err != nil {
@@ -86,6 +86,16 @@ func (b *bench) adoptFully(f *flexminitest.Switch) {
 		b.checkIn(f)
 	}
 	b.want(f.MAC.String(), InSync)
+}
+
+// adopt takes a switch from its first check-in to adopted and in sync.
+func (b *bench) adopt(f *flexminitest.Switch) {
+	b.t.Helper()
+	b.checkIn(f)
+	if err := b.Adopt(f.MAC.String()); err != nil {
+		b.t.Fatal(err)
+	}
+	b.adoptFully(f)
 }
 
 func TestAdoptOnRequest(t *testing.T) {
@@ -148,13 +158,14 @@ func TestAdoptOnRequest(t *testing.T) {
 	}
 }
 
-func TestAutoAdoptLeavesOthersWaiting(t *testing.T) {
-	b := newBench(t, &memStore{}, strings.ToUpper(mac1))
-	listed, other := flexminitest.New(t, mac1), flexminitest.New(t, mac2)
+func TestOthersKeepWaiting(t *testing.T) {
+	b := newBench(t, &memStore{})
+	chosen, other := flexminitest.New(t, mac1), flexminitest.New(t, mac2)
+	b.checkIn(other)
+	b.adopt(chosen)
 	for range 4 {
-		b.checkIn(listed)
 		if r := b.checkIn(other); r != "404" {
-			t.Fatalf("unlisted switch got %s", r)
+			t.Fatalf("a switch nobody adopted got %s", r)
 		}
 	}
 	b.want(mac1, InSync)
@@ -188,45 +199,33 @@ func TestRestartDuringKeyChange(t *testing.T) {
 }
 
 func TestFactoryResetSwitch(t *testing.T) {
-	for _, auto := range []bool{false, true} {
-		t.Run(fmt.Sprintf("auto=%v", auto), func(t *testing.T) {
-			var list []string
-			if auto {
-				list = []string{mac1}
-			}
-			b, f := newBench(t, &memStore{}, list...), flexminitest.New(t, mac1)
-			b.checkIn(f)
-			if !auto {
-				b.Adopt(mac1)
-			}
-			b.adoptFully(f)
-			old := f.Key()
+	b, f := newBench(t, &memStore{}), flexminitest.New(t, mac1)
+	b.adopt(f)
+	old := f.Key()
 
-			f.Reset()
-			if !auto {
-				if r := b.checkIn(f); r != "404" {
-					t.Fatalf("reset switch got %s", r)
-				}
-				b.want(mac1, Waiting)
-				if err := b.Adopt(mac1); err != nil {
-					t.Fatal(err)
-				}
-			}
-			b.adoptFully(f)
-			if f.Key() == old {
-				t.Error("the old key was used again")
-			}
-		})
+	f.Reset()
+	for range 5 {
+		if r := b.checkIn(f); r != "404" {
+			t.Fatalf("reset switch got %s", r)
+		}
+	}
+	b.want(mac1, Waiting)
+	b.adopt(f)
+	if f.Key() == old {
+		t.Error("the old key was used again")
 	}
 }
 
 // Anyone on the LAN can send a default-key inform with an adopted switch's
 // MAC. That must not lock the real switch out.
 func TestForgedFactoryInformDoesNoLastingHarm(t *testing.T) {
-	b, real := newBench(t, &memStore{}, mac1), flexminitest.New(t, mac1)
-	b.checkIn(real)
-	b.adoptFully(real)
-	b.checkIn(flexminitest.New(t, mac1)) // starts a re-adoption
+	b, real := newBench(t, &memStore{}), flexminitest.New(t, mac1)
+	b.adopt(real)
+	b.checkIn(flexminitest.New(t, mac1))
+	b.want(mac1, Waiting)
+	if err := b.Adopt(mac1); err != nil { // someone falls for it
+		t.Fatal(err)
+	}
 	b.want(mac1, Adopting)
 	b.adoptFully(real)
 	if b.st.saved[0].PrevKey != "" || b.st.saved[0].Key != real.Key() {
@@ -235,8 +234,10 @@ func TestForgedFactoryInformDoesNoLastingHarm(t *testing.T) {
 }
 
 func TestGivesUpOnRejectedConfig(t *testing.T) {
-	b, f := newBench(t, &memStore{}, mac1), flexminitest.New(t, mac1)
+	b, f := newBench(t, &memStore{}), flexminitest.New(t, mac1)
 	f.KeepCfg = true
+	b.checkIn(f)
+	b.Adopt(mac1)
 	b.checkIn(f)
 	sent := 0
 	for range 10 {
@@ -258,16 +259,16 @@ func TestGivesUpOnRejectedConfig(t *testing.T) {
 
 func TestSaveFailureSendsNoKey(t *testing.T) {
 	st := &memStore{err: errors.New("disk full")}
-	b, f := newBench(t, st, mac1), flexminitest.New(t, mac1)
-	if r := b.checkIn(f); r != "404" || f.Key() != wire.DefaultKey {
-		t.Fatalf("a key that is not saved was sent (%s)", r)
-	}
+	b, f := newBench(t, st), flexminitest.New(t, mac1)
+	b.checkIn(f)
 	if err := b.Adopt(mac1); err == nil {
 		t.Error("adopt hid the save failure")
 	}
+	if r := b.checkIn(f); r != "404" || f.Key() != wire.DefaultKey {
+		t.Fatalf("a key that is not saved was sent (%s)", r)
+	}
 	st.err = nil
-	b.checkIn(f)
-	b.adoptFully(f)
+	b.adopt(f)
 }
 
 func TestForget(t *testing.T) {
@@ -298,11 +299,11 @@ func TestForget(t *testing.T) {
 }
 
 func TestRefusesOtherModels(t *testing.T) {
-	b := newBench(t, &memStore{}, mac1)
+	b := newBench(t, &memStore{})
 	hw, _ := net.ParseMAC(mac1)
 	p, _ := wire.Seal(hw, []byte(`{"mac":"`+mac1+`","model":"US8P60"}`), wire.DefaultKey, true)
 	if b.Inform(p) != nil {
-		t.Error("an unsupported model was adopted")
+		t.Error("an unsupported model got a reply")
 	}
 	if err := b.Adopt(mac1); !errors.Is(err, ErrModel) {
 		t.Errorf("got %v", err)

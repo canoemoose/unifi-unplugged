@@ -60,7 +60,6 @@ var (
 type Config struct {
 	Store     store.Store
 	InformURL string // given to switches
-	AutoAdopt []string
 	Log       *slog.Logger
 	Now       func() time.Time // for tests; nil means time.Now
 	// OnInform, if set, gets every decoded inform, with the keys taken out. It
@@ -87,7 +86,6 @@ type device struct {
 type Controller struct {
 	cfg  Config
 	host string // host part of InformURL
-	auto map[string]bool
 
 	mu      sync.Mutex
 	devices map[string]*device
@@ -102,14 +100,7 @@ func New(cfg Config) (*Controller, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	c := &Controller{cfg: cfg, host: u.Hostname(), auto: map[string]bool{}, devices: map[string]*device{}}
-	for _, m := range cfg.AutoAdopt {
-		mac, err := normMAC(m)
-		if err != nil {
-			return nil, fmt.Errorf("auto-adopt list: %w", err)
-		}
-		c.auto[mac] = true
-	}
+	c := &Controller{cfg: cfg, host: u.Hostname(), devices: map[string]*device{}}
 	saved, err := cfg.Store.Load()
 	if err != nil {
 		return nil, err
@@ -295,13 +286,7 @@ func (c *Controller) onDefaultKey(d *device, b informBody) map[string]any {
 	}
 	if !d.stored || d.reset {
 		d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
-		if !c.auto[d.MAC] {
-			return nil
-		}
-		if err := c.startAdoption(d); err != nil {
-			c.cfg.Log.Error("auto-adopt failed", "mac", d.MAC, "err", err)
-			return nil
-		}
+		return nil
 	}
 	return map[string]any{
 		"_type":      "setparam",

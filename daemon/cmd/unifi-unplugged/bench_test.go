@@ -17,7 +17,7 @@ func (r *rig) cli(args ...string) error {
 // The command line, socket, daemon and a fake switch together.
 func TestEndToEndBench(t *testing.T) {
 	r, informs := newRig(t), t.TempDir()
-	r.start("-auto-adopt", mac1, "-bench", "-bench-dir", informs)
+	r.start("-bench", "-bench-dir", informs)
 	// Driven by hand, because the fleet would wait 10 s between check-ins.
 	f := flexminitest.New(t, mac1)
 	checkInUntil := func(what string, ok func() bool) {
@@ -28,6 +28,8 @@ func TestEndToEndBench(t *testing.T) {
 	has := func(line string) func() bool {
 		return func() bool { return strings.Contains(f.SystemCfg, line) }
 	}
+	f.Post(r.url())
+	r.adopt(mac1)
 	checkInUntil("adoption", inSync)
 
 	if err := r.cli("bench", "config", "-undo", "1s", "-undo-line", "switch.port.5.pvid=1", mac1, "switch.port.5.pvid=20"); err != nil {
@@ -68,8 +70,9 @@ func TestEndToEndBench(t *testing.T) {
 
 func TestBenchIsOffByDefault(t *testing.T) {
 	r := newRig(t)
-	r.start("-auto-adopt", mac1)
+	r.start()
 	r.fleet(mac1)
+	r.adopt(mac1)
 	r.waitFor(mac1, controller.InSync)
 	for _, a := range [][]string{{"config", mac1}, {"cmd", mac1, "reboot"}, {"interval", mac1, "1"}} {
 		if err := r.cli(append([]string{"bench"}, a...)...); err == nil || !strings.Contains(err.Error(), "-bench") {

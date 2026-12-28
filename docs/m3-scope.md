@@ -90,7 +90,7 @@ Locate stops by itself after 2 minutes, by the monotonic clock. If the switch go
 
 - [x] 1. **Tidy the spec** where it still disagrees with P2: trunks with a chosen native VLAN (5.4, 5.5.2), the untagged network having to be VLAN 1 (5.5), "only if testing shows" (section 2), 1-second informs (section 11), the auto-adopt list and automatic re-adoption after a reset (sections 1, 2, 5.3.1, 5.4, 6.2, 6.4, 7, 9, 11 and M6 in 14), and the answered questions in section 16.
 - [x] 2. **Make the fake switch honest first:** access/trunk by whether `pvid` is present, port on/off in `enable`, a short inform after each config, unknown lines accepted and ignored. It fails the test if the management port gets a forbidden line.
-- [ ] 3. Remove the auto-adopt list.
+- [x] 3. Remove the auto-adopt list.
 - [ ] 4. Wanted config, checks and file.
 - [ ] 5. The builder, tested line by line against the P2 table.
 - [ ] 6. Apply, re-send, management port and confirm flag in the controller.

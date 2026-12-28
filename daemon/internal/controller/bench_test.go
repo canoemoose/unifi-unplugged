@@ -12,9 +12,8 @@ import (
 
 func newAdopted(t *testing.T) (*bench, *flexminitest.Switch) {
 	t.Helper()
-	b, f := newBench(t, &memStore{}, mac1), flexminitest.New(t, mac1)
-	b.checkIn(f)
-	b.adoptFully(f)
+	b, f := newBench(t, &memStore{}), flexminitest.New(t, mac1)
+	b.adopt(f)
 	return b, f
 }
 

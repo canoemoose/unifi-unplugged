@@ -63,7 +63,6 @@ func daemon(ctx context.Context, args []string) error {
 	// include WAN (spec section 7).
 	listen := fs.String("listen", "127.0.0.1:8080", "address for informs; use the router's LAN address")
 	informURL := fs.String("inform-url", "http://unifi:8080/inform", "inform URL given to switches")
-	auto := fs.String("auto-adopt", "", "MACs to adopt without asking, separated by commas")
 	stateDir := fs.String("state-dir", app.StateDir(), "folder for keys and state")
 	socket := fs.String("socket", app.Socket(), "control socket")
 	leases := fs.String("leases", "/tmp/dhcp.leases", "DHCP lease file for the port 22 fallback; empty turns it off")
@@ -101,7 +100,6 @@ func daemon(ctx context.Context, args []string) error {
 	}
 	c, err := controller.New(controller.Config{
 		Store: st, InformURL: *informURL, Log: log, OnInform: onInform,
-		AutoAdopt: strings.FieldsFunc(*auto, func(r rune) bool { return r == ',' || r == ' ' }),
 	})
 	if err != nil {
 		return err

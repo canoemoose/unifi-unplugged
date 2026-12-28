@@ -116,6 +116,15 @@ func (r *rig) saved(mac string) store.Device {
 	return store.Device{}
 }
 
+// adopt adopts a switch once it has checked in.
+func (r *rig) adopt(mac string) {
+	r.t.Helper()
+	r.waitFor(mac, controller.Waiting)
+	if err := r.Adopt(mac); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
 // fleet starts unifi-emu's fake Flex Minis. Their own view of the adoption is
 // written to the returned folder.
 func (r *rig) fleet(macs ...string) (dir string, stop func()) {
@@ -173,14 +182,6 @@ func TestEndToEndAdoption(t *testing.T) {
 	}
 }
 
-func TestEndToEndAutoAdopt(t *testing.T) {
-	r := newRig(t)
-	r.start("-auto-adopt", mac1)
-	r.fleet(mac1, mac2)
-	r.waitFor(mac1, controller.InSync)
-	r.waitFor(mac2, controller.Waiting)
-}
-
 func TestEndToEndRestartBeforeKeyIsUsed(t *testing.T) {
 	r := newRig(t)
 	r.start()
@@ -207,7 +208,7 @@ func TestEndToEndRestartBeforeKeyIsUsed(t *testing.T) {
 // Path B: the switch only learns our address through port 22.
 func TestEndToEndHandoff(t *testing.T) {
 	r := newRig(t)
-	r.start("-auto-adopt", mac1)
+	r.start()
 	f := flexminitest.New(t, mac1)
 	addr, urls := f.ServeHandoff()
 	if _, err := flexmini.Handoff(context.Background(), addr, f.MAC, r.url()); err != nil {
@@ -219,6 +220,8 @@ func TestEndToEndHandoff(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the switch did not accept the message")
 	}
+	f.Post(url)
+	r.adopt(mac1)
 	for range 3 {
 		f.Post(url)
 	}
@@ -244,8 +247,9 @@ func TestEndToEndSharedWithLuCI(t *testing.T) {
 	luci := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "LuCI "+r.URL.Path) }))
 	defer luci.Close()
 	r := newRig(t)
-	r.start("-auto-adopt", mac1, "-luci", luci.URL)
+	r.start("-luci", luci.URL)
 	r.fleet(mac1)
+	r.adopt(mac1)
 	r.waitFor(mac1, controller.InSync)
 	resp, err := http.Get("http://" + r.addr + "/cgi-bin/luci/")
 	if err != nil {
