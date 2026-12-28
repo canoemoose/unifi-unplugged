@@ -291,7 +291,7 @@ func (c *Controller) onDefaultKey(d *device, b informBody) map[string]any {
 	return map[string]any{
 		"_type":      "setparam",
 		"cfgversion": adoptingCfgVersion,
-		"mgmt_cfg":   flexmini.MgmtConfig(adoptingCfgVersion, c.cfg.InformURL, d.Key),
+		"mgmt_cfg":   flexmini.MgmtConfig(adoptingCfgVersion, c.cfg.InformURL, d.Key, true),
 	}
 }
 
@@ -332,7 +332,7 @@ func (c *Controller) onOwnKey(d *device, b informBody, key string) map[string]an
 	d.sends++
 	c.cfg.Log.Info("sending config", "mac", d.MAC, "cfgversion", want, "attempt", d.sends)
 	c.benchSent(d)
-	system, mgmt := d.benchConfigText(flexmini.SystemConfig(c.host), flexmini.MgmtConfig(want, c.cfg.InformURL, ""))
+	system, mgmt := d.benchConfigText(flexmini.SystemConfig(c.host, nil, 1), flexmini.MgmtConfig(want, c.cfg.InformURL, "", true))
 	return map[string]any{
 		"_type":      "setparam",
 		"cfgversion": want,

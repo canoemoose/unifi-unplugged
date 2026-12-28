@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Device is one adopted, or part-way adopted, switch. Devices that are only
@@ -24,6 +25,13 @@ type Device struct {
 	Adopted bool   `json:"adopted"`                // the device has used Key
 
 	CfgVersion string `json:"cfgversion"` // the config the device should report
+	// CfgHash is of the config lines CfgVersion stands for. If the lines we
+	// would send no longer match it, the switch needs a new version.
+	CfgHash string `json:"cfghash,omitempty"`
+
+	// MgmtPort is the port that led to the router when this was last saved, 0
+	// if not known. The live value wins (spec 5.3.4).
+	MgmtPort int `json:"mgmt_port,omitempty"`
 }
 
 // Store loads and saves the whole set. Save must be atomic.
@@ -60,14 +68,22 @@ func (f *File) Load() ([]Device, error) {
 	return d, nil
 }
 
-// Save writes a new file beside the old one, flushes it, then swaps it in, so
-// a power cut leaves either the old set or the new one.
-func (f *File) Save(d []Device) error {
-	b, err := json.MarshalIndent(d, "", "  ")
+// Save replaces the whole file.
+func (f *File) Save(d []Device) error { return WriteJSON(f.path, d) }
+
+// WriteJSON writes a new file beside the old one, flushes it, then swaps it
+// in, so a power cut leaves either the old content or the new. It creates the
+// folder if needed. Only the owner can read the result.
+func WriteJSON(path string, v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	t, err := os.CreateTemp(filepath.Dir(f.path), ".devices-*") // created 0600
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	t, err := os.CreateTemp(dir, ".new-*") // created 0600
 	if err != nil {
 		return err
 	}
@@ -82,13 +98,16 @@ func (f *File) Save(d []Device) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Rename(t.Name(), f.path); err != nil {
+	if err := os.Rename(t.Name(), path); err != nil {
 		return err
 	}
-	dir, err := os.Open(filepath.Dir(f.path))
+	d, err := os.Open(dir)
 	if err != nil {
 		return err
 	}
-	defer dir.Close()
-	return dir.Sync()
+	defer d.Close()
+	return d.Sync()
 }
+
+// FileMAC is a MAC as used in file names: no colons.
+func FileMAC(mac string) string { return strings.ReplaceAll(mac, ":", "") }
