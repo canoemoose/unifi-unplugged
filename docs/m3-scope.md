@@ -93,9 +93,9 @@ Locate stops by itself after 2 minutes, by the monotonic clock. If the switch go
 - [x] 3. Remove the auto-adopt list.
 - [x] 4. Wanted config, checks and file.
 - [x] 5. The builder, tested line by line against the P2 table.
-- [ ] 6. Apply, re-send, management port and confirm flag in the controller.
-- [ ] 7. Snapshots, Locate and the commands.
-- [ ] 8. End-to-end tests, router build, size and memory against the budget, README.
+- [x] 6. Apply, re-send, management port and confirm flag in the controller.
+- [x] 7. Snapshots, Locate and the commands.
+- [x] 8. End-to-end tests, router build, size and memory against the budget, README. (Memory was only measured on the PC, 12.9 MB with three fake switches against 10.8 MB for the M2 build. Measure it on the router in step 9.)
 - [ ] 9. Bench check, below.
 
 ## Tests that must exist
@@ -116,11 +116,14 @@ Locate stops by itself after 2 minutes, by the monotonic clock. If the switch go
 
 Same bench as P2, with the WAN cable rules in `docs/p2-scope.md`. No factory reset needed.
 
+Copy the new build over and start it as in `docs/p2-scope.md`. It sends the switch one new config version at its first check-in, because the old `devices.json` has no hash. That is expected, and changes no settings.
+
 - [ ] **Port name,** first alone, then with spaces and an accented letter. Only the config version can confirm it: the P2 informs were not checked for a name field.
 - [ ] A full five-port config in one go, then `vlanprobe` on one access port and one trunk.
 - [ ] Combinations P2 did not try: access and off, access and isolated, and **a mirror port that also has a `pvid` line**.
 - [ ] Copying the management port (port 1) to port 3.
 - [ ] Restore the first snapshot.
+- [ ] Memory after an hour (limit 15 MB), and that `status` finds port 1 as the port to the router.
 
 ## Assumptions
 
@@ -128,6 +131,18 @@ Same bench as P2, with the WAN cable rules in `docs/p2-scope.md`. No factory res
 - A mirror port is sent with no `pvid` line, as tested in P2. That leaves it a trunk that still accepts traffic, so the page should warn about it unless step 9 shows `pvid` works there.
 - The wanted config file is JSON because the web page will send JSON. Nobody is expected to write it by hand for long.
 - The bench commands stay, applied on top of the wanted config.
+
+### Made while building (28 Dec 2026)
+
+- **A switch must report its ports once, under its own key, before a saved config is sent or a new one accepted.** After a reset it may be cabled another way round, and the daemon must know which port to protect. This costs one extra check-in (about 10 seconds) after adopting.
+- If the router cable moves to a port whose saved settings would cut the switch off, those settings are left out while it is there, and `status` says so.
+- Making a port that leads to another switch the mirror port needs `-confirm` too, because it drops the `pvid` line.
+- Port names are at most 32 characters. A config that leaves out `led` or `enabled` is refused, not read as off.
+- Every port except the mirror port gets `opmode=switch` once a config has been applied, as UniFi sends it.
+- A saved config that cannot be read (a bad hand edit) leaves that switch as it is, with a warning. It does not stop the daemon.
+- The first snapshot of a switch that never had a config holds the defaults.
+- Applying the config that is already saved takes no snapshot, so retries do not use them up.
+- A switch found flashing for no known reason (the daemon restarted) is stopped after 2 minutes.
 
 ## Decided (Matt, 28 Dec 2026)
 

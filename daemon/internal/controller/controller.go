@@ -17,7 +17,9 @@ import (
 	"sync"
 	"time"
 
+	"unifi-unplugged/daemon/internal/desired"
 	"unifi-unplugged/daemon/internal/flexmini"
+	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/store"
 	"unifi-unplugged/daemon/internal/wire"
 )
@@ -42,6 +44,7 @@ const (
 	Waiting      State = "waiting"      // factory state, nobody has adopted it
 	Adopting     State = "adopting"     // key made, switch has not used it yet
 	Provisioning State = "provisioning" // on its own key, config not confirmed
+	Sending      State = "sending"      // a config is on its way, or about to be
 	InSync       State = "in sync"      // reports the config we sent
 	Failed       State = "failed"       // did not confirm its config
 	OtherKey     State = "other key"    // uses a key we do not have
@@ -59,7 +62,10 @@ var (
 // Config is what a Controller needs from outside.
 type Config struct {
 	Store     store.Store
+	Desired   desired.Store
+	Snapshots snapshot.Store
 	InformURL string // given to switches
+	RouterMAC string // on the switches' network; empty if not known
 	Log       *slog.Logger
 	Now       func() time.Time // for tests; nil means time.Now
 	// OnInform, if set, gets every decoded inform, with the keys taken out. It
@@ -79,6 +85,17 @@ type device struct {
 	sends    int  // times the config was sent without being confirmed
 	failed   bool // gave up sending
 
+	want    *desired.Config // the saved config; nil means none yet
+	wantErr error           // why the saved config cannot be used
+
+	pending    *pendingChange
+	change     Change // of the last apply since the daemon started
+	changeNote string
+
+	ports      []portReport // as last reported under its own key
+	portsStale bool         // they are from before the last config was sent
+	locate     locateState
+
 	bench benchState
 }
 
@@ -86,6 +103,8 @@ type device struct {
 type Controller struct {
 	cfg  Config
 	host string // host part of InformURL
+
+	routerMAC string
 
 	mu      sync.Mutex
 	devices map[string]*device
@@ -101,12 +120,18 @@ func New(cfg Config) (*Controller, error) {
 		cfg.Now = time.Now
 	}
 	c := &Controller{cfg: cfg, host: u.Hostname(), devices: map[string]*device{}}
+	if cfg.RouterMAC != "" {
+		if c.routerMAC, err = normMAC(cfg.RouterMAC); err != nil {
+			return nil, fmt.Errorf("router MAC: %w", err)
+		}
+	}
 	saved, err := cfg.Store.Load()
 	if err != nil {
 		return nil, err
 	}
 	for _, d := range saved {
 		c.devices[d.MAC] = &device{Device: d, stored: true}
+		c.loadWanted(c.devices[d.MAC])
 	}
 	return c, nil
 }
@@ -139,9 +164,9 @@ func (c *Controller) save() error {
 	return c.cfg.Store.Save(out)
 }
 
-// change edits a device's record and saves it, undoing the edit if the save
+// saveChange edits a device's record and saves it, undoing the edit if the save
 // fails, so memory never holds a key that is not on disk. Call with mu held.
-func (c *Controller) change(d *device, edit func()) error {
+func (c *Controller) saveChange(d *device, edit func()) error {
 	before := *d
 	edit()
 	if err := c.save(); err != nil {
@@ -157,18 +182,25 @@ func (c *Controller) startAdoption(d *device) error {
 	if d.Model != flexmini.Model {
 		return fmt.Errorf("%w: %q", ErrModel, d.Model)
 	}
-	err := c.change(d, func() {
+	if !d.stored {
+		// Normally there is none. There can be if the keys were lost.
+		c.loadWanted(d)
+	}
+	err := c.saveChange(d, func() {
 		if d.stored && d.Adopted {
 			// Kept until the switch uses the new key: whatever sent the
 			// default-key inform might not have been the real switch.
 			d.PrevKey = d.Key
 		}
 		d.stored, d.Adopted, d.reset = true, false, false
-		d.Key, d.CfgVersion = randomHex(16), randomHex(8)
+		d.Key, d.CfgVersion, d.CfgHash = randomHex(16), randomHex(8), ""
 		d.inSync, d.failed, d.sends = false, false, 0
-		d.bench = benchState{}
+		d.bench, d.locate, d.ports = benchState{}, locateState{}, nil
 	})
 	if err == nil {
+		if d.pending != nil {
+			c.drop(d, "the switch was factory-reset")
+		}
 		c.cfg.Log.Info("adopting", "mac", d.MAC, "model", d.Model)
 	}
 	return err
@@ -232,9 +264,9 @@ func (c *Controller) Inform(packet []byte) []byte {
 	}
 	var reply map[string]any
 	if msg.Key == wire.DefaultKey {
-		reply = c.onDefaultKey(d, b)
+		reply = c.onDefaultKey(d, b, c.readExtras(mac, msg.Payload))
 	} else {
-		reply = c.onOwnKey(d, b, msg.Key)
+		reply = c.onOwnKey(d, b, c.readExtras(mac, msg.Payload), msg.Key)
 	}
 	if reply == nil {
 		return nil
@@ -276,7 +308,7 @@ func (c *Controller) makeRoom() bool {
 	return true
 }
 
-func (c *Controller) onDefaultKey(d *device, b informBody) map[string]any {
+func (c *Controller) onDefaultKey(d *device, b informBody, x informExtras) map[string]any {
 	if !d.stored && !d.reset && d.Model == "" {
 		c.cfg.Log.Info("factory switch checked in", "mac", d.MAC, "model", b.Model, "firmware", b.Version, "ip", b.IP)
 	}
@@ -286,22 +318,42 @@ func (c *Controller) onDefaultKey(d *device, b informBody) map[string]any {
 	}
 	if !d.stored || d.reset {
 		d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
+		if len(x.Ports) > 0 {
+			d.MgmtPort = c.managementPort(x.Ports, d.MgmtPort)
+		}
 		return nil
 	}
 	return map[string]any{
 		"_type":      "setparam",
 		"cfgversion": adoptingCfgVersion,
-		"mgmt_cfg":   flexmini.MgmtConfig(adoptingCfgVersion, c.cfg.InformURL, d.Key, true),
+		"mgmt_cfg":   flexmini.MgmtConfig(adoptingCfgVersion, c.cfg.InformURL, d.Key, d.current().LED),
 	}
 }
 
-func (c *Controller) onOwnKey(d *device, b informBody, key string) map[string]any {
-	if !d.Adopted || d.Firmware != b.Version || d.LastIP != b.IP || d.Model != b.Model {
+func (c *Controller) onOwnKey(d *device, b informBody, x informExtras, key string) map[string]any {
+	d.reset = false
+	c.readPorts(d, x)
+	c.locateReport(d, x.Locating)
+	if d.Adopted {
+		c.takePending(d)
+	}
+
+	hash, build := "", d.canBuild()
+	if build {
+		hash = c.configHash(d)
+	}
+	newConfig := build && hash != d.CfgHash
+	if newConfig || !d.Adopted || d.Firmware != b.Version || d.LastIP != b.IP || d.Model != b.Model {
 		first := !d.Adopted
-		if err := c.change(d, func() {
+		if err := c.saveChange(d, func() {
 			// Using the previous key means the re-adoption was a false alarm.
 			d.Key, d.PrevKey, d.Adopted = key, "", true
 			d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
+			if newConfig {
+				d.CfgVersion, d.CfgHash = randomHex(8), hash
+				d.inSync, d.failed, d.sends = false, false, 0
+				d.bench.renew()
+			}
 		}); err != nil {
 			c.cfg.Log.Error("recording a check-in", "mac", d.MAC, "err", err)
 			return nil // both keys stay valid, so the next check-in tries again
@@ -310,29 +362,38 @@ func (c *Controller) onOwnKey(d *device, b informBody, key string) map[string]an
 			c.cfg.Log.Info("switch is using its own key", "mac", d.MAC)
 		}
 	}
-	d.reset = false
 
 	c.benchUndoIfDue(d)
 	want := d.wantVersion()
-	if b.CfgVersion == want {
+	if b.CfgVersion == want && build {
 		if !d.inSync {
 			c.cfg.Log.Info("adopted and in sync", "mac", d.MAC, "cfgversion", want)
 		}
 		d.inSync, d.sends, d.failed = true, 0, false
+		if d.change == ChangeSent || d.change == ChangeFailed {
+			d.change, d.changeNote = ChangeApplied, ""
+		}
 		return c.idleReply(d)
 	}
 	d.inSync = false
+	if !build {
+		return c.idleReply(d)
+	}
 	if d.sends >= maxSends {
 		if !d.failed {
 			c.cfg.Log.Warn("switch did not confirm its config", "mac", d.MAC, "reported", b.CfgVersion, "want", want)
 		}
 		d.failed = true
+		if d.change == ChangeSent {
+			d.change, d.changeNote = ChangeFailed, "the switch did not confirm the last change: apply it again to retry"
+		}
 		return c.idleReply(d)
 	}
 	d.sends++
+	d.portsStale = true
 	c.cfg.Log.Info("sending config", "mac", d.MAC, "cfgversion", want, "attempt", d.sends)
 	c.benchSent(d)
-	system, mgmt := d.benchConfigText(flexmini.SystemConfig(c.host, nil, 1), flexmini.MgmtConfig(want, c.cfg.InformURL, "", true))
+	system, mgmt := d.benchConfigText(c.configText(d, want))
 	return map[string]any{
 		"_type":      "setparam",
 		"cfgversion": want,
@@ -368,7 +429,7 @@ func (c *Controller) Adopt(mac string) error {
 	return c.startAdoption(d)
 }
 
-// Forget drops a switch and its key. The switch keeps its last config but
+// Forget drops a switch: its key, config and snapshots. The switch keeps its last config but
 // cannot be managed again until it is factory-reset, so one that is still
 // online is refused unless force is set.
 func (c *Controller) Forget(mac string, force bool) error {
@@ -385,6 +446,12 @@ func (c *Controller) Forget(mac string, force bool) error {
 	if c.online(d) && !d.reset && !force {
 		return ErrOnline
 	}
+	// The record goes last, so that if this stops half way the switch is still
+	// listed and can be forgotten again, with no old settings left behind.
+	if err := errors.Join(c.cfg.Snapshots.Delete(mac), c.cfg.Desired.Delete(mac)); err != nil {
+		return fmt.Errorf("deleting its settings: %w", err)
+	}
+	d.want, d.wantErr, d.pending = nil, nil, nil
 	delete(c.devices, mac)
 	if err := c.save(); err != nil {
 		c.devices[mac] = d
@@ -417,6 +484,14 @@ type Status struct {
 	// SecondsAgo is the time since the last check-in, or -1 if there has
 	// been none since the daemon started.
 	SecondsAgo int `json:"seconds_ago"`
+
+	Locating bool `json:"locating"`
+	// MgmtPort is the port that leads to the router, 0 before adoption.
+	MgmtPort int `json:"mgmt_port,omitempty"`
+	// Change is how far the last apply got, empty if there has been none
+	// since the daemon started.
+	Change   Change   `json:"change,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Status lists every known switch in MAC order.
@@ -426,7 +501,12 @@ func (c *Controller) Status() []Status {
 	out := []Status{}
 	for _, mac := range slices.Sorted(maps.Keys(c.devices)) {
 		d := c.devices[mac]
-		s := Status{MAC: mac, Model: d.Model, Firmware: d.Firmware, IP: d.LastIP, Online: c.online(d), SecondsAgo: -1}
+		c.dropLate(d)
+		s := Status{MAC: mac, Model: d.Model, Firmware: d.Firmware, IP: d.LastIP, Online: c.online(d), SecondsAgo: -1,
+			Locating: d.locate.locating, Change: d.change, Warnings: c.warnings(d)}
+		if d.stored {
+			s.MgmtPort = d.mgmtPort()
+		}
 		if d.seen {
 			s.SecondsAgo = int(c.cfg.Now().Sub(d.lastSeen).Seconds())
 		}
@@ -437,10 +517,14 @@ func (c *Controller) Status() []Status {
 			s.State = Waiting
 		case !d.Adopted:
 			s.State = Adopting
+		case d.pending != nil:
+			s.State = Sending
 		case d.failed:
 			s.State = Failed
 		case d.inSync:
 			s.State = InSync
+		case d.sends > 0 && c.reachable(d):
+			s.State = Sending
 		default:
 			s.State = Provisioning
 		}

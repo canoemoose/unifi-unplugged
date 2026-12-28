@@ -12,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"unifi-unplugged/daemon/internal/desired"
 	"unifi-unplugged/daemon/internal/flexminitest"
+	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/store"
 	"unifi-unplugged/daemon/internal/wire"
 )
@@ -43,12 +45,20 @@ type bench struct {
 	st  *memStore
 	log *bytes.Buffer
 	now time.Time
+	dir string
 }
 
 func newBench(t *testing.T, st *memStore) *bench {
 	t.Helper()
-	b := &bench{t: t, st: st, log: &bytes.Buffer{}, now: time.Now()}
-	c, err := New(Config{Store: st, InformURL: "http://unifi:8080/inform",
+	return newBenchIn(t, st, t.TempDir())
+}
+
+// newBenchIn keeps settings and snapshots in dir, so a second bench can be a
+// restart of the first.
+func newBenchIn(t *testing.T, st *memStore, dir string) *bench {
+	t.Helper()
+	b := &bench{t: t, st: st, dir: dir, log: &bytes.Buffer{}, now: time.Now()}
+	c, err := New(Config{Store: st, Desired: desired.NewFile(dir), Snapshots: snapshot.NewFile(dir), RouterMAC: flexminitest.RouterMAC, InformURL: "http://unifi:8080/inform",
 		Log: slog.New(slog.NewTextHandler(b.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Now: func() time.Time { return b.now }})
 	if err != nil {
@@ -82,7 +92,7 @@ func (b *bench) want(mac string, s State) {
 
 func (b *bench) adoptFully(f *flexminitest.Switch) {
 	b.t.Helper()
-	for range 3 {
+	for range 5 { // key, port report, config, confirmation, and one spare
 		b.checkIn(f)
 	}
 	b.want(f.MAC.String(), InSync)
@@ -131,7 +141,7 @@ func TestAdoptOnRequest(t *testing.T) {
 	if r := b.checkIn(f); r != "setparam" {
 		t.Fatalf("reply %s, want the config", r)
 	}
-	b.want(mac1, Provisioning)
+	b.want(mac1, Sending)
 	if err := flexminitest.CheckSystemCfg(f.SystemCfg); err != nil {
 		t.Error(err)
 	}

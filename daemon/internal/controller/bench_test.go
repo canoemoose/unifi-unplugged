@@ -114,7 +114,7 @@ func TestBenchUndoAfterRejection(t *testing.T) {
 	f.KeepCfg = false
 	b.now = b.now.Add(31 * time.Second)
 	b.checkIn(f)
-	b.want(mac1, Provisioning)
+	b.want(mac1, Sending)
 	b.adoptFully(f)
 	if strings.Contains(f.SystemCfg, "port.4") {
 		t.Error("the trial is still there")

@@ -2,7 +2,7 @@
 
 A lightweight controller for UniFi switches that runs on an OpenWrt router, for kits that work with no internet.
 
-**Status:** early development. The daemon can adopt a USW-Flex-Mini (milestones M1 and M2); there is no port config, web page or package yet. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
+**Status:** early development. The daemon can adopt a USW-Flex-Mini and set its ports, mirror and LED from the command line (milestones M1 to M3, with M3 not yet checked on a real switch). There is no web page or package yet. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
 
 UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
 
@@ -30,6 +30,27 @@ unifi-unplugged cli status
 unifi-unplugged cli adopt <mac>
 unifi-unplugged cli forget <mac>
 ```
+
+Then, for an adopted switch that is online:
+
+```
+unifi-unplugged cli config show <mac> > config.json
+unifi-unplugged cli config apply <mac> config.json
+unifi-unplugged cli snapshot list <mac>
+unifi-unplugged cli snapshot restore <mac> <number>
+unifi-unplugged cli locate <mac> on
+```
+
+Edit `config.json` between the first two. It holds the whole config: `led`, five `ports` and an optional `"mirror": {"source": 5, "dest": 3}`. A port is a `trunk` (VLAN 1 untagged, every other VLAN tagged) or `access` with a `vlan`:
+
+```
+{ "port": 2, "name": "FOH", "mode": "access", "vlan": 20, "enabled": true, "isolated": false }
+```
+
+- `apply` waits and says whether the switch confirmed it. If the switch does not check in within 30 seconds, the change is dropped and nothing is saved. There is no automatic undo.
+- The port that leads to the router must stay a trunk that is on, not isolated and not receiving a mirror. A change that could cut off another adopted switch needs `-confirm`.
+- The old config is kept as a snapshot each time, the last 10 per switch.
+- `forget` deletes the key, config and snapshots.
 
 The router must answer the name `unifi` with its own address. On GL.iNet firmware LuCI already uses port 8080, so listen on another port, redirect LAN traffic for 8080 to it, and add `-luci http://127.0.0.1:8080` so LuCI still works (spec 6.2.1). `daemon -h` lists the other settings.
 

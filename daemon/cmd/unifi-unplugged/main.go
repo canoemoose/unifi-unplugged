@@ -19,10 +19,12 @@ import (
 	"unifi-unplugged/daemon/internal/app"
 	"unifi-unplugged/daemon/internal/control"
 	"unifi-unplugged/daemon/internal/controller"
+	"unifi-unplugged/daemon/internal/desired"
 	"unifi-unplugged/daemon/internal/fallback"
 	"unifi-unplugged/daemon/internal/flexmini"
 	"unifi-unplugged/daemon/internal/informdir"
 	"unifi-unplugged/daemon/internal/luciproxy"
+	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/store"
 )
 
@@ -31,7 +33,12 @@ func usage() error {
   %[1]s daemon [flags]            run the controller (-h lists the flags)
   %[1]s cli status                list switches
   %[1]s cli adopt <mac>           adopt a waiting switch
-  %[1]s cli forget [-force] <mac> drop a switch and its key
+  %[1]s cli forget [-force] <mac> drop a switch: its key, settings and snapshots
+  %[1]s cli config show <mac>     print its settings, to edit and apply
+  %[1]s cli config apply [-confirm] <mac> <file.json>
+  %[1]s cli snapshot list <mac>   list its earlier settings
+  %[1]s cli snapshot restore [-confirm] <mac> <number>
+  %[1]s cli locate <mac> on|off   flash its light, for up to 2 minutes
   %[1]s cli bench ...             bench tests, if the daemon was started with -bench`, app.Name)
 }
 
@@ -98,8 +105,13 @@ func daemon(ctx context.Context, args []string) error {
 		}
 		onInform = d.Save
 	}
+	router := routerMAC(*listen)
+	if router == "" {
+		log.Warn("the router's MAC is not known, so the switches must say which port leads to it", "listen", *listen)
+	}
 	c, err := controller.New(controller.Config{
-		Store: st, InformURL: *informURL, Log: log, OnInform: onInform,
+		Store: st, Desired: desired.NewFile(*stateDir), Snapshots: snapshot.NewFile(*stateDir),
+		InformURL: *informURL, RouterMAC: router, Log: log, OnInform: onInform,
 	})
 	if err != nil {
 		return err
@@ -166,6 +178,30 @@ func shutdown(s *http.Server) error {
 	}
 	return err
 }
+
+// routerMAC is the hardware address behind the listening address, which is how
+// a switch sees the router. It is empty if there is none, as on loopback.
+func routerMAC(listen string) string {
+	host, _, err := net.SplitHostPort(listen)
+	ip := net.ParseIP(host)
+	if err != nil || ip == nil {
+		return ""
+	}
+	list, err := net.Interfaces()
+	if err != nil {
+		return ""
+	}
+	for _, i := range list {
+		addrs, _ := i.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.Equal(ip) && len(i.HardwareAddr) == 6 {
+				return i.HardwareAddr.String()
+			}
+		}
+	}
+	return ""
+}
+
 func cli(args []string) error {
 	fs := flag.NewFlagSet("cli", flag.ContinueOnError)
 	socket := fs.String("socket", app.Socket(), "control socket")
@@ -194,12 +230,33 @@ func cli(args []string) error {
 			}
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", s.MAC, s.Model, s.Firmware, s.IP, s.State, ago)
 		}
-		return w.Flush()
+		if err := w.Flush(); err != nil {
+			return err
+		}
+		for _, s := range list {
+			if s.Locating {
+				fmt.Printf("%s: locating\n", s.MAC)
+			}
+			for _, m := range s.Warnings {
+				fmt.Printf("%s: %s\n", s.MAC, m)
+			}
+		}
+		return nil
 	case cmd == "adopt" && len(rest) == 1:
 		if err := c.Adopt(rest[0]); err != nil {
 			return err
 		}
 		fmt.Println("adopting: it takes the switch a few check-ins, see status")
+		return nil
+	case cmd == "config" && len(rest) > 0:
+		return configCLI(c, rest)
+	case cmd == "snapshot" && len(rest) > 0:
+		return snapshotCLI(c, rest)
+	case cmd == "locate" && len(rest) == 2 && (rest[1] == "on" || rest[1] == "off"):
+		if err := c.Locate(rest[0], rest[1] == "on"); err != nil {
+			return err
+		}
+		fmt.Printf("locate %s: it takes up to about 10 seconds to reach the switch\n", rest[1])
 		return nil
 	case cmd == "bench":
 		return benchCLI(c, rest)

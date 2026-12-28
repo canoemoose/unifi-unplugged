@@ -11,11 +11,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
 
 	"unifi-unplugged/daemon/internal/controller"
+	"unifi-unplugged/daemon/internal/desired"
+	"unifi-unplugged/daemon/internal/snapshot"
 )
 
 type request struct {
@@ -23,6 +26,21 @@ type request struct {
 	Force   bool            `json:"force,omitempty"`
 	Command json.RawMessage `json:"command,omitempty"`
 	Seconds int             `json:"seconds,omitempty"`
+	On      bool            `json:"on,omitempty"`
+}
+
+// applyRequest is a whole config, or the number of a snapshot to restore.
+type applyRequest struct {
+	MAC     string          `json:"mac"`
+	Confirm bool            `json:"confirm,omitempty"`
+	Config  json.RawMessage `json:"config,omitempty"`
+	Seq     int             `json:"seq,omitempty"`
+}
+
+// Wanted is the config of one switch.
+type Wanted struct {
+	Config desired.Config `json:"config"`
+	Saved  bool           `json:"saved"` // false: none yet, Config is the default
 }
 
 type benchRequest struct {
@@ -34,10 +52,44 @@ type benchRequest struct {
 // is set.
 func Handler(c *controller.Controller, bench bool) http.Handler {
 	m := http.NewServeMux()
-	m.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
+	answer := func(w http.ResponseWriter, v any, err error) {
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(c.Status())
+		json.NewEncoder(w).Encode(v)
+	}
+	m.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) { answer(w, c.Status(), nil) })
+	m.HandleFunc("GET /config", func(w http.ResponseWriter, r *http.Request) {
+		cfg, saved, err := c.Wanted(r.FormValue("mac"))
+		answer(w, Wanted{cfg, saved}, err)
 	})
+	m.HandleFunc("GET /snapshots", func(w http.ResponseWriter, r *http.Request) {
+		list, err := c.Snapshots(r.FormValue("mac"))
+		answer(w, list, err)
+	})
+	apply := func(do func(applyRequest) ([]string, error)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			var q applyRequest
+			err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&q)
+			var notes []string
+			if err == nil {
+				notes, err = do(q)
+			}
+			answer(w, notes, err)
+		}
+	}
+	m.HandleFunc("POST /config/apply", apply(func(q applyRequest) ([]string, error) {
+		cfg, err := desired.Parse(q.Config)
+		if err != nil {
+			return nil, err
+		}
+		return c.Apply(q.MAC, cfg, q.Confirm)
+	}))
+	m.HandleFunc("POST /snapshots/restore", apply(func(q applyRequest) ([]string, error) {
+		return c.Restore(q.MAC, q.Seq, q.Confirm)
+	}))
 	action := func(do func(request) error) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			var q request
@@ -52,6 +104,7 @@ func Handler(c *controller.Controller, bench bool) http.Handler {
 	}
 	m.HandleFunc("POST /adopt", action(func(q request) error { return c.Adopt(q.MAC) }))
 	m.HandleFunc("POST /forget", action(func(q request) error { return c.Forget(q.MAC, q.Force) }))
+	m.HandleFunc("POST /locate", action(func(q request) error { return c.Locate(q.MAC, q.On) }))
 	if bench {
 		m.HandleFunc("POST /bench/config", func(w http.ResponseWriter, r *http.Request) {
 			var q benchRequest
@@ -60,12 +113,7 @@ func Handler(c *controller.Controller, bench bool) http.Handler {
 			if err == nil {
 				leftOut, err = c.BenchConfig(q.MAC, q.Change)
 			}
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
-			}
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(leftOut)
+			answer(w, leftOut, err)
 		})
 		m.HandleFunc("POST /bench/cmd", action(func(q request) error { return c.BenchCommand(q.MAC, q.Command) }))
 		m.HandleFunc("POST /bench/interval", action(func(q request) error { return c.BenchInterval(q.MAC, q.Seconds) }))
@@ -155,6 +203,33 @@ func (c *Client) Adopt(mac string) error {
 // Forget drops a switch and its key.
 func (c *Client) Forget(mac string, force bool) error {
 	return c.do(http.MethodPost, "/forget", request{MAC: mac, Force: force}, nil)
+}
+
+// Config returns the saved config of a switch.
+func (c *Client) Config(mac string) (w Wanted, err error) {
+	return w, c.do(http.MethodGet, "/config?mac="+url.QueryEscape(mac), nil, &w)
+}
+
+// Apply asks for a new config, as JSON. See controller.Apply.
+func (c *Client) Apply(mac string, config []byte, confirm bool) (notes []string, err error) {
+	err = c.do(http.MethodPost, "/config/apply", applyRequest{MAC: mac, Config: config, Confirm: confirm}, &notes)
+	return notes, err
+}
+
+// Snapshots lists the old configs of a switch, oldest first.
+func (c *Client) Snapshots(mac string) (s []snapshot.Snapshot, err error) {
+	return s, c.do(http.MethodGet, "/snapshots?mac="+url.QueryEscape(mac), nil, &s)
+}
+
+// Restore applies an old config.
+func (c *Client) Restore(mac string, seq int, confirm bool) (notes []string, err error) {
+	err = c.do(http.MethodPost, "/snapshots/restore", applyRequest{MAC: mac, Seq: seq, Confirm: confirm}, &notes)
+	return notes, err
+}
+
+// Locate starts or stops the flashing light.
+func (c *Client) Locate(mac string, on bool) error {
+	return c.do(http.MethodPost, "/locate", request{MAC: mac, On: on}, nil)
 }
 
 // BenchConfig sends a trial config. It returns the lines an undo leaves out.

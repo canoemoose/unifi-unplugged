@@ -133,7 +133,7 @@ func (f *Switch) Packet() []byte {
 		f.t.Fatal(err)
 	}
 	delete(m, "x_authkey") // the real switch does not send it
-	if f.KeepCfg || !f.s.Adopted() {
+	if !f.s.Adopted() {
 		m["cfgversion"] = f.lastCfg
 	}
 	delete(m, "port_table")
@@ -192,7 +192,9 @@ func (f *Switch) Receive(reply []byte) string {
 			f.ports = readPorts(r.SystemCfg)
 		}
 	}
-	f.s.Apply(time.Now(), p.Payload)
+	if r.SystemCfg == "" || !f.KeepCfg {
+		f.s.Apply(time.Now(), p.Payload)
+	}
 	return r.Type
 }
 

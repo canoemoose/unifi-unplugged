@@ -128,8 +128,8 @@ func checkInformURL(s string) error {
 	return nil
 }
 
-// benchDevice finds an adopted switch. Call with mu held.
-func (c *Controller) benchDevice(mac string) (*device, error) {
+// adopted finds an adopted switch. Call with mu held.
+func (c *Controller) adopted(mac string) (*device, error) {
 	mac, err := normMAC(mac)
 	if err != nil {
 		return nil, err
@@ -139,6 +139,20 @@ func (c *Controller) benchDevice(mac string) (*device, error) {
 	case d == nil:
 		return nil, ErrUnknown
 	case !d.stored || !d.Adopted || d.reset:
+		return nil, ErrNotAdopted
+	}
+	return d, nil
+}
+
+// stored finds a switch with a record, even if it is not usable just now.
+// Call with mu held.
+func (c *Controller) stored(mac string) (*device, error) {
+	mac, err := normMAC(mac)
+	if err != nil {
+		return nil, err
+	}
+	d := c.devices[mac]
+	if d == nil || !d.stored {
 		return nil, ErrNotAdopted
 	}
 	return d, nil
@@ -160,7 +174,7 @@ func (c *Controller) BenchConfig(mac string, ch BenchChange) (leftOut []string, 
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	d, err := c.benchDevice(mac)
+	d, err := c.adopted(mac)
 	if err != nil {
 		return nil, err
 	}
@@ -211,6 +225,15 @@ func mergeLines(base, over []string) []string {
 func (d *device) useBench(s Settings) {
 	d.bench.Settings, d.bench.version = s, randomHex(8)
 	d.inSync, d.failed, d.sends = false, false, 0
+}
+
+// renew gives the trial a new version, as the config beneath it has changed.
+func (b *benchState) renew() {
+	if len(b.System) == 0 && len(b.Mgmt) == 0 && b.undoTo == nil {
+		b.version = "" // no trial: back to the saved version
+	} else if b.version != "" {
+		b.version = randomHex(8)
+	}
 }
 
 // wantVersion is the config version the switch should report.
@@ -280,7 +303,7 @@ func (c *Controller) BenchCommand(mac string, raw json.RawMessage) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	d, err := c.benchDevice(mac)
+	d, err := c.adopted(mac)
 	if err != nil {
 		return err
 	}
@@ -299,7 +322,7 @@ func (c *Controller) BenchInterval(mac string, seconds int) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	d, err := c.benchDevice(mac)
+	d, err := c.adopted(mac)
 	if err != nil {
 		return err
 	}
@@ -313,6 +336,9 @@ func (c *Controller) idleReply(d *device) map[string]any {
 	if m := d.bench.command; m != nil {
 		d.bench.command = nil
 		c.cfg.Log.Info("bench command sent", "mac", d.MAC, "command", m)
+		return m
+	}
+	if m := c.locateReply(d); m != nil {
 		return m
 	}
 	every := noopInterval
