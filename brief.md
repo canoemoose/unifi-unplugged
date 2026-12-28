@@ -1,5 +1,7 @@
 # brief.md — first session
 
+> **This brief is finished (28 Dec 2026).** Phase A, M1 and M2 are done. The current task is P2: read `docs/p2-scope.md` instead. The rest of this file is kept for the record.
+
 Read `CLAUDE.md` first, then this. `docs/SPEC.md` is the full design; this brief says which part of it to do now.
 
 ## What this session is for

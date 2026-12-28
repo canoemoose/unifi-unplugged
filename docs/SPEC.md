@@ -625,7 +625,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 3. Port off (`status`), isolation, a mirror session, LED off: find the value formats that work.
 4. Identify: send `set-locate`, then `unset-locate`. Does the LED flash and does `locating` appear in the inform?
 5. Change the inform URL on the adopted switch (6.2.1): which method works?
-6. Firmware: send `upgrade` pointing at the same version served over plain HTTP from the laptop. Then once with the 2.7MB file.
+6. (Moved to M7, 28 Dec 2026.) Firmware: send `upgrade` pointing at the same version served over plain HTTP from the laptop. Then once with the 2.7MB file.
 7. Shortest inform interval the switch honours.
 8. Save real informs and replies as golden files (scrubbed).
 9. Reset the switch to factory state.
