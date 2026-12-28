@@ -176,6 +176,8 @@ Warnings appear on a card at the moment of the edit:
 - "N devices will lose connection" (disabling a port with devices);
 - "Carries all VLANs tagged" (new trunk);
 - "Link to Flex-B: changing this may cut it off" (see below).
+- "Still on the network: whatever is plugged in here can reach VLAN 20" (or "every VLAN"), on the port that receives a mirror. The Flex Mini does not make it listen-only, which people expect (M3 bench check, 28 Dec 2026). The VLAN limits what the device can reach, not what it hears;
+- "This port will drop for about 3 seconds" (a change of mode or VLAN; only that port drops);
 
 #### 5.3.4 Edits that can cut a switch off
 There is **no automatic rollback** (see "Not doing"). Instead:
@@ -646,7 +648,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 
 1. **M1 — foundations:** unifi-emu wired in as codec and test fleet; the controller answers a fake device's informs (404 while waiting). **Done 28 Dec 2026.**
 2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/findings/M2-real-adoption.md`).
-3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots. **Built 28 Dec 2026** and tested against fake switches; the bench check in `docs/m3-scope.md` is still to do.
+3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots. **Built 28 Dec 2026** and checked on the real switch (`docs/findings/M3-port-config.md`).
 4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, dual-SDK CI; runs headless on the Mango 2.
 5. **M5 — VLAN read-through (5.5.1–5.5.2)** and LuCI UI.
 6. **M6 — reset/recovery, multi-switch.**

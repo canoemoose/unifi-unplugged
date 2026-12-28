@@ -58,7 +58,7 @@ Only settings seen working on the real switch go out, plus the port name, which 
 
 - VLAN 1 to 4094, for access ports only. A trunk with a VLAN is refused, not ignored.
 - Ports 1 to 5. One mirror at most; its two ports differ; the receiving port is not the management port.
-- Names: no line breaks or control characters, and a length limit. Plain ASCII until step 9 shows what else works.
+- Names: no line breaks or control characters, and a length limit. Accents are allowed (decided 28 Dec 2026).
 
 ### Commands
 
@@ -114,21 +114,23 @@ Locate stops by itself after 2 minutes, by the monotonic clock. If the switch go
 
 ## Bench check (step 9)
 
+Results: `docs/findings/M3-port-config.md`.
+
 Same bench as P2, with the WAN cable rules in `docs/p2-scope.md`. No factory reset needed.
 
 Copy the new build over and start it as in `docs/p2-scope.md`. It sends the switch one new config version at its first check-in, because the old `devices.json` has no hash. That is expected, and changes no settings.
 
-- [ ] **Port name,** first alone, then with spaces and an accented letter. Only the config version can confirm it: the P2 informs were not checked for a name field. `config apply` only takes plain ASCII, so send the accented one with `cli bench config <mac> "switch.port.2.name=Café"`. The mirror port with a `pvid` line needs `bench config` too.
-- [ ] A full five-port config in one go, then `vlanprobe` on one access port and one trunk.
-- [ ] Combinations P2 did not try: access and off, access and isolated, and **a mirror port that also has a `pvid` line**.
-- [ ] Copying the management port (port 1) to port 3.
-- [ ] Restore the first snapshot.
+- [x] **Port name,** first alone, then with spaces and an accented letter. Only the config version can confirm it: the P2 informs were not checked for a name field. At the time `config apply` only took plain ASCII, so send the accented one with `cli bench config <mac> "switch.port.2.name=Café"`. The mirror port with a `pvid` line needs `bench config` too.
+- [x] A full five-port config in one go, then `vlanprobe` on one access port and one trunk.
+- [x] Combinations P2 did not try: access and off, access and isolated, and **a mirror port that also has a `pvid` line**.
+- [x] Copying the management port (port 1) to port 3. (Done to port 2.)
+- [x] Restore the first snapshot.
 - [ ] Memory after an hour (limit 15 MB), and that `status` finds port 1 as the port to the router.
 
 ## Assumptions
 
 - Re-sending config that was already applied is not "applying": a switch that missed a re-send gets its saved config when it returns, and one that was factory-reset gets it once someone adopts it.
-- A mirror port is sent with no `pvid` line, as tested in P2. That leaves it a trunk that still accepts traffic, so the page should warn about it unless step 9 shows `pvid` works there.
+- A mirror port gets the `pvid` line of its own settings, like any other port (decided 28 Dec 2026, after step 9 showed it works). It is still on the network, so the page must say so.
 - The wanted config file is JSON because the web page will send JSON. Nobody is expected to write it by hand for long.
 - The bench commands stay, applied on top of the wanted config.
 
@@ -136,7 +138,7 @@ Copy the new build over and start it as in `docs/p2-scope.md`. It sends the swit
 
 - **A switch must report its ports once, under its own key, before a saved config is sent or a new one accepted.** After a reset it may be cabled another way round, and the daemon must know which port to protect. This costs one extra check-in (about 10 seconds) after adopting.
 - If the router cable moves to a port whose saved settings would cut the switch off, those settings are left out while it is there, and `status` says so.
-- Making a port that leads to another switch the mirror port needs `-confirm` too, because it drops the `pvid` line.
+- Making a port that leads to another switch the mirror port needs `-confirm` too, because what that does to a link is not tested.
 - Port names are at most 32 characters. A config that leaves out `led` or `enabled` is refused, not read as off.
 - Every port except the mirror port gets `opmode=switch` once a config has been applied, as UniFi sends it.
 - A saved config that cannot be read (a bad hand edit) leaves that switch as it is, with a warning. It does not stop the daemon.
