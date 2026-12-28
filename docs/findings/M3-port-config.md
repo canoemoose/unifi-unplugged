@@ -83,3 +83,7 @@ Both decided by Matt on 28 Dec 2026, built, and tried on the switch with `config
 The first snapshot was then restored, so the switch is on its defaults.
 
 On the router, the daemon was replaced once more. The first M3 log is `daemon-m3-first.log`. That build used 10.1 MB before it was stopped.
+
+## Bench put back
+
+WAN cable removed at both ends, then `ifup wan`: autostart is on and there is no link, as before. The daemon is still running from RAM. The one-hour memory reading is still to do.

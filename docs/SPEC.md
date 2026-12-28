@@ -79,7 +79,7 @@ These were raised and judged no worse than the plain unmanaged switches the kit 
 
 | Target | OpenWrt base | Package format | Arch | Notes |
 |---|---|---|---|---|
-| GL.iNet Mango 2 (GL-MG1300), stock GL firmware 4.10.x (bench unit: 4.11.2, P0, 28 Dec 2026) | 22.03.4 | `.ipk` (opkg) | `mipsel_24kc` (MT7621A) | Primary target. LuCI reachable via GL admin → System → Advanced Settings. fw3/iptables. |
+| GL.iNet Mango 2 (GL-MG1300), stock GL firmware 4.10.x (bench unit: 4.11.2, P0, 28 Dec 2026) | 22.03.4 | `.ipk` (opkg) | `mipsel_24kc` (MT7621A) | Primary target. LuCI reachable via GL admin → System → Advanced Settings. fw4/nftables (seen 28 Dec 2026; `iptables` commands also work). |
 | Stock OpenWrt 25.12+ | 25.12 | `.apk` | `mipsel_24kc` initially, any later | Mango 2 not yet supported upstream (unmerged PR), so test on another MT7621 device or in a VM. fw4/nftables. |
 
 Resource budget on the Mango 2 (128MB RAM, 128MB NAND):
@@ -219,7 +219,7 @@ config port
 	option switch 'aa:bb:cc:dd:ee:01'
 	option idx '1'
 	option name 'Uplink Mango'
-	option mode 'trunk'              # access | trunk; a trunk has no 'native', it is always VLAN 1 (6.7)
+	option mode 'trunk'              # access | trunk; a trunk has no 'vlan', it is always VLAN 1 (6.7)
 	option enabled '1'
 
 config port
@@ -227,7 +227,7 @@ config port
 	option idx '2'
 	option name 'FOH'
 	option mode 'access'
-	option native 'show'             # access ports only: OpenWrt interface name, e.g. VID 20 (5.5)
+	option vlan '20'                 # access ports only: the VLAN number (5.5)
 	option enabled '1'
 	option isolated '0'
 
@@ -237,10 +237,10 @@ config mirror
 	option dest '4'
 ```
 
-Ports reference **OpenWrt interface names**, never raw VIDs. If an interface is renamed or deleted, the affected ports are flagged in the UI and the switch keeps its last applied config until fixed.
+Ports store the **VLAN number**, not the OpenWrt interface name (decided 28 Dec 2026), so renaming a network changes nothing. The UI looks up the name to show it. If a VLAN no longer exists in OpenWrt, the affected ports are flagged in the UI and the switch keeps its last applied config until fixed.
 
 Validation, rejected by the daemon and shown in the UI:
-- every referenced interface resolves to a VLAN (5.5);
+- every VLAN number used exists in OpenWrt (5.5, from M5);
 - the mirror destination isn't the management port;
 - the management port's mode, VLAN, enabled and isolate can't differ from what the uplink needs (5.3.4);
 - a change to a port leading to another adopted switch needs the confirm flag.
@@ -269,7 +269,7 @@ Use `ubus call network.interface dump` plus `uci show network` together: ubus gi
 - **Downstream trunks** (switch to switch) are the same: VLAN 1 untagged, every other VLAN tagged. There is no override (P2, 28 Dec 2026).
 - **Consistency checks**, shown as warnings:
   - the router's untagged network isn't VLAN 1, or VLAN 1 is tagged (this one blocks Apply);
-  - a port uses an interface whose VLAN isn't on the uplink;
+  - a port uses a VLAN that isn't on the uplink;
   - the router has VLANs on the uplink that no switch port uses (info only);
   - the router port isn't tagging anything, so a trunk is pointless.
 - The Flex Mini's config carries no VLAN list (6.7), so nothing needs syncing to the switch when a VLAN is added in OpenWrt; only ports need assigning. For full-firmware switches (v2) the config does list every VLAN, so the daemon rebuilds and re-applies each switch's config whenever OpenWrt's VLANs change.
@@ -537,7 +537,7 @@ Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selecte
   - OpenWrt **22.03.4** SDK (`ramips/mt7621`) → `.ipk` for GL firmware;
   - OpenWrt **25.12.x** SDK (`ramips/mt7621`) → `.apk`.
 - The daemon package installs the prebuilt binary from the Go build step (package type: binary-only), so Go isn't needed inside the SDK.
-- CI: GitHub Actions; artefacts per target; release tags.
+- A build script on the PC for now; no automatic builds yet (decided 28 Dec 2026). Later: GitHub Actions, artefacts per target, release tags.
 - Post-install: enable the service, `rpcd` reload, LuCI cache clear (`rm -f /tmp/luci-indexcache*`).
 - **Uninstall:**
   - Removing the package leaves switches adopted to a controller that no longer exists; they keep their last config but can't be managed until factory-reset.
@@ -581,7 +581,7 @@ No simulator is written from scratch.
    - Factory-reset the switch with its button; it waits, and after Adopt its saved config is back.
    - Daisy-chain a second Flex Mini via a trunk on port 5; both managed.
    - Mirror session works.
-   - Add a VLAN in LuCI: it appears in the plugin's port pickers without restarting anything. Rename it: affected ports are flagged.
+   - Add a VLAN in LuCI: it appears in the plugin's port pickers without restarting anything. Rename it: the new name shows and nothing else changes. Delete it: affected ports are flagged.
    - Firmware: with WAN, upgrade by pass-through with nothing stored; with no WAN, upgrade from a kept copy; with neither, Upgrade is disabled; version confirmed after reboot.
    - GL firmware upgrade with "keep settings": the plugin is gone, keys and config survive; reinstall from `/etc/unifi-unplugged/pkg/` with no internet, and the switches are managed again without re-adoption.
    - **Tagged leak:** on a port set to Access, send frames tagged for another VLAN; they must not reach other ports (or the result is documented, 6.7).
@@ -649,7 +649,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 1. **M1 — foundations:** unifi-emu wired in as codec and test fleet; the controller answers a fake device's informs (404 while waiting). **Done 28 Dec 2026.**
 2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/findings/M2-real-adoption.md`).
 3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots. **Built 28 Dec 2026** and checked on the real switch (`docs/findings/M3-port-config.md`).
-4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, dual-SDK CI; runs headless on the Mango 2.
+4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, both SDKs built by a script; runs headless on the Mango 2.
 5. **M5 — VLAN read-through (5.5.1–5.5.2)** and LuCI UI.
 6. **M6 — reset/recovery, multi-switch.**
 7. **M7 — firmware upgrades (6.4.1).**
