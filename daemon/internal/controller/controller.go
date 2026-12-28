@@ -1,0 +1,453 @@
+// Package controller tracks switches and decides what to answer each inform.
+// The adoption sequence is spec 6.2, steps 1 to 5.
+package controller
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"net"
+	"net/url"
+	"slices"
+	"strconv"
+	"sync"
+	"time"
+
+	"unifi-unplugged/daemon/internal/flexmini"
+	"unifi-unplugged/daemon/internal/store"
+	"unifi-unplugged/daemon/internal/wire"
+)
+
+const (
+	noopInterval = 10 * time.Second
+	// onlineFor covers two missed check-ins at the factory rate of 30 seconds.
+	onlineFor = 90 * time.Second
+	// maxSends is how often a config is sent before giving up (spec 6.3).
+	maxSends = 3
+	// maxStrangers bounds the memory unadopted MACs can use.
+	maxStrangers = 64
+	// adoptingCfgVersion goes with the new key. It must never equal a real
+	// config version, or the switch would look in sync before it had one.
+	adoptingCfgVersion = "0123456789abcdef"
+)
+
+// State is where a switch is in its life with this controller.
+type State string
+
+const (
+	Waiting      State = "waiting"      // factory state, nobody has adopted it
+	Adopting     State = "adopting"     // key made, switch has not used it yet
+	Provisioning State = "provisioning" // on its own key, config not confirmed
+	InSync       State = "in sync"      // reports the config we sent
+	Failed       State = "failed"       // did not confirm its config
+	OtherKey     State = "other key"    // uses a key we do not have
+)
+
+var (
+	ErrUnknown   = errors.New("no such switch has checked in")
+	ErrModel     = errors.New("this model is not supported")
+	ErrAdopted   = errors.New("already adopted")
+	ErrOtherKey  = errors.New("it uses a key this controller does not have: factory-reset it first")
+	ErrOnline    = errors.New("switch is online: it would need a factory reset to be adopted again")
+	ErrNoRecords = errors.New("not adopted here, nothing to forget")
+)
+
+// Config is what a Controller needs from outside.
+type Config struct {
+	Store     store.Store
+	InformURL string // given to switches
+	AutoAdopt []string
+	Log       *slog.Logger
+	Now       func() time.Time // for tests; nil means time.Now
+}
+
+type device struct {
+	store.Device
+	stored   bool // has a record on disk: adopted, or part-way
+	reset    bool // has a record but came back on the default key
+	otherKey bool
+
+	seen     bool // has checked in since the daemon started
+	lastSeen time.Time
+	inSync   bool
+	sends    int  // times the config was sent without being confirmed
+	failed   bool // gave up sending
+}
+
+// Controller is safe for concurrent use.
+type Controller struct {
+	cfg  Config
+	host string // host part of InformURL
+	auto map[string]bool
+
+	mu      sync.Mutex
+	devices map[string]*device
+}
+
+// New loads the saved devices.
+func New(cfg Config) (*Controller, error) {
+	u, err := url.Parse(cfg.InformURL)
+	if err != nil || u.Scheme != "http" || u.Hostname() == "" {
+		return nil, fmt.Errorf("inform URL %q is not an http URL", cfg.InformURL)
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	c := &Controller{cfg: cfg, host: u.Hostname(), auto: map[string]bool{}, devices: map[string]*device{}}
+	for _, m := range cfg.AutoAdopt {
+		mac, err := normMAC(m)
+		if err != nil {
+			return nil, fmt.Errorf("auto-adopt list: %w", err)
+		}
+		c.auto[mac] = true
+	}
+	saved, err := cfg.Store.Load()
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range saved {
+		c.devices[d.MAC] = &device{Device: d, stored: true}
+	}
+	return c, nil
+}
+
+func normMAC(s string) (string, error) {
+	m, err := net.ParseMAC(s)
+	if err != nil {
+		return "", err
+	}
+	if len(m) != 6 {
+		return "", fmt.Errorf("%q is not a 6-byte MAC", s)
+	}
+	return m.String(), nil
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	rand.Read(b) // never fails: crypto/rand aborts the program instead
+	return hex.EncodeToString(b)
+}
+
+// save writes every stored device. Call with mu held.
+func (c *Controller) save() error {
+	var out []store.Device
+	for _, mac := range slices.Sorted(maps.Keys(c.devices)) {
+		if d := c.devices[mac]; d.stored {
+			out = append(out, d.Device)
+		}
+	}
+	return c.cfg.Store.Save(out)
+}
+
+// change edits a device's record and saves it, undoing the edit if the save
+// fails, so memory never holds a key that is not on disk. Call with mu held.
+func (c *Controller) change(d *device, edit func()) error {
+	before := *d
+	edit()
+	if err := c.save(); err != nil {
+		*d = before
+		return fmt.Errorf("saving devices: %w", err)
+	}
+	return nil
+}
+
+// startAdoption makes and saves a new key. The switch gets it on its next
+// check-in. Call with mu held.
+func (c *Controller) startAdoption(d *device) error {
+	if d.Model != flexmini.Model {
+		return fmt.Errorf("%w: %q", ErrModel, d.Model)
+	}
+	err := c.change(d, func() {
+		if d.stored && d.Adopted {
+			// Kept until the switch uses the new key: whatever sent the
+			// default-key inform might not have been the real switch.
+			d.PrevKey = d.Key
+		}
+		d.stored, d.Adopted, d.reset = true, false, false
+		d.Key, d.CfgVersion = randomHex(16), randomHex(8)
+		d.inSync, d.failed, d.sends = false, false, 0
+	})
+	if err == nil {
+		c.cfg.Log.Info("adopting", "mac", d.MAC, "model", d.Model)
+	}
+	return err
+}
+
+type informBody struct {
+	MAC        string `json:"mac"`
+	Model      string `json:"model"`
+	Version    string `json:"version"`
+	IP         string `json:"ip"`
+	CfgVersion string `json:"cfgversion"`
+}
+
+// Inform handles one request. A nil reply means answer 404 with no body.
+func (c *Controller) Inform(packet []byte) []byte {
+	hw, err := wire.PeekMAC(packet)
+	if err != nil {
+		c.cfg.Log.Debug("ignored a request", "err", err)
+		return nil
+	}
+	mac := hw.String()
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d, known := c.devices[mac]
+	if !known {
+		if !c.makeRoom() {
+			c.cfg.Log.Debug("too many unadopted devices, ignored one", "mac", mac)
+			return nil
+		}
+		d = &device{Device: store.Device{MAC: mac}}
+	}
+
+	msg, err := wire.Open(packet, d.Key, d.PrevKey, wire.DefaultKey)
+	if errors.Is(err, wire.ErrNoKey) && !d.stored {
+		if !known || !d.otherKey {
+			c.cfg.Log.Info("switch uses a key we do not have", "mac", mac)
+		}
+		d.otherKey, d.seen, d.lastSeen = true, true, c.cfg.Now()
+		c.devices[mac] = d
+		return nil
+	}
+	if err != nil {
+		c.cfg.Log.Debug("could not open an inform", "mac", mac, "err", err)
+		return nil
+	}
+	var b informBody
+	if err := json.Unmarshal(msg.Payload, &b); err != nil {
+		c.cfg.Log.Debug("could not read an inform", "mac", mac, "err", err)
+		return nil
+	}
+	if m, err := normMAC(b.MAC); err != nil || m != mac {
+		c.cfg.Log.Debug("inform names a different MAC", "mac", mac)
+		return nil
+	}
+
+	c.devices[mac] = d
+	d.seen, d.lastSeen, d.otherKey = true, c.cfg.Now(), false
+	var reply map[string]any
+	if msg.Key == wire.DefaultKey {
+		reply = c.onDefaultKey(d, b)
+	} else {
+		reply = c.onOwnKey(d, b, msg.Key)
+	}
+	if reply == nil {
+		return nil
+	}
+	reply["server_time_in_utc"] = strconv.FormatInt(c.cfg.Now().UnixMilli(), 10)
+	payload, err := json.Marshal(reply)
+	if err != nil {
+		c.cfg.Log.Error("building a reply", "err", err)
+		return nil
+	}
+	out, err := wire.Seal(hw, payload, msg.Key, msg.GCM)
+	if err != nil {
+		c.cfg.Log.Error("building a reply", "err", err)
+		return nil
+	}
+	return out
+}
+
+// makeRoom reports whether another unadopted device may be tracked, dropping
+// one that has gone quiet if needed. Call with mu held.
+func (c *Controller) makeRoom() bool {
+	n, oldest := 0, (*device)(nil)
+	for _, d := range c.devices {
+		if d.stored {
+			continue
+		}
+		n++
+		if oldest == nil || d.lastSeen.Before(oldest.lastSeen) {
+			oldest = d
+		}
+	}
+	if n < maxStrangers {
+		return true
+	}
+	if c.online(oldest) {
+		return false
+	}
+	delete(c.devices, oldest.MAC)
+	return true
+}
+
+func (c *Controller) onDefaultKey(d *device, b informBody) map[string]any {
+	if !d.stored && !d.reset && d.Model == "" {
+		c.cfg.Log.Info("factory switch checked in", "mac", d.MAC, "model", b.Model, "firmware", b.Version, "ip", b.IP)
+	}
+	if d.stored && d.Adopted && !d.reset {
+		c.cfg.Log.Info("adopted switch is back in factory state", "mac", d.MAC)
+		d.reset, d.inSync = true, false
+	}
+	if !d.stored || d.reset {
+		d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
+		if !c.auto[d.MAC] {
+			return nil
+		}
+		if err := c.startAdoption(d); err != nil {
+			c.cfg.Log.Error("auto-adopt failed", "mac", d.MAC, "err", err)
+			return nil
+		}
+	}
+	return map[string]any{
+		"_type":      "setparam",
+		"cfgversion": adoptingCfgVersion,
+		"mgmt_cfg":   flexmini.MgmtConfig(adoptingCfgVersion, c.cfg.InformURL, d.Key),
+	}
+}
+
+func (c *Controller) onOwnKey(d *device, b informBody, key string) map[string]any {
+	if !d.Adopted || d.Firmware != b.Version || d.LastIP != b.IP || d.Model != b.Model {
+		first := !d.Adopted
+		if err := c.change(d, func() {
+			// Using the previous key means the re-adoption was a false alarm.
+			d.Key, d.PrevKey, d.Adopted = key, "", true
+			d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
+		}); err != nil {
+			c.cfg.Log.Error("recording a check-in", "mac", d.MAC, "err", err)
+			return nil // both keys stay valid, so the next check-in tries again
+		}
+		if first {
+			c.cfg.Log.Info("switch is using its own key", "mac", d.MAC)
+		}
+	}
+	d.reset = false
+
+	noop := map[string]any{"_type": "noop", "interval": int(noopInterval.Seconds())}
+	if b.CfgVersion == d.CfgVersion {
+		if !d.inSync {
+			c.cfg.Log.Info("adopted and in sync", "mac", d.MAC, "cfgversion", d.CfgVersion)
+		}
+		d.inSync, d.sends, d.failed = true, 0, false
+		return noop
+	}
+	d.inSync = false
+	if d.sends >= maxSends {
+		if !d.failed {
+			c.cfg.Log.Warn("switch did not confirm its config", "mac", d.MAC, "reported", b.CfgVersion, "want", d.CfgVersion)
+		}
+		d.failed = true
+		return noop
+	}
+	d.sends++
+	c.cfg.Log.Info("sending config", "mac", d.MAC, "cfgversion", d.CfgVersion, "attempt", d.sends)
+	return map[string]any{
+		"_type":      "setparam",
+		"cfgversion": d.CfgVersion,
+		"system_cfg": flexmini.SystemConfig(c.host),
+		"mgmt_cfg":   flexmini.MgmtConfig(d.CfgVersion, c.cfg.InformURL, ""),
+	}
+}
+
+// Adopt adopts a waiting switch on its next check-in. On a failed switch it
+// sends the config again.
+func (c *Controller) Adopt(mac string) error {
+	mac, err := normMAC(mac)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d := c.devices[mac]
+	switch {
+	case d == nil:
+		return ErrUnknown
+	case d.otherKey:
+		return ErrOtherKey
+	case d.failed:
+		d.failed, d.sends = false, 0
+		return nil
+	case d.stored && !d.reset:
+		if d.Adopted {
+			return ErrAdopted
+		}
+		return nil // already under way
+	}
+	return c.startAdoption(d)
+}
+
+// Forget drops a switch and its key. The switch keeps its last config but
+// cannot be managed again until it is factory-reset, so one that is still
+// online is refused unless force is set.
+func (c *Controller) Forget(mac string, force bool) error {
+	mac, err := normMAC(mac)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d := c.devices[mac]
+	if d == nil || !d.stored {
+		return ErrNoRecords
+	}
+	if c.online(d) && !d.reset && !force {
+		return ErrOnline
+	}
+	delete(c.devices, mac)
+	if err := c.save(); err != nil {
+		c.devices[mac] = d
+		return fmt.Errorf("saving devices: %w", err)
+	}
+	c.cfg.Log.Info("forgot switch", "mac", mac)
+	return nil
+}
+
+func (c *Controller) online(d *device) bool {
+	return d.seen && c.cfg.Now().Sub(d.lastSeen) < onlineFor
+}
+
+// Knows reports whether a MAC has a record or has checked in, so Path B is
+// not tried on it.
+func (c *Controller) Knows(mac string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.devices[mac] != nil
+}
+
+// Status is one switch as shown to the user. It never holds a key.
+type Status struct {
+	MAC      string `json:"mac"`
+	Model    string `json:"model"`
+	Firmware string `json:"firmware"`
+	IP       string `json:"ip"`
+	State    State  `json:"state"`
+	Online   bool   `json:"online"`
+	// SecondsAgo is the time since the last check-in, or -1 if there has
+	// been none since the daemon started.
+	SecondsAgo int `json:"seconds_ago"`
+}
+
+// Status lists every known switch in MAC order.
+func (c *Controller) Status() []Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := []Status{}
+	for _, mac := range slices.Sorted(maps.Keys(c.devices)) {
+		d := c.devices[mac]
+		s := Status{MAC: mac, Model: d.Model, Firmware: d.Firmware, IP: d.LastIP, Online: c.online(d), SecondsAgo: -1}
+		if d.seen {
+			s.SecondsAgo = int(c.cfg.Now().Sub(d.lastSeen).Seconds())
+		}
+		switch {
+		case d.otherKey:
+			s.State = OtherKey
+		case !d.stored || d.reset:
+			s.State = Waiting
+		case !d.Adopted:
+			s.State = Adopting
+		case d.failed:
+			s.State = Failed
+		case d.inSync:
+			s.State = InSync
+		default:
+			s.State = Provisioning
+		}
+		out = append(out, s)
+	}
+	return out
+}

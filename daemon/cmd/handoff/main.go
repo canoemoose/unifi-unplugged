@@ -34,7 +34,7 @@ func main() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	reply, err := flexmini.Handoff(ctx, *ip, mac, *informURL)
+	reply, err := flexmini.Handoff(ctx, net.JoinHostPort(*ip, "22"), mac, *informURL)
 	if err != nil {
 		log.Fatal(err)
 	}

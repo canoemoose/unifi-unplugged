@@ -40,7 +40,7 @@ func TestHandoffSendsAdoptMessage(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	mac, _ := net.ParseMAC("00:00:5e:00:53:10")
-	reply, err := handoff(ctx, "127.0.0.1", l.Addr().(*net.TCPAddr).Port, mac, "http://192.0.2.1:8080/inform")
+	reply, err := Handoff(ctx, l.Addr().String(), mac, "http://192.0.2.1:8080/inform")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,9 +67,9 @@ func TestHandoffReportsUnreachableSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := l.Addr().(*net.TCPAddr).Port
+	addr := l.Addr().String()
 	l.Close()
-	if _, err := handoff(context.Background(), "127.0.0.1", port, nil, ""); err == nil {
+	if _, err := Handoff(context.Background(), addr, nil, ""); err == nil {
 		t.Error("want an error when nothing is listening")
 	}
 }

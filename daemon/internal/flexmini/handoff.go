@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"strconv"
 	"time"
 
 	"oddparts.dev/unifi-emu/inform"
@@ -36,14 +35,14 @@ type adoptMessage struct {
 	Key        *string `json:"key"`
 }
 
-// Handoff tells a factory Flex Mini which inform URL to use. It returns
+// Handoff tells the factory Flex Mini at addr (ip:22) which inform URL to use. It returns
 // whatever the switch sent back, which may be nothing. Success only means the
 // message was delivered: the proof is an inform arriving at informURL.
-func Handoff(ctx context.Context, ip string, mac net.HardwareAddr, informURL string) ([]byte, error) {
-	return handoff(ctx, ip, HandoffPort, mac, informURL)
-}
-
-func handoff(ctx context.Context, ip string, port int, mac net.HardwareAddr, informURL string) ([]byte, error) {
+func Handoff(ctx context.Context, addr string, mac net.HardwareAddr, informURL string) ([]byte, error) {
+	ip, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
 	msg, err := json.Marshal(adoptMessage{
 		Type: "adopt", MAC: mac.String(), DeviceType: "usw", IP: ip, Port: HandoffPort,
 		Username: "ubnt", Password: "ubnt", // public factory login
@@ -55,7 +54,7 @@ func handoff(ctx context.Context, ip string, port int, mac net.HardwareAddr, inf
 
 	// The switch's certificate is self-signed, so there is nothing to verify it against.
 	d := tls.Dialer{Config: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}}
-	c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(ip, strconv.Itoa(port)))
+	c, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("connect: %w", err)
 	}
