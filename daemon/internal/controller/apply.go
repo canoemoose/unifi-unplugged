@@ -233,7 +233,11 @@ func (c *Controller) apply(mac string, cfg desired.Config, confirm bool, reason 
 
 	var notes []string
 	if m := cfg.Mirror; m != nil {
-		notes = append(notes, fmt.Sprintf("port %d gets a copy of port %d, but it is still on the network: whatever is plugged in there can send and receive as on a trunk", m.Dest, m.Source))
+		reach := "every VLAN"
+		if p := cfg.Ports[m.Dest-1]; p.Mode == desired.Access {
+			reach = fmt.Sprintf("VLAN %d", p.VLAN)
+		}
+		notes = append(notes, fmt.Sprintf("port %d gets a copy of port %d, but it is still on the network: whatever is plugged in there can reach %s", m.Dest, m.Source, reach))
 	}
 	return notes, nil
 }

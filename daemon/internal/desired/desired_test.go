@@ -51,7 +51,9 @@ func TestCheck(t *testing.T) {
 		"name too long":     {func(c *Config) { c.Ports[1].Name = strings.Repeat("a", 33) }, false},
 		"line break":        {func(c *Config) { c.Ports[1].Name = "a\nswitch.port.1.pvid=2" }, false},
 		"carriage return":   {func(c *Config) { c.Ports[1].Name = "a\rb" }, false},
-		"accent":            {func(c *Config) { c.Ports[1].Name = "Café" }, false},
+		"accent":            {func(c *Config) { c.Ports[1].Name = strings.Repeat("é", 32) }, true},
+		"unseen line break": {func(c *Config) { c.Ports[1].Name = "a\u2028b" }, false},
+		"broken text":       {func(c *Config) { c.Ports[1].Name = "a\xff" }, false},
 		"space at the end":  {func(c *Config) { c.Ports[1].Name = "a " }, false},
 	} {
 		c := Default()

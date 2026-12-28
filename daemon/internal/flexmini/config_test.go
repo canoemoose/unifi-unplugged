@@ -29,7 +29,7 @@ func TestPortLines(t *testing.T) {
 		"mirror and access": {func(c *desired.Config) {
 			c.Mirror = &desired.Mirror{Source: 5, Dest: 2}
 			c.Ports[1].Mode, c.Ports[1].VLAN = desired.Access, 20
-		}, []string{"opmode=mirror", "mirror_port=5"}},
+		}, []string{"opmode=mirror", "mirror_port=5", "pvid=20"}},
 	} {
 		c := desired.Default()
 		tc.edit(&c)

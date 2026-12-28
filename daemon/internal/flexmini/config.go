@@ -85,8 +85,7 @@ func PortLines(c desired.Config, n, mgmt int) []string {
 	if p.Name != "" {
 		add("name", p.Name)
 	}
-	mirror := c.Mirror != nil && c.Mirror.Dest == n && n != mgmt
-	if mirror {
+	if c.Mirror != nil && c.Mirror.Dest == n && n != mgmt {
 		add("opmode", "mirror")
 		add("mirror_port", c.Mirror.Source)
 	} else {
@@ -95,9 +94,9 @@ func PortLines(c desired.Config, n, mgmt int) []string {
 	if n == mgmt {
 		return out
 	}
-	// The pvid line is what makes an access port, so VLAN 1 needs it too. P2
-	// did not try one on a mirror port, so that stays a trunk.
-	if p.Mode == desired.Access && !mirror {
+	// The pvid line is what makes an access port, so VLAN 1 needs it too. On a
+	// mirror port it limits what the device there can reach, not what it hears.
+	if p.Mode == desired.Access {
 		add("pvid", p.VLAN)
 	}
 	if p.Isolated {

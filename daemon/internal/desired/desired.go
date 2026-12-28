@@ -11,6 +11,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -143,13 +145,12 @@ func (p Port) check() error {
 	default:
 		return fmt.Errorf("mode %q is not access or trunk", p.Mode)
 	}
-	if len(p.Name) > maxName {
+	if utf8.RuneCountInString(p.Name) > maxName {
 		return fmt.Errorf("the name is longer than %d characters", maxName)
 	}
-	// Plain ASCII until the bench check shows what else works. A line break
-	// would smuggle in a second setting.
-	if strings.ContainsFunc(p.Name, func(r rune) bool { return r < ' ' || r > '~' }) {
-		return errors.New("the name can only have plain letters, digits, spaces and punctuation")
+	// A line break would smuggle in a second setting.
+	if !utf8.ValidString(p.Name) || strings.ContainsFunc(p.Name, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return errors.New("the name has a line break or another character that cannot be shown")
 	}
 	if strings.TrimSpace(p.Name) != p.Name {
 		return errors.New("the name starts or ends with a space")

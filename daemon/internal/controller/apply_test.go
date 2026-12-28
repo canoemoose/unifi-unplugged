@@ -99,6 +99,7 @@ func TestApply(t *testing.T) {
 		c.Ports[3].Enabled = false
 		c.Ports[4].Mode, c.Ports[4].VLAN = desired.Access, 20
 	})
+	full.Ports[2].Mode, full.Ports[2].VLAN = desired.Access, 30 // the mirror port keeps its VLAN
 	saves, before := b.st.saves, len(b.files())
 	b.apply(full)
 	b.want(mac1, Sending)
@@ -112,7 +113,7 @@ func TestApply(t *testing.T) {
 	b.want(mac1, Sending)
 	b.wantChange(ChangeSent)
 	for n, want := range map[int]flexminitest.Port{
-		1: {Name: "Uplink"}, 2: {Name: "FOH", PVID: 1, Isolated: true}, 3: {MirrorOf: 1}, 4: {Off: true}, 5: {PVID: 20},
+		1: {Name: "Uplink"}, 2: {Name: "FOH", PVID: 1, Isolated: true}, 3: {MirrorOf: 1, PVID: 30}, 4: {Off: true}, 5: {PVID: 20},
 	} {
 		if got := f.Port(n); got != want {
 			t.Errorf("port %d is %+v, want %+v", n, got, want)
