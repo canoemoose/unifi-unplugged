@@ -1,6 +1,7 @@
 // Package flexminitest is a fake Flex Mini for tests. unifi-emu supplies the
-// adoption behaviour; this adds what P1 saw on the real switch: uncompressed
-// packets, alternating GCM and CBC, and the TLS listener on port 22.
+// adoption behaviour; this adds what P1 and P2 saw on the real switch:
+// uncompressed packets, alternating GCM and CBC, the TLS listener on port 22,
+// and what each port setting does.
 package flexminitest
 
 import (
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -41,6 +43,29 @@ type Switch struct {
 	// KeepCfg makes it ignore config, like a switch that rejects it.
 	KeepCfg bool
 	lastCfg string
+
+	// Uplink is the port that leads to the router. Config that could cut the
+	// switch off there fails the test.
+	Uplink int
+	// Neighbours are the MACs seen on each port, beside the router's.
+	Neighbours map[int][]string
+	ports      [Ports]Port
+	short      bool // the next inform has no port_table
+}
+
+// RouterMAC is the router's address, as seen on the Uplink port.
+const RouterMAC = "00:00:5e:00:53:01"
+
+// Ports is how many ports it has.
+const Ports = 5
+
+// Port is how one port behaves, worked out from the config as in P2.
+type Port struct {
+	Name     string
+	PVID     int // 0 means no pvid line: a trunk
+	Off      bool
+	Isolated bool
+	MirrorOf int // the port being copied to this one, 0 for none
 }
 
 // New returns a factory switch.
@@ -49,7 +74,7 @@ func New(t testing.TB, mac string) *Switch {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &Switch{MAC: hw, t: t}
+	f := &Switch{MAC: hw, t: t, Uplink: 1}
 	f.Reset()
 	return f
 }
@@ -63,6 +88,37 @@ func (f *Switch) Reset() {
 		Version: "2.1.6.762", IP: "192.0.2.141", Hostname: "USW-Flex-Mini",
 	}, "http://unifi:8080/inform", time.Now())
 	f.lastCfg = "?"
+	f.ports, f.short = [Ports]Port{}, false
+}
+
+// Port returns how port n behaves now.
+func (f *Switch) Port(n int) Port {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.ports[n-1]
+}
+
+// Locating reports whether its light is flashing.
+func (f *Switch) Locating() bool { return f.s.Locating() }
+
+// portTable is what an inform says about the ports. Call with mu held.
+func (f *Switch) portTable() []map[string]any {
+	var out []map[string]any
+	for i, p := range f.ports {
+		n, macs := i+1, []map[string]any{}
+		for _, m := range f.Neighbours[n] {
+			macs = append(macs, map[string]any{"mac": m, "static": false, "vlan": 1})
+		}
+		if n == f.Uplink {
+			macs = append(macs, map[string]any{"mac": RouterMAC, "static": false, "vlan": 1})
+		}
+		row := map[string]any{"port_idx": n, "enable": !p.Off, "is_uplink": n == f.Uplink, "up": len(macs) > 0 && !p.Off}
+		if len(macs) > 0 { // the real one leaves out an empty table
+			row["mac_table"] = macs
+		}
+		out = append(out, row)
+	}
+	return out
 }
 
 // Key is the key it is using now.
@@ -80,6 +136,15 @@ func (f *Switch) Packet() []byte {
 	if f.KeepCfg || !f.s.Adopted() {
 		m["cfgversion"] = f.lastCfg
 	}
+	delete(m, "port_table")
+	if f.short {
+		// Only the missing port_table was noted in P2. Leaving this out too
+		// is the harsher case.
+		delete(m, "locating")
+	} else {
+		m["port_table"] = f.portTable()
+	}
+	f.short = false
 	b, err := json.Marshal(m)
 	if err != nil {
 		f.t.Fatal(err)
@@ -116,6 +181,17 @@ func (f *Switch) Receive(reply []byte) string {
 		f.MgmtCfg = r.MgmtCfg
 	}
 	f.Reply = string(p.Payload)
+	if r.Type == "setparam" {
+		f.short = true
+	}
+	if r.SystemCfg != "" {
+		if err := CheckUplink(r.SystemCfg, f.Uplink); err != nil {
+			f.t.Error(err)
+		}
+		if !f.KeepCfg {
+			f.ports = readPorts(r.SystemCfg)
+		}
+	}
 	f.s.Apply(time.Now(), p.Payload)
 	return r.Type
 }
@@ -174,6 +250,59 @@ func CheckSystemCfg(cfg string) error {
 		k, _, ok := strings.Cut(strings.TrimSpace(line), "=")
 		if !ok || strings.HasPrefix(k, "switch.") && !knownSwitchKey.MatchString(k) {
 			return fmt.Errorf("the Flex Mini does not know %q", strings.TrimSpace(line))
+		}
+	}
+	return nil
+}
+
+// readPorts works out what each port does. A setting whose line is left out
+// goes back to normal, and a line it does not know is ignored without a word.
+func readPorts(cfg string) (ports [Ports]Port) {
+	mirror := [Ports]bool{}
+	for line := range strings.Lines(cfg) {
+		k, v, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
+		var n int
+		var key string
+		if _, err := fmt.Sscanf(k, "switch.port.%d.%s", &n, &key); err != nil || n < 1 || n > Ports {
+			continue
+		}
+		p := &ports[n-1]
+		switch key {
+		case "name":
+			p.Name = v
+		case "pvid":
+			p.PVID, _ = strconv.Atoi(v)
+		case "status":
+			p.Off = v == "disabled"
+		case "isolation":
+			p.Isolated = v == "enabled"
+		case "opmode":
+			mirror[n-1] = v == "mirror"
+		case "mirror_port":
+			p.MirrorOf, _ = strconv.Atoi(v)
+		}
+	}
+	for i := range ports {
+		if !mirror[i] {
+			ports[i].MirrorOf = 0
+		}
+	}
+	return ports
+}
+
+// CheckUplink reports a line that must never be sent for the port that leads
+// to the router.
+func CheckUplink(cfg string, port int) error {
+	pre := fmt.Sprintf("switch.port.%d.", port)
+	for line := range strings.Lines(cfg) {
+		line = strings.TrimSpace(line)
+		rest, ok := strings.CutPrefix(line, pre)
+		if !ok {
+			continue
+		}
+		k, v, _ := strings.Cut(rest, "=")
+		if k == "pvid" || k == "status" || k == "isolation" || k == "mirror_port" || k == "opmode" && v != "switch" {
+			return fmt.Errorf("%q was sent for the port that leads to the router", line)
 		}
 	}
 	return nil
