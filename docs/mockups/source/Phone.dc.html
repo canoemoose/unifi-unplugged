@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Switch detail – phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f3f4f6}
+a{color:#1d4ed8}a:hover{color:#1e3a8a}
+button{font-family:inherit;cursor:pointer}
+.b{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid #d1d5db;background:#fff;border-radius:8px;font-size:14px;color:#1f2937}
+.in{min-height:44px;padding:0 10px;border:1px solid #d1d5db;border-radius:8px;font:15px Inter,system-ui,sans-serif;background:#fff;color:#111827;width:100%;box-sizing:border-box}
+.in:disabled{background:#f3f4f6;color:#374151}
+.lb{font-size:12px;font-weight:600;color:#4b5563}
+.mono{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1f2937; background: #f3f4f6; min-height: 100vh; display: flex; flex-direction: column">
+
+<header style="background: #1f2933; color: #ffffff; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 16px; min-height: 52px">
+<span style="font-weight: 700; font-size: 16px">Mango2</span>
+<button type="button" aria-label="Menu" style="min-width: 44px; min-height: 44px; border: none; background: transparent; color: #ffffff; font-size: 22px">☰</button>
+</header>
+
+<main style="padding: 14px 12px 24px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<div style="font-size: 13px; color: #6b7280"><a href="Overview.dc.html" style="text-decoration: none">Switches</a> › Flex-A</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 10px">
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">Flex-A</h1>
+<span style="display: inline-flex; align-items: center; gap: 6px; background: #dcfce7; color: #166534; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #16a34a"></span>Online</span>
+</div>
+<span style="font-size: 12px; color: #4b5563">192.168.8.20 · fw 2.1.6.762 · check-in 1s ago</span>
+</div>
+
+<div style="display: flex; gap: 8px">
+<button type="button" onClick="{{toggleId}}" aria-pressed="{{identifying}}" style="{{idStyle}}"><span aria-hidden="true" style="{{idDot}}"></span>{{idLabel}}</button>
+<button type="button" class="b">LED: on</button>
+<button type="button" class="b" aria-label="More switch actions" style="margin-left: auto; min-width: 44px; justify-content: center; font-size: 18px">⋯</button>
+</div>
+
+<section aria-label="Ports" style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden">
+<sc-for list="{{ports}}" as="p" hint-placeholder-count="5">
+<div style="{{p.rowWrap}}">
+<button type="button" onClick="{{p.toggle}}" aria-expanded="{{p.open}}" style="display: flex; align-items: stretch; gap: 12px; width: 100%; min-height: 68px; padding: 0 12px 0 0; border: none; background: transparent; text-align: left">
+<span aria-hidden="true" style="{{p.stripe}}"></span>
+<span style="display: flex; flex-direction: column; justify-content: center; gap: 3px; flex: 1; min-width: 0; padding: 10px 0">
+<span style="display: flex; align-items: baseline; gap: 8px"><span class="mono" style="font-size: 12px; color: #4b5563">{{p.idx}}</span><span style="font-size: 15px; font-weight: 600; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.name}}</span></span>
+<span style="font-size: 12px; color: #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.summary}}</span>
+<span style="font-size: 12px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.connected}}</span>
+</span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; font-size: 12px; color: #374151">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="{{p.ledStyle}}"></span>{{p.speed}}</span>
+<span aria-hidden="true" style="font-size: 12px; color: #6b7280">{{p.chevron}}</span>
+</span>
+</button>
+<sc-if value="{{p.open}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 4px 14px 16px 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lb" for="{{p.nameId}}">Name</label><input id="{{p.nameId}}" class="in" value="{{p.name}}" onChange="{{p.onName}}"></div>
+<div role="group" aria-label="Mode" style="display: flex">
+<button type="button" onClick="{{p.setAccess}}" aria-pressed="{{p.isAccess}}" disabled="{{p.locked}}" style="{{p.accessStyle}}">Access</button>
+<button type="button" onClick="{{p.setTrunk}}" aria-pressed="{{p.isTrunk}}" disabled="{{p.locked}}" style="{{p.trunkStyle}}">Trunk · all VLANs</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lb" for="{{p.netId}}">{{p.netFieldLabel}}</label>
+<select id="{{p.netId}}" class="in" value="{{p.net}}" onChange="{{p.onNet}}" disabled="{{p.locked}}">
+<sc-for list="{{nets}}" as="n" hint-placeholder-count="4"><option value="{{n.id}}">{{n.short}}</option></sc-for>
+</select>
+<sc-if value="{{p.locked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #4b5563">Management port · mode and VLAN are locked to the router’s LAN port</span></sc-if>
+</div>
+<sc-if value="{{p.warn}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #78350f; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 6px 8px">{{p.warn}}</span></sc-if>
+<div style="display: flex; gap: 16px; flex-wrap: wrap">
+<label style="display: flex; gap: 8px; align-items: center; font-size: 14px; min-height: 32px"><input type="checkbox" checked="{{p.enabled}}" onChange="{{p.toggleEnabled}}" disabled="{{p.locked}}" style="width: 20px; height: 20px; margin: 0">Enabled</label>
+<label style="display: flex; gap: 8px; align-items: center; font-size: 14px; min-height: 32px"><input type="checkbox" checked="{{p.isolated}}" onChange="{{p.toggleIsolated}}" disabled="{{p.locked}}" style="width: 20px; height: 20px; margin: 0">Isolate</label>
+</div>
+<div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+<span class="lb">Connected</span>
+<sc-for list="{{p.devices}}" as="d" hint-placeholder-count="2"><span style="font-size: 13px; color: #111827">{{d}}</span></sc-for>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; border-top: 1px solid #e5e7eb; padding-top: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #4b5563">RX</span><span class="mono" style="font-size: 13px">{{p.rx}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #4b5563">TX</span><span class="mono" style="font-size: 13px">{{p.tx}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #4b5563">Errors</span><span class="mono" style="{{p.errStyle}}">{{p.err}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #4b5563">Drops</span><span class="mono" style="font-size: 13px">{{p.drops}}</span></div>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</section>
+
+<button type="button" style="display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; font-size: 15px; color: #1f2937; text-align: left"><span style="font-weight: 600">Port mirroring</span><span style="font-size: 13px; color: #4b5563">Off ›</span></button>
+</main>
+
+<sc-if value="{{showBar}}" hint-placeholder-val="{{ false }}">
+<div style="{{barStyle}}">
+<sc-if value="{{hasPending}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px">
+<button type="button" onClick="{{toggleList}}" aria-expanded="{{expanded}}" style="flex: 1; min-height: 44px; border: none; background: transparent; text-align: left; font-size: 14px; font-weight: 600; color: #78350f; padding: 0">{{pendingLabel}} {{chevron}}</button>
+<button type="button" onClick="{{discard}}" class="b">Discard</button>
+<button type="button" onClick="{{apply}}" style="min-height: 40px; padding: 0 16px; border: none; background: #1d4ed8; color: #ffffff; border-radius: 8px; font-size: 14px; font-weight: 600">Apply</button>
+</div>
+<sc-if value="{{showList}}" hint-placeholder-val="{{ false }}">
+<ul style="margin: 6px 0 4px; padding: 8px 0 0 18px; border-top: 1px solid #fcd34d; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #451a03">
+<sc-for list="{{changes}}" as="c" hint-placeholder-count="2"><li>{{c}}</li></sc-for>
+</ul>
+</sc-if>
+</sc-if>
+<sc-if value="{{sending}}" hint-placeholder-val="{{ false }}"><span style="display: block; min-height: 40px; line-height: 40px; font-size: 14px; font-weight: 600; color: #1e3a8a">◌ Sending… waiting for Flex-A to confirm</span></sc-if>
+<sc-if value="{{confirmed}}" hint-placeholder-val="{{ false }}"><span style="display: block; min-height: 40px; line-height: 40px; font-size: 14px; font-weight: 600; color: #166534">✓ Applied and confirmed</span></sc-if>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const ports = [
+      { idx: 1, name: 'Uplink – Mango2', mode: 'trunk', net: 'lan', speed: '1G', up: true, locked: true, devices: [], conn: 'Mango2 · router', rx: '41.8 GB', tx: '12.3 GB', err: 0, drops: 0 },
+      { idx: 2, name: 'FOH', mode: 'access', net: 'show', speed: '1G', up: true, devices: ['foh-laptop · 10.20.0.15', 'foh-ipad · 10.20.0.22', 'qlab-mini · 10.20.0.30'], rx: '2.1 GB', tx: '18.6 GB', err: 0, drops: 0 },
+      { idx: 3, name: 'Lighting desk', mode: 'access', net: 'lighting', speed: '100M', up: true, devices: ['lighting-desk · 10.30.0.12', 'Unknown · Yamaha · ac:44:f2:…:9e'], rx: '310 MB', tx: '95 MB', err: 14, drops: 0 },
+      { idx: 4, name: 'Spare', mode: 'access', net: 'video', speed: '—', up: false, devices: [], rx: '0 B', tx: '0 B', err: 0, drops: 0 },
+      { idx: 5, name: 'To Flex-B', mode: 'trunk', net: 'lan', speed: '1G', up: true, devices: [], conn: 'Flex-B · switch', rx: '9.4 GB', tx: '27.9 GB', err: 0, drops: 2 }
+    ].map((p) => Object.assign(p, { enabled: true, isolated: false }));
+    this.orig = JSON.parse(JSON.stringify(ports));
+    this.state = { ports: ports, open: 3, expanded: false, phase: 'edit', identifying: false };
+  }
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); }
+  update(idx, f, v) { this.setState({ phase: 'edit', ports: this.state.ports.map((p) => p.idx === idx ? Object.assign({}, p, { [f]: v }) : p) }); }
+  doApply() {
+    this.setState({ phase: 'sending', expanded: false });
+    this.t1 = setTimeout(() => { this.orig = JSON.parse(JSON.stringify(this.state.ports)); this.setState({ phase: 'confirmed' }); this.t2 = setTimeout(() => this.setState({ phase: 'edit' }), 2500); }, 1800);
+  }
+  renderVals() {
+    const nets = [
+      { id: 'lan', short: 'lan · VLAN 1', colour: '#64748b' },
+      { id: 'show', short: 'show · VLAN 20', colour: '#ea580c' },
+      { id: 'lighting', short: 'lighting · VLAN 30', colour: '#6d28d9' },
+      { id: 'video', short: 'video · VLAN 40', colour: '#0e7490' }
+    ];
+    const by = {}; nets.forEach((n) => { by[n.id] = n; });
+    const changes = [];
+    const seg = 'flex: 1; min-height: 44px; font-size: 14px; border: 1px solid #d1d5db; ';
+    const on = 'background: #1f2937; color: #ffffff; border-color: #1f2937; font-weight: 600; ';
+    const off = 'background: #ffffff; color: #374151; ';
+    const ports = this.state.ports.map((p, i) => {
+      const o = this.orig[i];
+      const parts = [];
+      if (p.name !== o.name) parts.push('name → ' + p.name);
+      if (p.mode !== o.mode) parts.push(o.mode + ' → ' + p.mode);
+      if (p.net !== o.net) parts.push(by[o.net].short + ' → ' + by[p.net].short);
+      if (p.enabled !== o.enabled) parts.push(p.enabled ? 'enable' : 'disable');
+      if (p.isolated !== o.isolated) parts.push(p.isolated ? 'isolate' : 'un-isolate');
+      const changed = parts.length > 0;
+      if (changed) changes.push('Port ' + p.idx + ': ' + parts.join('; '));
+      let warn = '';
+      if (p.net !== o.net && p.devices.length) warn = p.devices.length + (p.devices.length === 1 ? ' device' : ' devices') + ' will drop briefly and get a new address';
+      else if (!p.enabled && o.enabled && p.devices.length) warn = 'Devices on this port will lose connection';
+      else if (p.mode === 'trunk' && o.mode !== 'trunk') warn = 'Carries all VLANs tagged';
+      const n = by[p.net];
+      const trunk = p.mode === 'trunk';
+      const isOpen = this.state.open === p.idx;
+      let summary = (trunk ? 'TRUNK · native ' + n.short + ' + all' : 'ACCESS · ' + n.short);
+      if (!p.enabled) summary = 'DISABLED';
+      else if (p.isolated) summary += ' · isolated';
+      const conn = p.conn || (p.devices.length ? p.devices[0].split(' · ')[0] + (p.devices.length > 1 ? ' +' + (p.devices.length - 1) + ' more' : '') : (p.up ? 'No devices' : 'No link'));
+      return Object.assign({}, p, {
+        open: isOpen,
+        summary: summary,
+        connected: conn,
+        devices: p.devices.length ? p.devices : [p.conn || 'Nothing connected'],
+        warn: warn,
+        chevron: isOpen ? '▴' : (changed ? '● ▾' : '▾'),
+        rowWrap: 'border-bottom: 1px solid #e5e7eb; ' + (changed ? 'background: #fffbeb' : (isOpen ? 'background: #fcfcfd' : '')),
+        stripe: 'width: 6px; flex: none; background: ' + (p.enabled ? n.colour : '#d1d5db'),
+        ledStyle: 'width: 9px; height: 9px; border-radius: 50%; background: ' + (p.up ? '#16a34a' : '#9ca3af'),
+        errStyle: 'font-size: 13px; ' + (p.err ? 'color: #b91c1c; font-weight: 600' : ''),
+        isTrunk: trunk, isAccess: !trunk,
+        accessStyle: seg + 'border-radius: 8px 0 0 8px; ' + (trunk ? off : on),
+        trunkStyle: seg + 'border-radius: 0 8px 8px 0; border-left: none; ' + (trunk ? on : off),
+        netFieldLabel: trunk ? 'Native VLAN (+ all tagged)' : 'VLAN',
+        nameId: 'pn' + p.idx, netId: 'pv' + p.idx,
+        toggle: () => this.setState({ open: isOpen ? 0 : p.idx }),
+        onName: (e) => this.update(p.idx, 'name', e.target.value),
+        onNet: (e) => this.update(p.idx, 'net', e.target.value),
+        setAccess: () => this.update(p.idx, 'mode', 'access'),
+        setTrunk: () => this.update(p.idx, 'mode', 'trunk'),
+        toggleEnabled: () => this.update(p.idx, 'enabled', !p.enabled),
+        toggleIsolated: () => this.update(p.idx, 'isolated', !p.isolated)
+      });
+    });
+    const phase = this.state.phase;
+    const pending = changes.length > 0 && phase === 'edit';
+    const id = this.state.identifying;
+    return {
+      ports: ports, nets: nets, changes: changes,
+      showBar: pending || phase !== 'edit',
+      barStyle: 'position: sticky; bottom: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 12px rgba(0,0,0,0.08); ' + (phase === 'sending' ? 'background: #eff6ff; border-top: 1px solid #93c5fd' : phase === 'confirmed' ? 'background: #f0fdf4; border-top: 1px solid #86efac' : 'background: #fffbeb; border-top: 1px solid #fcd34d'),
+      hasPending: pending, sending: phase === 'sending', confirmed: phase === 'confirmed',
+      expanded: this.state.expanded, showList: pending && this.state.expanded,
+      chevron: this.state.expanded ? '▴' : '▾',
+      pendingLabel: changes.length + (changes.length === 1 ? ' change' : ' changes'),
+      toggleList: () => this.setState({ expanded: !this.state.expanded }),
+      discard: () => this.setState({ ports: JSON.parse(JSON.stringify(this.orig)), expanded: false }),
+      apply: () => this.doApply(),
+      identifying: id,
+      toggleId: () => this.setState({ identifying: !id }),
+      idLabel: id ? 'Identifying… Stop' : 'Identify',
+      idStyle: 'display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 8px; font-size: 14px; ' + (id ? 'border: 1px solid #1d4ed8; background: #1d4ed8; color: #ffffff; font-weight: 600' : 'border: 1px solid #d1d5db; background: #ffffff; color: #1f2937'),
+      idDot: 'width: 8px; height: 8px; border-radius: 50%; background: ' + (id ? '#ffffff' : '#60a5fa')
+    };
+  }
+}
+</script>
+</body>
+</html>

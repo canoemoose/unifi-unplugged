@@ -1,0 +1,12 @@
+# unscrubbed captures never go in git
+test/captures/raw/
+
+# build output
+/daemon/bin/
+/dist/
+*.ipk
+*.apk
+
+# firmware images must never be committed
+*.bin
+!test/golden/**/*.bin

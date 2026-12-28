@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adopt switch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f3f4f6}
+a{color:#1d4ed8}a:hover{color:#1e3a8a}
+button{font-family:inherit;cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{border-bottom:1px solid #e5e7eb;padding:10px 12px;text-align:left;font-size:13px;vertical-align:middle}
+.t thead th{background:#f9fafb;color:#4b5563;font-weight:600;font-size:12px}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.b{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border:1px solid #d1d5db;background:#fff;border-radius:6px;font-size:13px;color:#1f2937;text-decoration:none}
+.bp{display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border:none;background:#1d4ed8;color:#fff;border-radius:6px;font-size:13px;font-weight:600;text-decoration:none}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.fld{display:flex;flex-direction:column;gap:6px}
+.lb{font-size:12px;font-weight:600;color:#4b5563}
+.in{min-height:38px;padding:0 10px;border:1px solid #d1d5db;border-radius:6px;font:14px Inter,system-ui,sans-serif;background:#fff;color:#111827}
+.hint{font-size:12px;color:#4b5563}
+.mono{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1f2937; min-height: 100vh; background: #f3f4f6">
+<header style="background: #1f2933; color: #e5e7eb; display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 0 24px; min-height: 52px">
+<div style="font-weight: 700; font-size: 16px; color: #ffffff">Mango2</div>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px">
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">Status</a>
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">System</a>
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">Services</a>
+<a href="#" style="color: #ffffff; padding: 16px 12px; text-decoration: none; border-bottom: 3px solid #60a5fa">Network</a>
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">Logout</a>
+</nav>
+<div style="margin-left: auto; font-size: 12px; color: #9ca3af">OpenWrt 22.03.4 · GL 4.10.1</div>
+</header>
+<div style="position: relative; min-height: 768px">
+<main aria-hidden="true" style="max-width: 1180px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; opacity: 0.35">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700">Switches</h1>
+<div style="height: 120px; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 10px"></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px"><div style="height: 220px; background: #fff; border-radius: 10px"></div><div style="height: 220px; background: #fff; border-radius: 10px"></div><div style="height: 220px; background: #fff; border-radius: 10px"></div></div>
+</main>
+<div style="position: absolute; inset: 0; background: rgba(17,24,39,0.45); display: flex; justify-content: center; align-items: flex-start; padding: 40px 24px">
+<div role="dialog" aria-modal="true" aria-labelledby="ad-t" style="width: 100%; max-width: 560px; background: #fff; border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); display: flex; flex-direction: column">
+<div style="padding: 22px 24px 4px; display: flex; flex-direction: column; gap: 6px">
+<h2 id="ad-t" style="margin: 0; font-size: 20px; font-weight: 700">Adopt switch</h2>
+<span class="mono" style="font-size: 12px; color: #4b5563">USW-Flex-Mini · f4:e2:c6:41:0a:3b · 192.168.8.43 · fw 2.1.6.762</span>
+</div>
+<div style="padding: 16px 24px; display: flex; flex-direction: column; gap: 16px">
+<div class="fld"><label class="lb" for="ad-n">Name</label><input id="ad-n" class="in" value="Flex-D"><span class="hint">Default was “USW-Flex-Mini 0A3B”.</span></div>
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend class="lb" style="margin-bottom: 6px">Starting config</legend>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px"><input type="radio" name="sc" checked style="width: 18px; height: 18px; margin: 1px 0 0"><span>All ports on lan (VLAN 1)<br><span class="hint">Same as an unmanaged switch until you change it.</span></span></label>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px"><input type="radio" name="sc" style="width: 18px; height: 18px; margin: 1px 0 0"><span style="display: flex; flex-direction: column; gap: 6px; flex: 1">Copy ports from another switch<select class="in" aria-label="Switch to copy from" style="max-width: 260px"><option>Flex-A</option><option>Flex-B</option></select></span></label>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px"><input type="radio" name="sc" style="width: 18px; height: 18px; margin: 1px 0 0"><span>Restore a snapshot…</span></label>
+</fieldset>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px"><input type="checkbox" checked style="width: 18px; height: 18px; margin: 1px 0 0"><span>Add to the auto-adopt list<br><span class="hint">If it's ever factory reset, it re-adopts and gets this config back automatically.</span></span></label>
+<div style="display: flex; gap: 10px; align-items: flex-start; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #1e3a8a"><span aria-hidden="true" style="font-weight: 700">i</span><span>The switch is told to report to this router and given its own key. Its LED turns steady blue when it's done, usually within 30 seconds.</span></div>
+</div>
+<div style="padding: 14px 24px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; gap: 8px; background: #f9fafb; border-radius: 0 0 12px 12px">
+<a href="Overview.dc.html" class="b">Cancel</a>
+<a href="Overview.dc.html" class="bp">Adopt</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Switches overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f3f4f6}
+a{color:#1d4ed8}a:hover{color:#1e3a8a}
+button{font-family:inherit;cursor:pointer}
+@keyframes idp{0%,100%{opacity:1}50%{opacity:.25}}
+.cn{font:700 18px Inter,system-ui,sans-serif;color:#111827;border:1px solid transparent;border-radius:6px;padding:2px 6px;margin:0 -7px;background:transparent;field-sizing:content;min-width:80px;max-width:220px}
+.cn:hover{border-color:#d1d5db}.cn:focus{border-color:#1d4ed8;outline:2px solid #bfdbfe;background:#fff}
+.cn.off{color:#4b5563}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1f2937; min-height: 100vh; background: #f3f4f6">
+
+<header style="background: #1f2933; color: #e5e7eb; display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 0 24px; min-height: 52px">
+<div style="font-weight: 700; font-size: 16px; color: #ffffff">Mango2</div>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px">
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">Status</a>
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">System</a>
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">Services</a>
+<a href="#" style="color: #ffffff; padding: 16px 12px; text-decoration: none; border-bottom: 3px solid #60a5fa">Network</a>
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">Logout</a>
+</nav>
+<div style="margin-left: auto; font-size: 12px; color: #9ca3af">OpenWrt 22.03.4 · GL 4.10.1</div>
+</header>
+
+<main style="max-width: 1180px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700">Switches</h1>
+<span style="font-size: 13px; color: #4b5563">2 adopted · 1 offline · 1 waiting for adoption</span>
+<div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px">
+<a href="Firmware.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 6px; font-size: 13px; color: #1f2937; text-decoration: none">Firmware</a>
+<a href="Snapshots.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 6px; font-size: 13px; color: #1f2937; text-decoration: none">Snapshots</a>
+<a href="Settings.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 6px; font-size: 13px; color: #1f2937; text-decoration: none">Settings</a>
+</div>
+</div>
+
+<section aria-label="Waiting for adoption" style="background: #eff6ff; border: 1px solid #93c5fd; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e3a8a">Waiting for adoption</h2>
+<span style="font-size: 13px; color: #1e40af">Not in the auto-adopt list, so it needs your OK</span>
+</div>
+<div style="background: #ffffff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 360px">
+<span style="font-size: 15px; font-weight: 600">USW-Flex-Mini (factory default)</span>
+<span style="font-size: 13px; color: #4b5563; font-family: 'JetBrains Mono', monospace">f4:e2:c6:41:0a:3b · 192.168.8.43 · fw 2.1.6.762</span>
+<span style="font-size: 12px; color: #4b5563">Found via DHCP lease on lan (VLAN 1) · behind Flex-B port 5</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="min-height: 36px; padding: 0 14px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 6px; font-size: 13px">Ignore</button>
+<a href="Adopt.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; background: #1d4ed8; color: #ffffff; border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none">Adopt…</a>
+</div>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px">
+
+<article style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 10px">
+<h2 style="margin: 0"><input class="cn" aria-label="Switch name (click to rename)" value="{{aName}}" onChange="{{aOnName}}" onBlur="{{aSave}}" onKeyDown="{{enterBlur}}"></h2>
+<span style="display: inline-flex; align-items: center; gap: 6px; background: #dcfce7; color: #166534; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #16a34a"></span>Online</span>
+<sc-if value="{{aSaved}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #166534">✓ Saved</span></sc-if>
+</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; background: #e5e7eb; border-radius: 8px; padding: 8px">
+<div style="background: #64748b; color: #ffffff; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">1 · T</div>
+<div style="background: #ea580c; color: #ffffff; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">2</div>
+<div style="background: #6d28d9; color: #ffffff; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">3</div>
+<div style="background: #ffffff; color: #6b7280; border: 1px dashed #9ca3af; border-radius: 4px; padding: 5px 0; text-align: center; font-size: 11px; font-weight: 700">4</div>
+<div style="background: #64748b; color: #ffffff; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">5 · T</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #4b5563">
+<span>192.168.8.20 · fw 2.1.6.762 <span style="color: #166534">✓ pinned</span></span>
+<span>4 links up · 5 devices · up 3d 4h · check-in 1s ago</span>
+</div>
+<div style="display: flex; gap: 8px; margin-top: auto">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 6px; background: #1f2937; color: #ffffff; font-size: 13px; font-weight: 600; text-decoration: none">Open</a>
+<button type="button" onClick="{{aToggleId}}" aria-pressed="{{aId}}" style="{{aIdStyle}}"><span aria-hidden="true" style="{{aIdDot}}"></span>{{aIdLabel}}</button>
+</div>
+</article>
+
+<article style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 10px">
+<h2 style="margin: 0"><input class="cn" aria-label="Switch name (click to rename)" value="{{bName}}" onChange="{{bOnName}}" onBlur="{{bSave}}" onKeyDown="{{enterBlur}}"></h2>
+<span style="display: inline-flex; align-items: center; gap: 6px; background: #dcfce7; color: #166534; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #16a34a"></span>Online</span>
+<sc-if value="{{bSaved}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #166534">✓ Saved</span></sc-if>
+</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; background: #e5e7eb; border-radius: 8px; padding: 8px">
+<div style="background: #64748b; color: #ffffff; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">1 · T</div>
+<div style="background: #0e7490; color: #ffffff; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">2</div>
+<div style="background: #0e7490; color: #ffffff; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">3</div>
+<div style="background: #0e7490; color: #ffffff; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">4</div>
+<div style="background: #ffffff; color: #6b7280; border: 1px dashed #9ca3af; border-radius: 4px; padding: 5px 0; text-align: center; font-size: 11px; font-weight: 700">5</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #4b5563">
+<span>192.168.8.21 · fw 2.1.3 <span style="color: #b45309; font-weight: 600">≠ pinned 2.1.6.762</span></span>
+<span>4 links up · 3 devices · up 3d 4h · check-in 2s ago</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto">
+<a href="#" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 6px; background: #1f2937; color: #ffffff; font-size: 13px; font-weight: 600; text-decoration: none">Open</a>
+<button type="button" onClick="{{bToggleId}}" aria-pressed="{{bId}}" style="{{bIdStyle}}"><span aria-hidden="true" style="{{bIdDot}}"></span>{{bIdLabel}}</button>
+<button type="button" style="min-height: 36px; padding: 0 14px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; border-radius: 6px; font-size: 13px; font-weight: 600">Upgrade to 2.1.6.762</button>
+</div>
+</article>
+
+<article style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 10px">
+<h2 style="margin: 0"><input class="cn off" aria-label="Switch name (click to rename)" value="{{cName}}" onChange="{{cOnName}}" onBlur="{{cSave}}" onKeyDown="{{enterBlur}}"></h2>
+<span style="display: inline-flex; align-items: center; gap: 6px; background: #f3f4f6; color: #374151; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid #d1d5db"><span style="width: 8px; height: 8px; border-radius: 50%; background: #9ca3af"></span>Offline</span>
+<sc-if value="{{cSaved}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #166534">✓ Saved</span></sc-if>
+</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; background: #f3f4f6; border-radius: 8px; padding: 8px">
+<div style="background: #e5e7eb; color: #4b5563; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">1</div>
+<div style="background: #e5e7eb; color: #4b5563; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">2</div>
+<div style="background: #e5e7eb; color: #4b5563; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">3</div>
+<div style="background: #e5e7eb; color: #4b5563; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">4</div>
+<div style="background: #e5e7eb; color: #4b5563; border-radius: 4px; padding: 6px 0; text-align: center; font-size: 11px; font-weight: 700">5</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #4b5563">
+<span>Last seen 2h 14m ago at 192.168.8.22</span>
+<span>Config is kept; it re-syncs when the switch comes back.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto">
+<a href="#" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 6px; border: 1px solid #d1d5db; background: #ffffff; color: #1f2937; font-size: 13px; text-decoration: none">Open</a>
+<button type="button" disabled title="Switch is offline" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid #e5e7eb; background: #f9fafb; color: #6b7280; border-radius: 6px; font-size: 13px; cursor: not-allowed">Identify</button>
+<button type="button" style="min-height: 36px; padding: 0 14px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 6px; font-size: 13px">Forget…</button>
+</div>
+</article>
+
+</div>
+
+<p style="margin: 0; font-size: 12px; color: #4b5563">Port colours are the VLAN each port is in; T = trunk (native VLAN + all tagged); dashed = no link.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":600}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { names: { a: 'Flex-A', b: 'Flex-B', c: 'Flex-C' }, saved: { a: 'Flex-A', b: 'Flex-B', c: 'Flex-C' }, tick: {}, id: {} };
+    this.timers = {};
+  }
+  componentWillUnmount() { Object.values(this.timers).forEach(clearTimeout); }
+  save(k) {
+    const n = (this.state.names[k] || '').trim() || this.state.saved[k];
+    if (n === this.state.saved[k]) { this.setState({ names: Object.assign({}, this.state.names, { [k]: n }) }); return; }
+    this.setState({ names: Object.assign({}, this.state.names, { [k]: n }), saved: Object.assign({}, this.state.saved, { [k]: n }), tick: Object.assign({}, this.state.tick, { [k]: true }) });
+    clearTimeout(this.timers['t' + k]);
+    this.timers['t' + k] = setTimeout(() => this.setState({ tick: Object.assign({}, this.state.tick, { [k]: false }) }), 2000);
+  }
+  toggle(k) {
+    const on = !this.state.id[k];
+    this.setState({ id: Object.assign({}, this.state.id, { [k]: on }) });
+    clearTimeout(this.timers['i' + k]);
+    if (on) this.timers['i' + k] = setTimeout(() => this.setState({ id: Object.assign({}, this.state.id, { [k]: false }) }), 120000);
+  }
+  renderVals() {
+    const v = { enterBlur: (e) => { if (e.key === 'Enter') e.target.blur(); } };
+    ['a', 'b', 'c'].forEach((k) => {
+      const on = !!this.state.id[k];
+      v[k + 'Name'] = this.state.names[k];
+      v[k + 'OnName'] = (e) => this.setState({ names: Object.assign({}, this.state.names, { [k]: e.target.value }) });
+      v[k + 'Save'] = () => this.save(k);
+      v[k + 'Saved'] = !!this.state.tick[k];
+      v[k + 'Id'] = on;
+      v[k + 'ToggleId'] = () => this.toggle(k);
+      v[k + 'IdLabel'] = on ? 'Identifying… Stop' : 'Identify';
+      v[k + 'IdStyle'] = 'display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 6px; font-size: 13px; ' + (on ? 'border: 1px solid #1d4ed8; background: #1d4ed8; color: #ffffff; font-weight: 600' : 'border: 1px solid #d1d5db; background: #ffffff; color: #1f2937');
+      v[k + 'IdDot'] = 'width: 8px; height: 8px; border-radius: 50%; ' + (on ? 'background: #ffffff; animation: idp 0.8s ease-in-out infinite' : 'background: #60a5fa');
+    });
+    return v;
+  }
+}
+</script>
+</body>
+</html>

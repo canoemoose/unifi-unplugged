@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Switch detail – Flex-A</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f3f4f6}
+a{color:#1d4ed8}a:hover{color:#1e3a8a}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{border-bottom:1px solid #e5e7eb;padding:10px 12px;text-align:left;font-size:13px}
+.t thead th{background:#f9fafb;color:#4b5563;font-weight:600;font-size:12px}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+button{font-family:inherit;cursor:pointer}
+.nm{font:600 15px Inter,system-ui,sans-serif;color:#111827;border:1px solid transparent;border-radius:6px;padding:6px 8px;margin:0 -8px;background:transparent;min-height:36px;width:calc(100% + 16px);box-sizing:border-box}
+.nm:hover{border-color:#d1d5db}.nm:focus{border-color:#1d4ed8;outline:2px solid #bfdbfe;background:#fff}
+.nt{font:13px Inter,system-ui,sans-serif;color:#111827;min-height:36px;padding:0 6px;border:1px solid #d1d5db;border-radius:6px;background:#fff;width:100%}
+.nt:disabled{background:#f3f4f6;color:#374151}
+.hn{font:700 26px Inter,system-ui,sans-serif;color:#111827;border:1px solid transparent;border-radius:6px;padding:2px 8px;margin:0 -9px;background:transparent;field-sizing:content;min-width:120px;max-width:340px}
+@keyframes idp{0%,100%{opacity:1}50%{opacity:.25}}
+.hn:hover{border-color:#d1d5db}.hn:focus{border-color:#1d4ed8;outline:2px solid #bfdbfe;background:#fff}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1f2937; min-height: 100vh; background: #f3f4f6">
+
+<header style="background: #1f2933; color: #e5e7eb; display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 0 24px; min-height: 52px">
+<div style="font-weight: 700; font-size: 16px; color: #ffffff">Mango2</div>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px">
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">Status</a>
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">System</a>
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">Services</a>
+<a href="#" style="color: #ffffff; padding: 16px 12px; text-decoration: none; border-bottom: 3px solid #60a5fa">Network</a>
+<a href="#" style="color: #cbd5e1; padding: 16px 12px; text-decoration: none">Logout</a>
+</nav>
+<div style="margin-left: auto; font-size: 12px; color: #9ca3af">OpenWrt 22.03.4 · GL 4.10.1</div>
+</header>
+
+<main style="max-width: 1180px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="font-size: 13px; color: #6b7280"><a href="Overview.dc.html" style="text-decoration: none">Switches</a> › {{swName}}</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<h1 style="margin: 0; display: flex; align-items: center; gap: 8px"><input class="hn" aria-label="Switch name (click to rename)" value="{{swName}}" onChange="{{onSwName}}" onBlur="{{saveName}}" onKeyDown="{{nameKey}}"></h1>
+<sc-if value="{{nameSaved}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #166534">✓ Saved</span></sc-if>
+<span style="display: inline-flex; align-items: center; gap: 6px; background: #dcfce7; color: #166534; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #16a34a"></span>Online</span>
+<span style="font-size: 13px; color: #4b5563">USW-Flex-Mini · 192.168.8.20 · fw 2.1.6.762 (pinned) · up 3d 4h · last check-in 1s ago</span>
+<div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{toggleId}}" aria-pressed="{{identifying}}" style="{{idStyle}}"><span aria-hidden="true" style="{{idDot}}"></span>{{idLabel}}</button>
+<button type="button" style="min-height: 36px; padding: 0 14px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 6px; font-size: 13px">LED: on</button>
+<button type="button" style="min-height: 36px; padding: 0 14px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 6px; font-size: 13px">Reboot</button>
+<button type="button" style="min-height: 36px; padding: 0 14px; border: 1px solid #fca5a5; background: #ffffff; color: #b91c1c; border-radius: 6px; font-size: 13px">Factory reset…</button>
+</div>
+</div>
+
+<sc-if value="{{showBar}}" hint-placeholder-val="{{ true }}">
+<div style="{{barStyle}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<sc-if value="{{hasPending}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{toggleList}}" aria-expanded="{{expanded}}" style="min-height: 36px; padding: 0 4px; border: none; background: transparent; font-size: 14px; font-weight: 600; color: #78350f">{{pendingLabel}} {{chevron}}</button>
+<span style="font-size: 13px; color: #92400e">Not yet sent to the switch</span>
+<div style="margin-left: auto; display: flex; gap: 8px">
+<button type="button" onClick="{{discard}}" style="min-height: 36px; padding: 0 14px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 6px; font-size: 13px">Discard</button>
+<button type="button" onClick="{{apply}}" style="min-height: 36px; padding: 0 16px; border: none; background: #1d4ed8; color: #ffffff; border-radius: 6px; font-size: 13px; font-weight: 600">{{applyLabel}}</button>
+</div>
+</sc-if>
+<sc-if value="{{sending}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 14px; font-weight: 600; color: #1e3a8a">◌ Sending to Flex-A… waiting for the switch to confirm</span>
+</sc-if>
+<sc-if value="{{confirmed}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 14px; font-weight: 600; color: #166534">✓ Applied and confirmed by the switch</span>
+<span style="font-size: 13px; color: #166534">Snapshot saved before applying</span>
+</sc-if>
+</div>
+<sc-if value="{{showList}}" hint-placeholder-val="{{ false }}">
+<ul style="margin: 10px 0 2px; padding: 10px 0 0 18px; border-top: 1px solid #fcd34d; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #451a03">
+<sc-for list="{{changes}}" as="c" hint-placeholder-count="3"><li>{{c}}</li></sc-for>
+</ul>
+</sc-if>
+</div>
+</sc-if>
+
+<section aria-label="Ports" style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Ports</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #4b5563">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #64748b"></span>lan · VLAN 1</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #ea580c"></span>show · VLAN 20</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #6d28d9"></span>lighting · VLAN 30</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #0e7490"></span>video · VLAN 40</span>
+</div>
+<span style="margin-left: auto; font-size: 12px; color: #4b5563">VLANs come from OpenWrt › Network › Interfaces</span>
+</div>
+
+<div style="background: #e5e7eb; border-radius: 12px; padding: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
+<sc-for list="{{ports}}" as="p" hint-placeholder-count="5">
+<div style="{{p.tileStyle}}">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; color: #374151">PORT {{p.idx}}</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #374151"><span style="{{p.ledStyle}}"></span>{{p.speed}}<button type="button" onClick="{{p.toggleMenu}}" aria-expanded="{{p.menuOpen}}" aria-label="{{p.menuLabel}}" style="min-width: 30px; min-height: 30px; margin-left: 2px; border: 1px solid transparent; border-radius: 6px; background: {{p.menuBg}}; color: #374151; font-size: 16px; line-height: 1">⋯</button></span>
+</div>
+<sc-if value="{{p.menuOpen}}" hint-placeholder-val="{{ false }}">
+<div style="border: 1px solid #d1d5db; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #f9fafb">
+<label style="display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #1f2937"><input type="checkbox" checked="{{p.enabled}}" onChange="{{p.toggleEnabled}}" disabled="{{p.mgmt}}" style="width: 16px; height: 16px; margin: 0"><span>Port enabled<br><span style="color: #4b5563">{{p.enabledHelp}}</span></span></label>
+<label style="display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #1f2937"><input type="checkbox" checked="{{p.isolated}}" onChange="{{p.toggleIsolated}}" disabled="{{p.mgmt}}" style="width: 16px; height: 16px; margin: 0"><span>Isolate<br><span style="color: #4b5563">Can only reach the uplink, not other ports</span></span></label>
+</div>
+</sc-if>
+<div style="height: 6px; border-radius: 3px; background: {{p.barColour}}"></div>
+<sc-if value="{{p.badge}}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: #374151; background: #f3f4f6; border: 1px solid #9ca3af; border-radius: 4px; padding: 2px 6px">{{p.badge}}</span></sc-if>
+<input class="nm" aria-label="{{p.nameLabel}}" value="{{p.name}}" onChange="{{p.onName}}">
+<div role="group" aria-label="{{p.modeGroupLabel}}" style="display: flex; gap: 4px; align-items: center">
+<button type="button" onClick="{{p.setAccess}}" aria-pressed="{{p.isAccess}}" disabled="{{p.mgmt}}" style="{{p.accessStyle}}">ACCESS</button>
+<button type="button" onClick="{{p.setTrunk}}" aria-pressed="{{p.isTrunk}}" disabled="{{p.mgmt}}" style="{{p.trunkStyle}}">TRUNK</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="{{p.netId}}" style="font-size: 11px; font-weight: 600; color: #4b5563">{{p.netFieldLabel}}</label>
+<select id="{{p.netId}}" class="nt" value="{{p.net}}" onChange="{{p.onNet}}" disabled="{{p.locked}}">
+<sc-for list="{{nets}}" as="n" hint-placeholder-count="4"><option value="{{n.id}}">{{n.short}}</option></sc-for>
+</select>
+<span style="font-size: 11px; color: #4b5563; line-height: 1.35">{{p.netHelp}}</span>
+</div>
+<sc-if value="{{p.warn}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; line-height: 1.35; color: #78350f; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 4px; padding: 4px 6px">{{p.warn}}</span></sc-if>
+<sc-if value="{{p.mgmt}}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; font-size: 11px; color: #92400e; background: #fef3c7; padding: 2px 6px; border-radius: 4px">Management port</span></sc-if>
+<sc-if value="{{p.changed}}" hint-placeholder-val="{{ false }}"><div style="font-size: 11px; font-weight: 600; color: #b45309">● Unsaved change</div></sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<section aria-label="Port counters" style="flex: 999 1 560px; min-width: 0; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Ports &amp; connected devices</h2>
+<div style="overflow-x: auto">
+<table class="t">
+<thead><tr>
+<th scope="col" style="width: 7%">Port</th>
+<th scope="col" style="width: 12%">Link</th>
+<th scope="col" style="width: 35%">Connected</th>
+<th scope="col" style="width: 13%; text-align: right">RX</th>
+<th scope="col" style="width: 13%; text-align: right">TX</th>
+<th scope="col" style="width: 10%; text-align: right">Errors</th>
+<th scope="col" style="width: 10%; text-align: right">Drops</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row">1</th><td>1 Gbit/s</td><td><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #111827">Mango2<span style="font-size: 11px; font-weight: 600; color: #374151; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 4px; padding: 1px 5px; margin-left: 6px">ROUTER</span></span></div></td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">41.8 GB</td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">12.3 GB</td><td style="text-align: right">0</td><td style="text-align: right">0</td></tr>
+<tr><th scope="row">2</th><td>1 Gbit/s</td><td><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #111827">foh-laptop · 10.20.0.15</span><span style="font-size: 12px; color: #4b5563"><a href="#" style="text-decoration: none">+2 more</a></span></div></td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">2.1 GB</td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">18.6 GB</td><td style="text-align: right">0</td><td style="text-align: right">0</td></tr>
+<tr><th scope="row">3</th><td>100 Mbit/s</td><td><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #111827">lighting-desk · 10.30.0.12</span><span style="font-size: 12px; color: #4b5563">Unknown · Yamaha · ac:44:f2:…:9e</span></div></td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">310 MB</td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">95 MB</td><td style="text-align: right; color: #b91c1c; font-weight: 600">14</td><td style="text-align: right">0</td></tr>
+<tr><th scope="row">4</th><td style="color: #6b7280">Down</td><td><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #6b7280">—</span></div></td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">0 B</td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">0 B</td><td style="text-align: right">0</td><td style="text-align: right">0</td></tr>
+<tr><th scope="row">5</th><td>1 Gbit/s</td><td><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #111827"><a href="#" style="text-decoration: none; font-weight: 600">Flex-B</a><span style="font-size: 11px; font-weight: 600; color: #374151; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 4px; padding: 1px 5px; margin-left: 6px">SWITCH</span></span></div></td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">9.4 GB</td><td style="text-align: right; font-family: 'JetBrains Mono', monospace">27.9 GB</td><td style="text-align: right">0</td><td style="text-align: right">2</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section aria-label="Port mirroring" style="flex: 1 1 300px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Port mirroring</h2>
+<p style="margin: 0; font-size: 13px; color: #4b5563">One session per switch. The management port can't be the destination.</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="msrc" style="font-size: 12px; font-weight: 600; color: #4b5563">Source</label>
+<select id="msrc" value="{{mirSrc}}" onChange="{{onMirSrc}}" style="min-height: 38px; padding: 0 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; font-family: inherit; background: #ffffff"><option value="0">Off</option><option value="2">Port 2</option><option value="3">Port 3</option><option value="4">Port 4</option><option value="5">Port 5</option></select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="mdst" style="font-size: 12px; font-weight: 600; color: #4b5563">Destination</label>
+<select id="mdst" value="{{mirDst}}" onChange="{{onMirDst}}" style="min-height: 38px; padding: 0 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; font-family: inherit; background: #ffffff"><option value="2">Port 2</option><option value="3">Port 3</option><option value="4">Port 4</option><option value="5">Port 5</option></select>
+<span style="font-size: 12px; color: #4b5563">Applied together with port changes.</span>
+</div>
+</section>
+</div>
+
+</main>
+<sc-if value="{{confirmOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(17,24,39,0.55); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px">
+<div role="alertdialog" aria-modal="true" aria-labelledby="cf-t" style="max-width: 460px; width: 100%; background: #ffffff; border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 id="cf-t" style="margin: 0; font-size: 18px; font-weight: 700">This could cut off Flex-B</h2>
+<p style="margin: 0; font-size: 14px; color: #374151; line-height: 1.5">You're changing port 5, the link Flex-B is managed through.</p>
+<p style="margin: 0; font-size: 13px; color: #4b5563; line-height: 1.5">There's no automatic undo. If Flex-B drops offline, change this back and apply. If it still doesn't return, factory-reset Flex-B and it will re-adopt.</p>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px">
+<button type="button" onClick="{{cancelConfirm}}" style="min-height: 38px; padding: 0 16px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 6px; font-size: 13px">Cancel</button>
+<button type="button" onClick="{{doApply}}" style="min-height: 38px; padding: 0 16px; border: none; background: #b91c1c; color: #ffffff; border-radius: 6px; font-size: 13px; font-weight: 600">Apply anyway</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":920}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const ports = [
+      { idx: 1, name: 'Uplink – Mango2', mode: 'trunk', net: 'lan', speed: '1G', up: true, locked: true, mgmt: true, devices: 0, enabled: true, isolated: false },
+      { idx: 2, name: 'FOH', mode: 'access', net: 'show', speed: '1G', up: true, devices: 3, enabled: true, isolated: false },
+      { idx: 3, name: 'Lighting desk', mode: 'access', net: 'lighting', speed: '100M', up: true, devices: 1, enabled: true, isolated: false },
+      { idx: 4, name: 'Spare', mode: 'access', net: 'video', speed: '—', up: false, devices: 0, enabled: true, isolated: false },
+      { idx: 5, name: 'To Flex-B', mode: 'trunk', net: 'lan', speed: '1G', up: true, devices: 0, sw: 'Flex-B', enabled: true, isolated: false }
+    ];
+    this.orig = { ports: JSON.parse(JSON.stringify(ports)), mir: { src: '0', dst: '4' } };
+    this.state = { menu: 0, mir: { src: '0', dst: '4' }, ports: ports, swName: 'Flex-A', savedName: 'Flex-A', nameSaved: false, identifying: false, expanded: false, confirmOpen: false, phase: 'edit' };
+  }
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); clearTimeout(this.t3); clearTimeout(this.t4); }
+  saveName() {
+    const n = (this.state.swName || '').trim() || this.state.savedName;
+    if (n === this.state.savedName) { this.setState({ swName: n }); return; }
+    this.setState({ swName: n, savedName: n, nameSaved: true });
+    clearTimeout(this.t3); this.t3 = setTimeout(() => this.setState({ nameSaved: false }), 2000);
+  }
+  toggleId() {
+    const on = !this.state.identifying;
+    this.setState({ identifying: on });
+    clearTimeout(this.t4); if (on) this.t4 = setTimeout(() => this.setState({ identifying: false }), 120000);
+  }
+  update(idx, field, value) {
+    const ports = this.state.ports.map((p) => p.idx === idx ? Object.assign({}, p, { [field]: value }) : p);
+    this.setState({ ports: ports, phase: 'edit' });
+  }
+  doApply() {
+    this.setState({ confirmOpen: false, phase: 'sending', expanded: false });
+    clearTimeout(this.t1); clearTimeout(this.t2);
+    this.t1 = setTimeout(() => {
+      this.orig = { ports: JSON.parse(JSON.stringify(this.state.ports)), mir: Object.assign({}, this.state.mir) };
+      this.setState({ phase: 'confirmed' });
+      this.t2 = setTimeout(() => this.setState({ phase: 'edit' }), 2500);
+    }, 1800);
+  }
+  renderVals() {
+    const nets = [
+      { id: 'lan', short: 'lan · VLAN 1', colour: '#64748b' },
+      { id: 'show', short: 'show · VLAN 20', colour: '#ea580c' },
+      { id: 'lighting', short: 'lighting · VLAN 30', colour: '#6d28d9' },
+      { id: 'video', short: 'video · VLAN 40', colour: '#0e7490' }
+    ];
+    const byId = {}; nets.forEach((n) => { byId[n.id] = n; });
+    const changes = [];
+    let risky = false;
+    const ports = this.state.ports.map((p, i) => {
+      const o = this.orig.ports[i];
+      const parts = [];
+      if (p.name !== o.name) parts.push('name ' + o.name + ' → ' + p.name);
+      if (p.mode !== o.mode) parts.push(o.mode + ' → ' + p.mode);
+      if (p.net !== o.net) parts.push('VLAN ' + byId[o.net].short + ' → ' + byId[p.net].short);
+      if (p.enabled !== o.enabled) parts.push(p.enabled ? 'enable port' : 'disable port');
+      if (p.isolated !== o.isolated) parts.push(p.isolated ? 'isolate' : 'stop isolating');
+      const changed = parts.length > 0;
+      if (changed) changes.push('Port ' + p.idx + ': ' + parts.join('; '));
+      const swRisk = p.sw && (p.mode !== o.mode || p.net !== o.net || p.enabled !== o.enabled);
+      if (swRisk) risky = true;
+      let warn = '';
+      if (swRisk) warn = 'Link to ' + p.sw + ': changing this may cut it off';
+      else if (p.net !== o.net && p.devices > 0) warn = p.devices + (p.devices === 1 ? ' device' : ' devices') + ' will drop briefly and get a new address';
+      else if (!p.enabled && o.enabled && p.devices > 0) warn = p.devices + (p.devices === 1 ? ' device' : ' devices') + ' will lose connection';
+      else if (p.mode === 'trunk' && o.mode !== 'trunk') warn = 'Carries all VLANs tagged';
+      const n = byId[p.net];
+      const trunk = p.mode === 'trunk';
+      const chip = 'min-height: 30px; padding: 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; border-radius: 4px; ';
+      const offChip = chip + 'background: transparent; color: #6b7280; border: 1px dashed #d1d5db';
+      return Object.assign({}, p, {
+        changed: changed,
+        warn: warn,
+        colour: n.colour,
+        barColour: p.enabled ? n.colour : '#d1d5db',
+        badge: !p.enabled ? 'DISABLED' : (p.isolated ? 'ISOLATED' : ''),
+        menuOpen: this.state.menu === p.idx,
+        menuLabel: 'Port ' + p.idx + ' options',
+        menuBg: this.state.menu === p.idx ? '#e5e7eb' : 'transparent',
+        enabledHelp: p.mgmt ? 'Locked on the management port' : 'Off = no link at all',
+        toggleMenu: () => this.setState({ menu: this.state.menu === p.idx ? 0 : p.idx }),
+        toggleEnabled: () => this.update(p.idx, 'enabled', !p.enabled),
+        toggleIsolated: () => this.update(p.idx, 'isolated', !p.isolated),
+        isTrunk: trunk,
+        isAccess: !trunk,
+        accessStyle: trunk ? offChip : chip + 'background: #f3f4f6; color: #374151; border: 1px solid #9ca3af',
+        trunkStyle: trunk ? chip + 'background: #1f2937; color: #ffffff; border: 1px solid #1f2937' : offChip,
+        nameLabel: 'Port ' + p.idx + ' name',
+        modeGroupLabel: 'Port ' + p.idx + ' mode',
+        netId: 'net' + p.idx,
+        netFieldLabel: trunk ? 'Native VLAN (+ all tagged)' : 'VLAN',
+        netHelp: p.locked ? 'Locked: mode and VLAN follow the router’s LAN port' : '',
+        ledStyle: 'width: 10px; height: 10px; border-radius: 50%; background: ' + (p.up ? '#16a34a' : '#9ca3af'),
+        tileStyle: 'display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 8px; background: #ffffff; border: 2px solid ' + (changed ? '#f59e0b' : 'transparent'),
+        onName: (e) => this.update(p.idx, 'name', e.target.value),
+        onNet: (e) => this.update(p.idx, 'net', e.target.value),
+        setAccess: () => this.update(p.idx, 'mode', 'access'),
+        setTrunk: () => this.update(p.idx, 'mode', 'trunk')
+      });
+    });
+    const m = this.state.mir, mo = this.orig.mir;
+    if (m.src !== mo.src || m.dst !== mo.dst) changes.push(m.src === '0' ? 'Mirroring: off' : 'Mirroring: port ' + m.src + ' → port ' + m.dst);
+    const phase = this.state.phase;
+    const pending = changes.length > 0 && phase === 'edit';
+    const barBase = 'border-radius: 8px; padding: 10px 16px; ';
+    const barColour = phase === 'sending' ? 'background: #eff6ff; border: 1px solid #93c5fd' : phase === 'confirmed' ? 'background: #f0fdf4; border: 1px solid #86efac' : 'background: #fffbeb; border: 1px solid #fcd34d';
+    return {
+      ports: ports,
+      nets: nets,
+      swName: this.state.swName,
+      onSwName: (e) => this.setState({ swName: e.target.value }),
+      saveName: () => this.saveName(),
+      nameKey: (e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { this.setState({ swName: this.state.savedName }); } },
+      nameSaved: this.state.nameSaved,
+      identifying: this.state.identifying,
+      toggleId: () => this.toggleId(),
+      idLabel: this.state.identifying ? 'Identifying… Stop' : 'Identify',
+      idStyle: 'display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 6px; font-size: 13px; ' + (this.state.identifying ? 'border: 1px solid #1d4ed8; background: #1d4ed8; color: #ffffff; font-weight: 600' : 'border: 1px solid #d1d5db; background: #ffffff; color: #1f2937'),
+      idDot: 'width: 8px; height: 8px; border-radius: 50%; ' + (this.state.identifying ? 'background: #ffffff; animation: idp 0.8s ease-in-out infinite' : 'background: #60a5fa'),
+      showBar: pending || phase !== 'edit',
+      barStyle: barBase + barColour,
+      hasPending: pending,
+      sending: phase === 'sending',
+      confirmed: phase === 'confirmed',
+      expanded: this.state.expanded,
+      showList: pending && this.state.expanded,
+      chevron: this.state.expanded ? '▴' : '▾',
+      changes: changes,
+      pendingLabel: changes.length + (changes.length === 1 ? ' unsaved change' : ' unsaved changes'),
+      applyLabel: risky ? 'Apply…' : 'Apply',
+      toggleList: () => this.setState({ expanded: !this.state.expanded }),
+      discard: () => this.setState({ ports: JSON.parse(JSON.stringify(this.orig.ports)), mir: Object.assign({}, this.orig.mir), expanded: false }),
+      mirSrc: this.state.mir.src, mirDst: this.state.mir.dst,
+      onMirSrc: (e) => this.setState({ phase: 'edit', mir: Object.assign({}, this.state.mir, { src: e.target.value }) }),
+      onMirDst: (e) => this.setState({ phase: 'edit', mir: Object.assign({}, this.state.mir, { dst: e.target.value }) }),
+      apply: () => { if (risky) this.setState({ confirmOpen: true }); else this.doApply(); },
+      confirmOpen: this.state.confirmOpen,
+      cancelConfirm: () => this.setState({ confirmOpen: false }),
+      doApply: () => this.doApply()
+    };
+  }
+}
+</script>
+</body>
+</html>
