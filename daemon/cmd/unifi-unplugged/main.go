@@ -151,11 +151,21 @@ func daemon(ctx context.Context, args []string) error {
 	case <-ctx.Done():
 		log.Info("stopping")
 	}
-	stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	return errors.Join(err, inform.Shutdown(stopCtx), ctl.Shutdown(stopCtx))
+	return errors.Join(err, shutdown(inform), shutdown(ctl))
 }
 
+// shutdown lets requests finish, then closes what is left. A connection that was
+// opened but never used counts as busy for 5 seconds, so running out of time is
+// normal and not a failure.
+func shutdown(s *http.Server) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	err := s.Shutdown(ctx)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return s.Close()
+	}
+	return err
+}
 func cli(args []string) error {
 	fs := flag.NewFlagSet("cli", flag.ContinueOnError)
 	socket := fs.String("socket", app.Socket(), "control socket")

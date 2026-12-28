@@ -268,3 +268,16 @@ func TestLuCILoopIsRefused(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// A connection that is opened and never used must not make stopping fail.
+func TestStopsWithAnUnusedConnection(t *testing.T) {
+	r := newRig(t)
+	r.start()
+	c, err := net.Dial("tcp", r.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	time.Sleep(50 * time.Millisecond) // for the daemon to accept it
+	r.stop()                          // reports an error itself
+}
