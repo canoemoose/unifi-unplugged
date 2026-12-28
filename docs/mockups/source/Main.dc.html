@@ -304,7 +304,7 @@ class Component extends DCLogic {
       nameSaved: this.state.nameSaved,
       identifying: this.state.identifying,
       toggleId: () => this.toggleId(),
-      idLabel: this.state.identifying ? 'Identifying… Stop' : 'Identify',
+      idLabel: this.state.identifying ? 'Locating… Stop' : 'Locate',
       idStyle: 'display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 6px; font-size: 13px; ' + (this.state.identifying ? 'border: 1px solid #1d4ed8; background: #1d4ed8; color: #ffffff; font-weight: 600' : 'border: 1px solid #d1d5db; background: #ffffff; color: #1f2937'),
       idDot: 'width: 8px; height: 8px; border-radius: 50%; ' + (this.state.identifying ? 'background: #ffffff; animation: idp 0.8s ease-in-out infinite' : 'background: #60a5fa'),
       showBar: pending || phase !== 'edit',

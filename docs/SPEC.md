@@ -143,10 +143,10 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 - **VLAN colours** are assigned deterministically from the VLAN ID out of a fixed palette of 8 (the uplink's native VLAN is always grey), so a VLAN has the same colour on every page and every router. Colour is never the only cue: the name and ID are always shown.
 
 #### 5.3.1 Pages
-1. **Switches**: a card per switch with a mini front panel coloured by VLAN, status, firmware (flagged if not the pinned version), device count and check-in age; a name you can edit in place; **Identify**; Open; Upgrade (if not pinned); Forget (offline only). A "Waiting for adoption" panel lists factory switches with Adopt and Ignore.
+1. **Switches**: a card per switch with a mini front panel coloured by VLAN, status, firmware (flagged if not the pinned version), device count and check-in age; a name you can edit in place; **Locate**; Open; Upgrade (if not pinned); Forget (offline only). A "Waiting for adoption" panel lists factory switches with Adopt and Ignore.
 2. **Switch detail**:
    - The switch name is the page heading, click-to-edit.
-   - **Identify**, LED, Reboot and Factory reset in the header.
+   - **Locate**, LED, Reboot and Factory reset in the header.
    - A front-panel row of port cards, each editable in place: name as click-to-edit text, Access/Trunk toggle styled as a chip, VLAN dropdown on its own line, and a "⋯" menu holding only what the model supports (5.7): port enabled, isolate.
    - Counters table with a Connected column (6.6); mirror config.
 3. **Firmware**: each switch's version with Upgrade; the pinned version; and the copies kept on this router for offline use (version, size, MD5), with "Keep a copy of the latest" (needs internet) and Upload. An upgrade shows **states, not a percentage** (sent → flashing, switch offline, with elapsed time → reports new version), because the switch is silent while it flashes.
@@ -162,7 +162,7 @@ There's no separate Networks page: VLANs come from OpenWrt (5.5).
 | Port name, mode, VLAN, enabled, isolate; mirroring | **Staged.** Applied together from the unsaved-changes bar. |
 | Switch name | **Immediate**, on Enter/blur, with a brief "✓ Saved" (Esc cancels). Stored on the router only (UCI); never pushed to the switch, so it can't affect its config. |
 | LED on/off | **Immediate.** One setting, harmless. |
-| Identify | **Immediate**, temporary, never stored (6.4.2). |
+| Locate | **Immediate**, temporary, never stored (6.4.2). |
 | Reboot, Factory reset, Forget, Upgrade, Release all | **Immediate, after a confirm dialog.** |
 
 #### 5.3.3 Apply flow
@@ -190,7 +190,7 @@ Below ~640px wide the switch page uses a different layout, not the desktop one s
 - tapping a row expands it in place, one at a time, showing name, Access/Trunk toggle, VLAN, enabled/isolate, warnings, and that port's connected devices and counters;
 - **there's no counters table on phones.** Connected devices and counters live in each port's expanded row;
 - mirroring collapses to one row that opens its own small form;
-- switch actions are Identify, LED and a "⋯" holding Reboot and Factory reset;
+- switch actions are Locate, LED and a "⋯" holding Reboot and Factory reset;
 - the unsaved-changes bar sticks to the bottom of the screen;
 - all touch targets are at least 44px.
 
@@ -329,7 +329,7 @@ type Caps struct {
 ### 5.8 Time without internet
 The kit often runs with no internet, and as far as is known the Mango 2 has no battery-backed clock. After a cold boot OpenWrt sets the clock to the newest file time in `/etc` (sysfixtime), so it's plausible but wrong until NTP syncs, which may be never.
 
-- **Nothing time-critical depends on wall-clock time.** Check-in age, "last seen", the apply timeout, and Identify auto-stop all use the monotonic clock / uptime.
+- **Nothing time-critical depends on wall-clock time.** Check-in age, "last seen", the apply timeout, and Locate auto-stop all use the monotonic clock / uptime.
 - **The daemon tracks whether the clock is trustworthy:** NTP synced (from `ubus call system info` / ntpd hotplug state), or set from a browser this boot.
 - **Browser time:** when a LuCI page from this package opens and the router's clock is unsynced and differs from the browser's by more than 2 minutes, the UI shows a one-line banner, "Router clock isn't set (shows 14 Dec 09:12). Set it from this device?", with a button. It uses the same mechanism as LuCI's own System › "Sync with browser". An optional setting, **Set clock from browser automatically**, does it silently (off by default, since a browser's clock can also be wrong).
 - **Timestamps made while unsynced** (snapshots, audit log) are stored with a `clock_unsynced: true` flag plus boot ID and uptime, and shown in the UI as "≈ 14 Dec 09:12 (clock not set)". If the clock is set later in the same boot, the daemon corrects them using uptime.
@@ -444,14 +444,14 @@ Safety:
 
 **To confirm in P2:** that the Flex Mini honours `upgrade` in this form, and that it will download over plain HTTP from the router (Ubiquiti's own URLs are HTTPS).
 
-#### 6.4.2 Identify (locate)
+#### 6.4.2 Locate
 Flashes the switch's LED so it can be found in a rack or under a desk, like UniFi's Locate.
 - The command is a `cmd` reply: `{"_type":"cmd","cmd":"set-locate"}` and `unset-locate` (Network 10.6 names; older builds used `locate`/`unlocate`). The device then reports `locating: true` or `false` in its informs, which the UI reflects. unifi-emu and dragoman agree on this. The Flex Mini's firmware has a locate function on its serial console, so it very likely honours it; confirm in P2.
-- **UI:** an Identify button on each switch card and on the detail page. While active it shows "Identifying… Stop" with a pulsing dot.
+- **UI:** a Locate button on each switch card and on the detail page. While active it shows "Locating… Stop" with a pulsing dot.
 - The daemon stops it automatically after 2 minutes.
 - It doesn't change config or cfgversion, and isn't part of staged changes.
 - Disabled for offline switches.
-- Start and Stop each take up to about 10 seconds to reach a Flex Mini, because it ignores a shorter inform interval (P2, 28 Dec 2026). The button should show "Starting…" and "Stopping…" until `locating` changes. Identify also works with the LED turned off.
+- Start and Stop each take up to about 10 seconds to reach a Flex Mini, because it ignores a shorter inform interval (P2, 28 Dec 2026). The button should show "Starting…" and "Stopping…" until `locating` changes. Locate also works with the LED turned off.
 
 ### 6.5 Status parsing
 From the inform JSON payload: identity (`mac`, `serial`, `model`, `version`), `port_table` (link, speed, duplex, rx/tx bytes, packets and errors), uptime, `locating`, the applied `cfgversion`, and where present `mac_table` per port and `lldp_table`. Field names are in unifi-emu's protocol spec. Save a real Flex Mini inform in P2 and check which of these it sends.
@@ -545,7 +545,7 @@ Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selecte
   - plug in the router, then the switches;
   - open the page (bookmark URL);
   - what the port colours, T, dashed and amber outline mean;
-  - Identify;
+  - Locate;
   - "a switch shows Waiting for adoption: press Adopt";
   - the clock banner;
   - a factory reset (pin-hole, 10s) and that it re-adopts by itself if auto-adopt is on.
@@ -632,7 +632,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 1. Adopt, and change a port's PVID and name. Confirm the cfgversion comes back.
 2. **Tagged-frame tests (6.7):** both of them.
 3. Port off (`status`), isolation, a mirror session, LED off: find the value formats that work.
-4. Identify: send `set-locate`, then `unset-locate`. Does the LED flash and does `locating` appear in the inform?
+4. Locate: send `set-locate`, then `unset-locate`. Does the LED flash and does `locating` appear in the inform?
 5. Change the inform URL on the adopted switch (6.2.1): which method works?
 6. (Moved to M7, 28 Dec 2026.) Firmware: send `upgrade` pointing at the same version served over plain HTTP from the laptop. Then once with the 2.7MB file.
 7. Shortest inform interval the switch honours.
@@ -686,6 +686,6 @@ Desk work before M1 (11: yes; 12: 8.3 MB for the M2 daemon; unifi-emu's `inform`
 
 Settled since the last revision (kept for the record):
 - The adoption key is the classic shared authkey sent in `mgmt_cfg`, not a public-key exchange.
-- The command forms for Identify, upgrade and reboot.
+- The command forms for Locate, upgrade and reboot.
 - The Flex Mini's config key names.
 - Why the Flex Mini's firmware is ~500KB inside a 2.7MB download.

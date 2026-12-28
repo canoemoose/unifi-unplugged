@@ -119,7 +119,7 @@ M3 must therefore leave the line out for a trunk and always send it for an acces
 | Port 3 mirrors port 5 | `switch.port.3.opmode=mirror`, `switch.port.3.mirror_port=5` |
 | Name | `switch.port.2.name=Stage left` (sent for every port) |
 | LED off | `led_enabled=false` in `mgmt_cfg` |
-| Identify | `{"_type":"cmd","cmd":"set-locate"}`, then `unset-locate` |
+| Locate | `{"_type":"cmd","cmd":"set-locate"}`, then `unset-locate` |
 | Restart | `{"_type":"reboot","reboot_type":"soft"}` |
 
 - **No `switch.vlan` lines are sent, even with VLANs 20, 30 and 40 defined.** The controller treats those trunk types as unsupported on this model, so test 1d needs no repeat.
@@ -136,7 +136,7 @@ M3 must therefore leave the line out for a trunk and always send it for an acces
 
 **The first inform after a config change is short (657 bytes) and has no `port_table`.** The full one follows about 10 seconds later. Status code must not read that as "no ports".
 
-## 2e and 3a. LED and Identify on the real switch
+## 2e and 3a. LED and Locate on the real switch
 
 Matt watched the light. It is blue throughout, because the switch is adopted.
 
@@ -149,7 +149,7 @@ Matt watched the light. It is blue throughout, because the switch is adopted.
 
 Both work.
 
-**Identify also works with the LED set to off:** it flashed, then went dark again when stopped. So the daemon does not need to change the LED setting around Identify.
+**Locate also works with the LED set to off:** it flashed, then went dark again when stopped. So the daemon does not need to change the LED setting around Locate.
 
 ## 2d. Mirroring on the real switch
 
@@ -186,7 +186,7 @@ Both work.
 
 It does check in about 1.3 seconds after taking a config, but not after a command such as `set-locate`.
 
-So a change, or Identify, takes up to about 10 seconds to reach the switch, and page data can be that old.
+So a change, or Locate, takes up to about 10 seconds to reach the switch, and page data can be that old.
 
 ## Bench put back
 
