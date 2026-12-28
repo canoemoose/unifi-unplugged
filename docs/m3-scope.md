@@ -118,7 +118,7 @@ Same bench as P2, with the WAN cable rules in `docs/p2-scope.md`. No factory res
 
 Copy the new build over and start it as in `docs/p2-scope.md`. It sends the switch one new config version at its first check-in, because the old `devices.json` has no hash. That is expected, and changes no settings.
 
-- [ ] **Port name,** first alone, then with spaces and an accented letter. Only the config version can confirm it: the P2 informs were not checked for a name field.
+- [ ] **Port name,** first alone, then with spaces and an accented letter. Only the config version can confirm it: the P2 informs were not checked for a name field. `config apply` only takes plain ASCII, so send the accented one with `cli bench config <mac> "switch.port.2.name=Café"`. The mirror port with a `pvid` line needs `bench config` too.
 - [ ] A full five-port config in one go, then `vlanprobe` on one access port and one trunk.
 - [ ] Combinations P2 did not try: access and off, access and isolated, and **a mirror port that also has a `pvid` line**.
 - [ ] Copying the management port (port 1) to port 3.

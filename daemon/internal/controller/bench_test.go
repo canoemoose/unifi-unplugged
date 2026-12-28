@@ -151,7 +151,7 @@ func TestBenchConfigRefusals(t *testing.T) {
 		"switch.port.1.pvid=20", "switch.port.01.pvid=20", "switch.vlan.2.port.1.mode=exclude", "switch.vlan.2.port.1=x",
 		"switch.managementvlan=20", "switch.vlan.1.id=1", "switch.port.3.mirror_port=1", "switch.port.6.pvid=1",
 		"dhcpc.status=disabled", "netconf.1.up=disabled", "switch.port.2.pvid", "=1", "",
-		"switch.port.2.name=a\nswitch.port.1.status=disabled", "Switch.port.1.pvid=2", " switch.port.1.pvid=2",
+		"switch.port.2.name=a\nswitch.port.1.status=disabled", "Switch.port.1.pvid=2", "switch.port.2.pvid=é", "switch.port.2.name=a\u2028b", " switch.port.1.pvid=2",
 	} {
 		if _, err := b.BenchConfig(mac1, BenchChange{Settings: Settings{System: []string{l}}}); err == nil {
 			t.Errorf("%q was accepted", l)
@@ -176,7 +176,7 @@ func TestBenchConfigRefusals(t *testing.T) {
 
 	// What the P2 tests need must get through.
 	b.try(BenchChange{Settings: Settings{System: []string{
-		"switch.port.2.name=Stage left", "switch.port.3.status=disabled", "switch.port.2.isolation=enabled",
+		"switch.port.2.name=Stage left", "switch.port.4.name=Café", "switch.port.3.status=disabled", "switch.port.2.isolation=enabled",
 		"switch.port.3.opmode=mirror", "switch.port.3.mirror_port=5",
 		"switch.vlan.2.id=30", "switch.vlan.2.status=enabled", "switch.vlan.2.port.2.mode=exclude",
 	}, Mgmt: []string{"inform_url=http://192.168.8.1:8088/inform"}}})

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"unifi-unplugged/daemon/internal/flexmini"
 )
@@ -72,8 +73,10 @@ func splitLine(line string) (key, value string, err error) {
 		return "", "", fmt.Errorf("%q is not a key=value line", line)
 	}
 	for _, r := range line {
-		if r < ' ' || r > '~' { // a line break would smuggle in a second line
-			return "", "", fmt.Errorf("%q has a character that is not plain ASCII", line)
+		// A line break would smuggle in a second line. Names may have accents, to
+		// find out what the switch makes of them.
+		if (r < ' ' || r > '~') && !(strings.HasSuffix(key, ".name") && unicode.IsPrint(r)) {
+			return "", "", fmt.Errorf("%q has a character that is not allowed", line)
 		}
 	}
 	return key, value, nil
