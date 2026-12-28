@@ -1,6 +1,6 @@
 # M4 scope: OpenWrt package
 
-**Mode: autonomous** for steps 1 to 6, then **interactive** for the router (step 7), with Matt. Not started: the questions at the end come first.
+**Mode: autonomous** for steps 1 to 6, then **interactive** for the router (step 7), with Matt..
 
 **Objective:** install one package on the Mango 2 and the daemon starts at boot, keeps its settings, and leaves LuCI and the GL pages working. No web page yet. The same source also builds a package for stock OpenWrt 25.12.
 
@@ -71,7 +71,7 @@ Saved settings change for the first time, so **a backup comes first** (LuCI, Sys
 
 ## Assumptions
 
-- Building needs the two OpenWrt SDKs downloaded into WSL (outside the repo) and the `zstd` tool installed.
+- The two OpenWrt SDKs (22.03.4 and 25.12.7, `ramips/mt7621`) are in `~/openwrt-sdk` in WSL, outside the repo, checked against OpenWrt's published checksums but not unpacked. `get.sh` there fetches them again. `zstd` is installed.
 - No settings are carried over from the M3 JSON files. Only the bench switch has any, and it is on its defaults.
 - The 25.12 package is built and inspected, but not run until M8.
 
@@ -82,4 +82,4 @@ Saved settings change for the first time, so **a backup comes first** (LuCI, Sys
 
 ## Open questions
 
-- Installing `zstd` in WSL and downloading the two SDKs: waiting for a yes.
+- None.
