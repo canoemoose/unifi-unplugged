@@ -12,15 +12,15 @@ Most of the protocol is now described the same way by several independent projec
 |---|---|---|
 | Packet format, flags, AES-CBC/GCM, zlib | unifi-emu, dragoman, open-unifi, jrjparks guide, Flex Direct | Settled |
 | A factory device informs with the default key; the controller answers with `setparam` whose `mgmt_cfg` carries `authkey=`; then `system_cfg`; applied when the device reports the cfgversion ("adoption over inform") | unifi-emu, dragoman (observed on Network 10.6 and 11.2), open-unifi, Flex Direct's code | Settled for UniFi devices in general |
-| Commands: `set-locate`/`unset-locate`, `upgrade` (version, md5sum, url), `reboot`, `setdefault` | unifi-emu, dragoman, unifi-openwrt | Settled in general; Flex Mini to confirm |
-| Informs carry per-port `mac_table` and an `lldp_table` | unifi-emu, dragoman | Settled for full-firmware switches; Flex Mini to confirm |
+| Commands: `set-locate`/`unset-locate`, `upgrade` (version, md5sum, url), `reboot`, `setdefault` | unifi-emu, dragoman, unifi-openwrt | Settled in general. Locate works on the Flex Mini (P2, 28 Dec 2026); `reboot` and `upgrade` still to confirm there |
+| Informs carry per-port `mac_table` and an `lldp_table` | unifi-emu, dragoman | Settled, the Flex Mini included (P1, 28 Dec 2026) |
 | Full-firmware VLAN model: `switch.vlan.N.*` with per-port `untagged`/`tagged`/`exclude` | dragoman (observed), unifi-emu | Settled; used by the v2 driver |
 | Flex Mini hardware: Nuvoton MCU, RTL8367RB, no SSH; config survives power cycles with no controller | jade.wtf, finngineering, Flex Direct | Settled |
 | Flex Mini config keys: `switch.port.N.{name,opmode,pvid,mirror_port,isolation,status,…}`, `switch.managementvlan`; no tagged-membership key | Flex Direct (static analysis of 2.1.6), jade.wtf (capture from 1.x) for a subset | Two sources, consistent |
 | Flex Mini firmware image: ~512KB recognised by the switch inside a 2.7MB download | Flex Direct's analysis, one forum report | Two sources, consistent |
 | **A factory Flex Mini must be told its inform URL over a TLS JSON channel on TCP port 22** | **Flex Direct only.** jade.wtf saw a TLS listener on 22 but not its purpose. No other project mentions it. | **Settled by P1 (28 Dec 2026):** the channel is real and works, but it isn't needed |
 | A factory Flex Mini informs to `http://unifi:8080/inform` by itself | Follows from the documented default URL and from adoption over inform; jade.wtf's log shows the switch attempting HTTP requests. Seen on real hardware in P1. | **Settled by P1 (28 Dec 2026):** it does |
-| What a Flex Mini does with tagged frames on a port (pass or drop) | Community reports of "Allow All" trunks working; no key for it in the firmware | **Unverified** |
+| What a Flex Mini does with tagged frames on a port (pass or drop) | Seen on real hardware in P2, and UniFi Network 10.6.111 sends the same lines | **Settled by P2 (28 Dec 2026):** passed on a port with no `pvid` line, dropped on a port with one (6.7) |
 
 **The odd one out is the port-22 handoff.** Every other source describes adoption as something that happens entirely over inform. Flex Direct is alone in needing a separate channel first, and it's a four-commit project nobody else has confirmed. It isn't implausible: bigger switches are told their inform URL over SSH, the Flex Mini has no SSH, and the port-22 message has the same fields as the SSH command. But the design shouldn't depend on it until it's been seen working.
 
@@ -34,7 +34,7 @@ A portable network kit has a GL.iNet Mango 2 as router and one or more USW-Flex-
 
 - the kit is self-contained, with no laptop, home network or cloud;
 - config lives on the router as UCI, so it is version-controllable and can be backed up;
-- a factory-reset or swapped-in Flex Mini re-adopts and gets the right config automatically.
+- a factory-reset Flex Mini gets its saved config back once someone adopts it again. Nothing is adopted until someone asks for it (decided 28 Dec 2026).
 
 ## 2. Scope
 
@@ -42,15 +42,14 @@ A portable network kit has a GL.iNet Mango 2 as router and one or more USW-Flex-
 - Adoption of factory-default Flex Mini switches (firmware 2.1.6.x).
 - Multiple switches per router.
 - Per-port config:
-  - one untagged VLAN (PVID). This is the expected port model for the Flex Mini (6.7);
-  - an Access/Trunk distinction **only if** testing shows the firmware can block tagged frames on a port (6.7);
+  - Access (one untagged VLAN) or Trunk (VLAN 1 untagged, every other VLAN tagged). No other type exists on the Flex Mini (6.7, P2, 28 Dec 2026);
   - port name;
-  - enabled/disabled and port isolation, (both keys exist in the firmware; formats confirmed in P2). Both live behind a "⋯" menu on each port card.
+  - enabled/disabled and port isolation (both seen working in P2). Both live behind a "⋯" menu on each port card.
 - One port-mirroring session per switch.
 - Switch LED on/off.
 - Live status: link up/down, speed, per-port counters, switch uptime, firmware version, last inform.
 - Connected devices per port, named from the router's DHCP leases (section 6.6; only if the Flex Mini reports its MAC table).
-- Snapshot/restore of switch config, plus remote factory reset with automatic re-adoption and restore.
+- Snapshot/restore of switch config, plus remote factory reset; the saved config goes back out once the switch is adopted again.
 - LuCI web UI.
 - Packages for GL.iNet firmware 4.x (OpenWrt 22.03, `.ipk`) **and** stock OpenWrt 25.12+ (`.apk`).
 - **VLANs defined once, in OpenWrt.** The plugin reads the router's VLAN networks rather than keeping its own list (section 5.5).
@@ -147,12 +146,12 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 2. **Switch detail**:
    - The switch name is the page heading, click-to-edit.
    - **Locate**, LED, Reboot and Factory reset in the header.
-   - A front-panel row of port cards, each editable in place: name as click-to-edit text, Access/Trunk toggle styled as a chip, VLAN dropdown on its own line, and a "⋯" menu holding only what the model supports (5.7): port enabled, isolate.
+   - A front-panel row of port cards, each editable in place: name as click-to-edit text, Access/Trunk toggle styled as a chip, VLAN dropdown on its own line (access ports only: a trunk has nothing to choose, 6.7), and a "⋯" menu holding only what the model supports (5.7): port enabled, isolate.
    - Counters table with a Connected column (6.6); mirror config.
 3. **Firmware**: each switch's version with Upgrade; the pinned version; and the copies kept on this router for offline use (version, size, MD5), with "Keep a copy of the latest" (needs internet) and Upload. An upgrade shows **states, not a percentage** (sent → flashing, switch offline, with elapsed time → reports new version), because the switch is silent while it flashes.
 4. **Snapshots**: per switch, ordered by sequence; reason (before apply / before reset / before upgrade / manual); time with a "clock not set" marker where relevant; export/import JSON. **Restore loads the snapshot as staged changes** on the switch page, to be applied from the usual bar.
-5. **Settings**: router clock status and "Set from this device" (5.8); adoption (auto-adopt, allowlist); the inform address (6.2.1), port and interface; discovery; log level; backup note; Release all switches (uninstall).
-6. **Adopt dialog** (from the Switches page): name (defaults to model plus the last 4 of the MAC); "add to auto-adopt list"; starting config (all ports on the uplink's native VLAN / copy from another switch / restore a snapshot).
+5. **Settings**: router clock status and "Set from this device" (5.8); the inform address (6.2.1), port and interface; discovery; log level; backup note; Release all switches (uninstall).
+6. **Adopt dialog** (from the Switches page): name (defaults to model plus the last 4 of the MAC); starting config (every port a trunk, as from the factory / copy from another switch / restore a snapshot).
 
 There's no separate Networks page: VLANs come from OpenWrt (5.5).
 
@@ -169,7 +168,7 @@ There's no separate Networks page: VLANs come from OpenWrt (5.5).
 No separate review screen. This bar belongs to the package and is separate from LuCI's own "Unsaved Changes" indicator, which it never uses (5.4.1).
 1. Any staged edit outlines the card in amber and shows a bar: "N unsaved changes ▾ · Discard · Apply".
 2. The ▾ expands an in-place list of the changes in plain words.
-3. Apply sends immediately. The bar turns blue ("Sending… waiting for the switch to confirm"), then green on cfgversion confirmation, or red with Retry after 3 check-ins.
+3. Apply holds the change in memory and sends it at the switch's next check-in, up to about 10 seconds later. If there is none within 30 seconds the change is dropped, nothing is saved, and the UI says so. **Nothing is ever applied to an offline switch,** LED, Locate and restoring included (decided 28 Dec 2026). The bar turns blue ("Sending… waiting for the switch to confirm"), then green on cfgversion confirmation, or red with Retry after 3 check-ins.
 4. A snapshot is saved before every apply.
 
 Warnings appear on a card at the moment of the edit:
@@ -181,7 +180,7 @@ Warnings appear on a card at the moment of the edit:
 #### 5.3.4 Edits that can cut a switch off
 There is **no automatic rollback** (see "Not doing"). Instead:
 - **The management port is locked.** That's the port the switch reaches the router through, detected live from where the router's MAC appears in the switch's MAC table (falling back to the port recorded at adoption, then port 1). Its mode, VLAN, enabled and isolate controls are disabled, with the note "mode and VLAN follow the router's LAN port". It can't be a mirror destination.
-- **A port that leads to another adopted switch** can be edited, but changing its mode, native VLAN or enabled state opens a confirm dialog: "This could cut off Flex-B. There's no automatic undo. If Flex-B drops offline, change this back and apply. If it still doesn't return, factory-reset Flex-B and it will re-adopt."
+- **A port that leads to another adopted switch** can be edited, but changing its mode, VLAN or enabled state opens a confirm dialog: "This could cut off Flex-B. There's no automatic undo. If Flex-B drops offline, change this back and apply. If it still doesn't return, factory-reset Flex-B and adopt it again; its saved settings go back out."
 - If a switch goes offline within 60s of an apply that touched a link towards it, the UI says so and offers "Revert that change" on the upstream switch.
 
 #### 5.3.5 Phone layout
@@ -206,22 +205,19 @@ config main 'main'
 	option uplink_device ''          # empty = device of 'interface'
 	option firmware_pin ''           # e.g. 'USW-Flex-Mini=2.1.6.762'
 	option discovery '1'
-	option auto_adopt '1'            # only MACs in allowlist
 	option log_level 'info'
 
 config switch
 	option mac 'aa:bb:cc:dd:ee:01'
 	option name 'Flex-A'
 	option led '1'
-	option allow_adopt '1'
 	option mgmt_port '1'             # recorded at adoption; fallback only, the live value is detected (5.3.4)
 
 config port
 	option switch 'aa:bb:cc:dd:ee:01'
 	option idx '1'
 	option name 'Uplink Mango'
-	option mode 'trunk'              # access | trunk
-	option native 'lan'              # OpenWrt interface name, resolved to a VID (5.5)
+	option mode 'trunk'              # access | trunk; a trunk has no 'native', it is always VLAN 1 (6.7)
 	option enabled '1'
 
 config port
@@ -229,7 +225,7 @@ config port
 	option idx '2'
 	option name 'FOH'
 	option mode 'access'
-	option native 'show'             # OpenWrt interface 'show' -> e.g. VID 20
+	option native 'show'             # access ports only: OpenWrt interface name, e.g. VID 20 (5.5)
 	option enabled '1'
 	option isolated '0'
 
@@ -249,11 +245,13 @@ Validation, rejected by the daemon and shown in the UI:
 
 #### 5.4.1 Who writes the config
 - **Only the daemon writes `/etc/config/unplugged`**, through its RPC methods (`stage`, `apply`, `rename`, `adopt`…). The LuCI pages never write this file with LuCI's `uci` module, so LuCI's own "Unsaved Changes" count is never involved.
-- Staged edits live in the daemon's memory per switch (lost on daemon restart, which is fine). Apply validates, snapshots, commits to UCI, then pushes to the switch.
+- Staged edits live in the daemon's memory per switch (lost on daemon restart, which is fine). Apply validates; at the switch's next check-in the daemon snapshots the old config, commits the new one to UCI, then sends it (5.3.3).
 - The daemon's reload trigger ignores commits it made itself (compare a hash of the file after its own commit), so it doesn't reload in a loop. A hand edit over SSH followed by `reload_config` is picked up and reconciled.
 
 ### 5.5 VLANs: one source of truth
 OpenWrt's network config is the single source of truth for VLANs. The plugin never keeps its own VLAN ID list.
+
+**VLAN numbers are the same in OpenWrt and on the switch; nothing is translated** (decided 28 Dec 2026). A Flex Mini trunk is always untagged on VLAN 1, so the network the router sends untagged on `uplink_device` must be VLAN 1 in OpenWrt too. A plain LAN with no VLAN number counts as VLAN 1. If another number is untagged there, or VLAN 1 is tagged, the plugin says what to fix and refuses to apply (built in M5).
 
 #### 5.5.1 Reading
 On start and on every `network` config reload (procd reload trigger on `network` as well as `unplugged`), the daemon builds a table `{interface, name, vid, tagged/untagged on the uplink port, subnet}` for the router port facing the switches (`uplink_device` in `config main`, default: the LAN port). The platform layer parses all three OpenWrt styles:
@@ -265,9 +263,10 @@ Use `ubus call network.interface dump` plus `uci show network` together: ubus gi
 
 #### 5.5.2 What the plugin derives
 - The port pickers in the UI list OpenWrt interfaces that carry a VLAN on the uplink device, shown as "show (VLAN 20, 10.20.0.0/24)".
-- The **native VLAN of the switch uplink trunk** is automatically the VLAN the router sends untagged on `uplink_device`, and can't be set separately. That removes the most likely mismatch.
-- Downstream trunks (switch to switch) default to the same native VLAN. They can be overridden, with a warning.
+- The **uplink trunk** has no VLAN to choose: it is untagged on VLAN 1, which must be the router's untagged network (above).
+- **Downstream trunks** (switch to switch) are the same: VLAN 1 untagged, every other VLAN tagged. There is no override (P2, 28 Dec 2026).
 - **Consistency checks**, shown as warnings:
+  - the router's untagged network isn't VLAN 1, or VLAN 1 is tagged (this one blocks Apply);
   - a port uses an interface whose VLAN isn't on the uplink;
   - the router has VLANs on the uplink that no switch port uses (info only);
   - the router port isn't tagging anything, so a trunk is pointless.
@@ -290,8 +289,9 @@ Then `network reload`. Guards:
 Editing or deleting existing networks stays in LuCI's own Network pages.
 
 ### 5.6 Runtime state — `/etc/unifi-unplugged/`
-- `devices.json`: per MAC — authkey (current + previous for the rotation window), cfgversion, model, firmware, last IP, adopted flag. Mode `0600`.
-- `snapshots/<mac>/<seq>.json`: keep the last N (default 10). A snapshot is a copy of that switch's desired config (its UCI sections) plus metadata.
+- `devices.json`: per MAC, the authkey (current + previous for the rotation window), cfgversion, a hash of the config lines that cfgversion stands for, model, firmware, last IP, management port, adopted flag. Mode `0600`. If the lines the daemon would build no longer match the hash, it makes a new cfgversion and sends them.
+- `desired/<mac>.json`: the wanted config, until M4 moves it to UCI. File and folder names use the MAC without colons.
+- `snapshots/<mac>/<seq>.json`: keep the last N (default 10). A snapshot is a copy of that switch's desired config plus the clock time, boot ID and uptime. Forgetting a switch deletes its key, config and snapshots.
 - `pkg/`: a copy of the installed package file, for reinstalling offline after a GL firmware upgrade (section 8).
 - `audit.log`: append-only, size-capped (64KB, rotate once).
 - Add `/etc/unifi-unplugged/` and `/etc/config/unplugged` to sysupgrade keep (`/lib/upgrade/keep.d/unifi-unplugged`) so keys survive firmware upgrades. Without the keys, every switch needs a factory reset.
@@ -356,7 +356,7 @@ Add golden-file tests from real Flex Mini packets once P2 has captured some.
 Adoption itself always happens over inform. That part is common to every UniFi device and well supported (section 0):
 
 1. A factory device informs to its URL about every 30 seconds (P1) using the default key. Until someone adopts it, the daemon answers HTTP 404 with no body, as the official controller does, and lists it as waiting.
-2. On Adopt (or immediately, for a MAC on the auto-adopt list), the daemon answers the next default-key inform with `setparam` containing only `mgmt_cfg`, encrypted with the default key. `mgmt_cfg` is newline-separated `key=value` text carrying `authkey=<32 hex>` (16 random bytes), `cfgversion=`, `use_aes_gcm=true`, `led_enabled=` and the inform URL. `authkey=` and `cfgversion=` must start a line.
+2. On Adopt, the daemon answers the next default-key inform with `setparam` containing only `mgmt_cfg`, encrypted with the default key. `mgmt_cfg` is newline-separated `key=value` text carrying `authkey=<32 hex>` (16 random bytes), `cfgversion=`, `use_aes_gcm=true`, `led_enabled=` and the inform URL. `authkey=` and `cfgversion=` must start a line.
 3. The next inform arrives under the new key. The daemon answers with `setparam` carrying `system_cfg` (and `mgmt_cfg`) and a new cfgversion.
 4. When the device reports that cfgversion, it's adopted and in sync.
 5. Persist the new key **before** sending it (crash safety). Accept both the default key and the new key until the device has used the new one.
@@ -407,11 +407,11 @@ The switch then informs to that URL with the default key and adoption continues 
 - New `cfgversion` per change (random 16 hex chars).
 - A change counts as **applied** only when the switch reports that cfgversion in an inform. Otherwise it stays **pending**, and after 3 informs it's **failed** with an alert in the UI.
 - Changes are listed in the unsaved-changes bar before apply (5.3.3). There's no rollback (5.3.4).
-- **Reconcile, don't restore.** The router's UCI is the desired state. Whenever a switch checks in with a cfgversion that isn't the one last applied (after a reset, a re-adoption, or a swap), the daemon simply pushes the current config again.
+- **Reconcile, don't restore.** The router's UCI is the desired state. Whenever a switch checks in with a cfgversion that isn't the one last applied (a missed send, or a re-adoption after a reset), the daemon simply sends the saved config again. A factory-reset switch waits until someone adopts it (28 Dec 2026).
 
 ### 6.4 Other commands
 - `noop`: `{"_type":"noop","interval":10,"server_time_in_utc":"<ms>"}`. Interval 10s. **P2 (28 Dec 2026): the Flex Mini ignores shorter ones,** so it always checks in about every 10 seconds, plus once about 1.3 seconds after taking a config.
-- `setdefault`: factory reset. Snapshot, send `setdefault`, then the switch comes back as a factory device and is re-adopted and reconciled like any other (6.2, 6.3). No separate restore step.
+- `setdefault`: factory reset. Snapshot, send `setdefault`, then the switch comes back as a factory device and waits. Once someone adopts it, its saved config goes out (6.2, 6.3). No separate restore step.
 - `reboot`: `{"_type":"reboot","reboot_type":"soft"}`. Expose in UI.
 - `upgrade`: see 6.4.1.
 - locate: see 6.4.2.
@@ -446,9 +446,9 @@ Safety:
 
 #### 6.4.2 Locate
 Flashes the switch's LED so it can be found in a rack or under a desk, like UniFi's Locate.
-- The command is a `cmd` reply: `{"_type":"cmd","cmd":"set-locate"}` and `unset-locate` (Network 10.6 names; older builds used `locate`/`unlocate`). The device then reports `locating: true` or `false` in its informs, which the UI reflects. unifi-emu and dragoman agree on this. The Flex Mini's firmware has a locate function on its serial console, so it very likely honours it; confirm in P2.
+- The command is a `cmd` reply: `{"_type":"cmd","cmd":"set-locate"}` and `unset-locate` (Network 10.6 names; older builds used `locate`/`unlocate`). The device then reports `locating: true` or `false` in its informs, which the UI reflects. unifi-emu and dragoman agree on this. The Flex Mini honours both (P2, 28 Dec 2026).
 - **UI:** a Locate button on each switch card and on the detail page. While active it shows "Locating… Stop" with a pulsing dot.
-- The daemon stops it automatically after 2 minutes.
+- The daemon stops it automatically after 2 minutes. If the switch is offline by then, the stop is sent when it returns.
 - It doesn't change config or cfgversion, and isn't part of staged changes.
 - Disabled for offline switches.
 - Start and Stop each take up to about 10 seconds to reach a Flex Mini, because it ignores a shorter inform interval (P2, 28 Dec 2026). The button should show "Starting…" and "Stopping…" until `locating` changes. Locate also works with the LED turned off.
@@ -501,11 +501,11 @@ Tests, with the switch adopted (by Flex Direct or the early daemon):
 
 The router's port must stay a trunk, so it never gets a `pvid` line. P2 test 1 showed this on the real switch, and UniFi Network 10.6.111 sends the same lines. It refuses a trunk with another untagged VLAN or with a VLAN left out on this model, so those are not offered here either. None of the three rows above was right. See `docs/findings/P2-flex-mini.md`.
 
-The mockups already show an Access/Trunk toggle, so it stays. Their choice of native VLAN on a trunk goes, because it is always VLAN 1.
+The mockups already show an Access/Trunk toggle, so it stays. Their choice of native VLAN on a trunk goes, because it is always VLAN 1. Their auto-adopt list goes too (28 Dec 2026).
 
 ## 7. Networking and security
 - Bind the inform listener and TLS client to the configured switch-facing interface only (6.2.2). Never listen on WAN.
-- The factory switch accepts the public `ubnt`/`ubnt` credentials, so anything on that VLAN could adopt a factory switch first. That's inherent to the hardware; auto-adopt narrows the window.
+- The factory switch accepts the public `ubnt`/`ubnt` credentials, so anything on that VLAN could adopt a factory switch first. That's inherent to the hardware.
 - The default OpenWrt `lan` zone input is ACCEPT, so no firewall rule should be needed. If one is, add it via **UCI firewall** only (works on fw3 and fw4), never raw iptables/nft.
 - Inform is plain HTTP by design (payload encrypted per device). The admin UI is protected by LuCI auth and the rpcd ACL. The daemon has no separate web UI.
 - Never log keys. Redact `authkey` in the audit log and debug output.
@@ -548,7 +548,7 @@ Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selecte
   - Locate;
   - "a switch shows Waiting for adoption: press Adopt";
   - the clock banner;
-  - a factory reset (pin-hole, 10s) and that it re-adopts by itself if auto-adopt is on.
+  - a factory reset (pin-hole, 10s) and that it must then be adopted again on the page, which puts its settings back.
 
 ### 9.1 Open-source release
 The project will be public on GitHub.
@@ -574,9 +574,9 @@ No simulator is written from scratch.
 3. **Hardware: GL firmware on Mango 2.**
    - Install `.ipk`.
    - Adopt a factory Flex Mini.
-   - Port 1 trunk (native LAN, all tagged) to the Mango 2; port 2 access VLAN 20; verify with a laptop on each VLAN and a tagged sub-interface on the trunk.
+   - Port 1 trunk (VLAN 1 untagged, the rest tagged) to the Mango 2; port 2 access VLAN 20; verify with a laptop on each VLAN and a tagged sub-interface on the trunk.
    - Power-cycle switch and router; config persists, no re-adoption needed.
-   - Factory-reset the switch with its button; auto re-adopt and restore with `auto_adopt` on.
+   - Factory-reset the switch with its button; it waits, and after Adopt its saved config is back.
    - Daisy-chain a second Flex Mini via a trunk on port 5; both managed.
    - Mirror session works.
    - Add a VLAN in LuCI: it appears in the plugin's port pickers without restarting anything. Rename it: affected ports are flagged.
@@ -585,10 +585,10 @@ No simulator is written from scratch.
    - **Tagged leak:** on a port set to Access, send frames tagged for another VLAN; they must not reach other ports (or the result is documented, 6.7).
    - **Address change:** change the router's LAN IP; the switches keep checking in (6.2.1). Change the inform port from Settings; online switches follow.
    - **Wrong-VLAN adoption:** plug a factory switch into an access port on another VLAN; it isn't adopted and the hint appears (6.2.2).
-   - **Cut-off link:** change the native VLAN on a trunk to a second switch; the confirm dialog appears, and reverting brings the second switch back.
+   - **Cut-off link:** make the trunk to a second switch an access port; the confirm dialog appears, and reverting brings the second switch back.
    - LuCI light and dark themes, desktop and phone width.
 4. **Hardware/VM: stock OpenWrt 25.12.** Install the `.apk` on another MT7621 device (or x86 VM, with a switch on a USB NIC); run the same functional steps.
-5. **Resource check:** RSS and CPU on the Mango 2 with 3 switches, 1s informs.
+5. **Resource check:** RSS and CPU on the Mango 2 with 3 switches, checking in every 10 seconds (the Flex Mini ignores shorter intervals, P2).
 6. **Offline clock:** boot the Mango 2 with no WAN.
    - Check-in ages and timeouts still behave.
    - The clock banner appears; "Set from this device" fixes it, and snapshot times taken earlier in the boot are corrected.
@@ -598,7 +598,7 @@ No simulator is written from scratch.
 ## 12. Router-side notes
 1. The Mango 2 has one LAN port. A trunk to the Flex Mini needs VLANs on that port, with one OpenWrt interface (and DHCP) per VLAN. In v1 this is set up in LuCI by hand and read by the plugin (5.5). From v1.x the helper (5.5.3) can create it.
 2. GL firmware 4.11.2 on the Mango 2 uses DSA: `br-lan` contains the port `lan` (P0, 28 Dec 2026). Still to check: whether the GL UI tolerates VLAN config done in LuCI. Record the working config in `/docs/kit-router.md`.
-3. The uplink native VLAN is derived automatically (5.5.2), so it can't mismatch.
+3. The router's untagged network on the LAN port must be VLAN 1 (5.5).
 
 ## 13. Prerequisite tasks (before implementation)
 
@@ -649,7 +649,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots.
 4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, dual-SDK CI; runs headless on the Mango 2.
 5. **M5 — VLAN read-through (5.5.1–5.5.2)** and LuCI UI.
-6. **M6 — reset/recovery, multi-switch, auto-adopt.**
+6. **M6 — reset/recovery, multi-switch.**
 7. **M7 — firmware upgrades (6.4.1).**
 8. **M8 — hardware test plan pass on GL firmware;** stock 25.12 pass on stand-in hardware.
 9. **M9 (v1.x) — "Add VLAN" helper (5.5.3).**
@@ -665,12 +665,14 @@ Answered by P1 on 28 Dec 2026 (1: yes; 2: real, not needed; 3: yes, both):
 2. Is the port-22 TLS channel real, and is it needed (Path B)?
 3. Does the Flex Mini's inform include a MAC table and LLDP neighbours?
 
-Answered by P2:
+Answered by P2 on 28 Dec 2026 (4: only on a port with no `pvid` line, and `exclude` did nothing; 5: see 6.3; 6: `set-locate` yes, `upgrade` moved to M7; 8: none shorter than about 10 seconds):
 4. Do tagged frames pass on a PVID port, and does an `exclude` line change that? (6.7)
 5. Value formats for `status`, `isolation` and the mirror keys.
 6. Does the Flex Mini honour `set-locate`, `upgrade` over plain HTTP, and the 2.7MB image?
-7. How to change the inform URL on an adopted Flex Mini.
 8. Shortest inform interval the firmware honours.
+
+Still open:
+7. How to change the inform URL on an adopted Flex Mini.
 
 Answered by P0 on 28 Dec 2026 (9: DSA, Bootstrap theme, LuCI on 8080; 10: a dhcp edit survived, network and firewall not tested):
 9. GL firmware: DSA or swconfig on the LAN port; LuCI theme; what's on port 8080.
