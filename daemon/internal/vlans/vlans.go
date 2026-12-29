@@ -459,7 +459,7 @@ func table(all []entry) Table {
 	for _, e := range all {
 		n := Network{VLAN: e.vlan, Tagged: e.tagged}
 		if i := best(e.ifaces); i != nil {
-			n.Interface, n.Name, n.Subnet = i.Name, cmp.Or(i.Get("display_name"), i.Name), subnet(i.Section)
+			n.Interface, n.Name, n.Subnet = i.Name, title(i.Section), subnet(i.Section)
 			if n.VLAN == 0 {
 				n.VLAN = vlanNumber(i.Get("vlan_id"))
 			}
@@ -513,6 +513,16 @@ func best(all []iface) *iface {
 		}
 	}
 	return out
+}
+
+// title is the name people see. GL keeps short names for its own three networks
+// and shows longer ones.
+func title(s uci.Section) string {
+	n := s.Get("display_name")
+	if long := map[string]string{"main": "Main Network", "guest": "Guest Network", "iot": "IoT Network"}[n]; long != "" {
+		return long
+	}
+	return cmp.Or(n, s.Name)
 }
 
 func subnet(s uci.Section) string {

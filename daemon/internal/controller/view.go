@@ -124,7 +124,9 @@ func (c *Controller) clockInfo() ClockInfo {
 type Overview struct {
 	// Run is different each time the daemon starts, which is when staged edits
 	// are lost.
-	Run      string          `json:"run"`
+	Run string `json:"run"`
+	// GL is set on GL firmware, whichever page is asking.
+	GL       bool            `json:"gl"`
 	Clock    ClockInfo       `json:"clock"`
 	Problems []vlans.Problem `json:"problems"`
 	Networks []vlans.Network `json:"networks"`
@@ -137,7 +139,7 @@ func (c *Controller) Overview() Overview {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	t := c.vlans()
-	return Overview{c.run, c.clockInfo(), t.Problems, t.Networks, list}
+	return Overview{c.run, c.cfg.GL, c.clockInfo(), t.Problems, t.Networks, list}
 }
 
 // Staged are edits that have not been applied.
@@ -152,6 +154,7 @@ type Staged struct {
 // View is one switch in full.
 type View struct {
 	Run      string         `json:"run"`
+	GL       bool           `json:"gl"`
 	Clock    ClockInfo      `json:"clock"`
 	Switch   Status         `json:"switch"`
 	Config   desired.Config `json:"config"` // as saved, or the default
@@ -173,7 +176,7 @@ func (c *Controller) View(mac string) (View, error) {
 		known = c.cfg.Names.Table()
 	}
 	t := c.vlans()
-	v := View{Run: c.run, Clock: c.clockInfo(), Switch: c.status(d), Config: d.current().Clone(), Cautions: c.cautions(d, d.staged(), t), VLANs: t}
+	v := View{Run: c.run, GL: c.cfg.GL, Clock: c.clockInfo(), Switch: c.status(d), Config: d.current().Clone(), Cautions: c.cautions(d, d.staged(), t), VLANs: t}
 	v.Switch.Ports = c.portStatus(d, known)
 	if d.edits != nil {
 		v.Staged = &Staged{Config: d.staged().Clone(), Changes: changes(d.current(), d.staged(), t), Moved: d.moved()}
@@ -229,6 +232,7 @@ type Setup struct {
 // SettingsView is the settings page.
 type SettingsView struct {
 	Setup
+	GL       bool        `json:"gl"`
 	LogLevel string      `json:"log_level"`
 	Clock    ClockInfo   `json:"clock"`
 	VLANs    vlans.Table `json:"vlans"`
@@ -238,7 +242,7 @@ type SettingsView struct {
 func (c *Controller) Settings() SettingsView {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	v := SettingsView{Setup: c.cfg.Setup, LogLevel: "info", Clock: c.clockInfo(), VLANs: c.vlans()}
+	v := SettingsView{Setup: c.cfg.Setup, GL: c.cfg.GL, LogLevel: "info", Clock: c.clockInfo(), VLANs: c.vlans()}
 	v.InformURL = c.cfg.InformURL
 	if c.cfg.LogLevel != nil {
 		v.LogLevel = strings.ToLower(c.cfg.LogLevel.Level().String())

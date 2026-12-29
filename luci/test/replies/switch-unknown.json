@@ -45,6 +45,7 @@
       }
     ]
   },
+  "gl": true,
   "run": "0a1b2c3d",
   "switch": {
     "adopted": true,

@@ -70,7 +70,7 @@ func newStage(t *testing.T, network string) *stage {
 	s.c, err = controller.New(controller.Config{Store: st, Desired: settings, Snapshots: snapshot.NewFile(s.dir),
 		InformURL: "http://unifi:8080/inform", RouterMAC: flexminitest.RouterMAC, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Now: func() time.Time { return s.now }, VLANs: vlans.NewReader(s.dir, "lan", ""),
-		Names: names.New(s.dir, filepath.Join(s.dir, "leases"), ""), Clock: noSync{}, RouterName: "GL-MG1300", LogLevel: &slog.LevelVar{},
+		Names: names.New(s.dir, filepath.Join(s.dir, "leases"), ""), Clock: noSync{}, RouterName: "GL-MG1300", GL: true, LogLevel: &slog.LevelVar{},
 		Setup: controller.Setup{Interface: "lan", Listen: "192.0.2.1:8088"}})
 	if err != nil {
 		t.Fatal(err)

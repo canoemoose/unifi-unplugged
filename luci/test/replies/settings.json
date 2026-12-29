@@ -3,6 +3,7 @@
     "state": "unset",
     "time": 1797498720
   },
+  "gl": true,
   "inform_url": "http://unifi:8080/inform",
   "interface": "lan",
   "listen": "192.0.2.1:8088",
@@ -13,7 +14,7 @@
     "networks": [
       {
         "interface": "lan",
-        "name": "main",
+        "name": "Main Network",
         "subnet": "192.0.2.0/28",
         "tagged": false,
         "vlan": 1

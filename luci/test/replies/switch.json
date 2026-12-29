@@ -46,6 +46,7 @@
       }
     ]
   },
+  "gl": true,
   "run": "0a1b2c3d",
   "switch": {
     "adopted": true,
@@ -192,7 +193,7 @@
     "networks": [
       {
         "interface": "lan",
-        "name": "main",
+        "name": "Main Network",
         "subnet": "192.0.2.0/28",
         "tagged": false,
         "vlan": 1

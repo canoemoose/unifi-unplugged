@@ -133,11 +133,12 @@ func daemon(ctx context.Context, args []string) error {
 		log.Warn("the router's MAC is not known, so the switches must say which port leads to it", "listen", *listen)
 	}
 	host, _ := os.Hostname()
+	_, notGL := os.Stat("/etc/glversion")
 	c, err := controller.New(controller.Config{
 		Store: st, Desired: settings, Snapshots: snapshot.NewFile(*stateDir),
 		InformURL: *informURL, RouterMAC: router, Log: log, OnInform: onInform,
 		VLANs: vlans.NewReader(*configDir, *iface, *uplink), Names: names.New(*configDir, *leases, *arp),
-		Clock: clock.New(*clockFile), RouterName: host, LogLevel: level,
+		Clock: clock.New(*clockFile), RouterName: host, LogLevel: level, GL: notGL == nil,
 		Setup: controller.Setup{Interface: *iface, Listen: *listen},
 	})
 	if err != nil {

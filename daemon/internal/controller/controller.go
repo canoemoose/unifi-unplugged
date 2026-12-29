@@ -80,6 +80,7 @@ type Config struct {
 	RouterName string // shown for the port that leads to it
 	LogLevel   *slog.LevelVar
 	Setup      Setup
+	GL         bool // on GL.iNet firmware
 }
 
 type device struct {

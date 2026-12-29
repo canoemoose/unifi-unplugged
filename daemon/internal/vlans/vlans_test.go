@@ -114,7 +114,7 @@ config interface 'lan'
 )
 
 func TestLayouts(t *testing.T) {
-	const lan = "1u:main:192.0.2.0/28"
+	const lan = "1u:Main Network:192.0.2.0/28"
 	for name, tc := range map[string]struct{ text, port, want string }{
 		"no VLANs, as from GL":         {golden(t, "gl-no-vlans"), "", "lan plain " + lan + " !none-tagged"},
 		"GL's own pages":               {golden(t, "gl-page-vlans"), "", "lan gl " + lan + " 20t:show:192.0.2.48/28 30t:lighting:192.0.2.64/28"},
@@ -149,9 +149,9 @@ func TestDisabledAndOtherPortsAreNotOffered(t *testing.T) {
 	}
 	// On the port, but turned off; then on, but not on the port.
 	off := strings.Replace(golden(t, "gl-page-vlans"), "option vlan_id '20'", "option vlan_id '20'\n\toption disabled '1'", 1)
-	want(t, read(t, off, ""), "lan gl 1u:main:192.0.2.0/28 30t:lighting:192.0.2.64/28")
+	want(t, read(t, off, ""), "lan gl 1u:Main Network:192.0.2.0/28 30t:lighting:192.0.2.64/28")
 	away := strings.Replace(golden(t, "gl-page-vlans"), "\tlist ports 'lan.20'\n", "", 1)
-	want(t, read(t, away, ""), "lan gl 1u:main:192.0.2.0/28 30t:lighting:192.0.2.64/28")
+	want(t, read(t, away, ""), "lan gl 1u:Main Network:192.0.2.0/28 30t:lighting:192.0.2.64/28")
 }
 
 func TestUntaggedMustBeVLAN1(t *testing.T) {

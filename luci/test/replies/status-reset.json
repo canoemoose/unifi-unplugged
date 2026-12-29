@@ -3,10 +3,11 @@
     "state": "unset",
     "time": 1797498720
   },
+  "gl": true,
   "networks": [
     {
       "interface": "lan",
-      "name": "main",
+      "name": "Main Network",
       "subnet": "192.0.2.0/28",
       "tagged": false,
       "vlan": 1
