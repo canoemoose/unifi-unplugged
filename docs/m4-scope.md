@@ -67,10 +67,10 @@ Order that keeps the switch's key, with the files left on the bench in `/tmp/unp
 3. Stop the bench daemon, remove its redirect and the hand-made `unifi` entry in `/etc/config/dhcp`.
 4. `opkg install` the package.
 
-- [ ] Remove the bench daemon, redirect and hand-made DNS entry. Keep the switch's key: it moves to `/etc/unifi-unplugged/`.
-- [ ] Install the package. The switch is still managed, with no reset.
+- [x] Remove the bench daemon, redirect and hand-made DNS entry. Keep the switch's key: it moves to `/etc/unifi-unplugged/`.
+- [x] Install the package. The switch is still managed, with no reset.
 - [ ] Reboot: the daemon starts by itself, and LuCI on 8080 and the GL pages work.
-- [ ] Kill it, then freeze it: LuCI on 8080 comes back both times.
+- [x] Kill it, then freeze it: LuCI on 8080 comes back both times.
 - [ ] Change a firewall setting in the GL pages: is the redirect still there? (Spec 16.)
 - [ ] Factory-reset the switch and adopt it, with the settings coming back.
 - [ ] Remove the package: nothing is left but keys and settings.

@@ -2,7 +2,7 @@
 
 A lightweight controller for UniFi switches that runs on an OpenWrt router, for kits that work with no internet.
 
-**Status:** early development. The daemon can adopt a USW-Flex-Mini and set its ports, mirror and LED from the command line, and installs as an OpenWrt package (milestones M1 to M4). The package has not been tried on a router yet, and there is no web page. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
+**Status:** early development. The daemon can adopt a USW-Flex-Mini and set its ports, mirror and LED from the command line, and installs as an OpenWrt package (milestones M1 to M4). There is no web page yet. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
 
 UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
 
