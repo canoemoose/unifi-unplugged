@@ -16,7 +16,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 | `docs/findings/` | What hardware checks actually showed. One file per check. |
 | `daemon/` | Go module: the controller and three bench tools. |
 | `openwrt/` | The package, its scripts and `build.sh`. `openwrt/name` holds the names and version. |
-| `luci/` | The web pages, for GL's interface and LuCI (M5, `docs/m5-scope.md`). |
+| `luci/` | The web pages. `src/` is shared, `wrappers/` holds the part for GL's interface and the part for LuCI, `build.sh` joins them. |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |
 | `test/captures/raw/` | Unscrubbed captures. Git-ignored. Never commit. |
 
@@ -38,6 +38,10 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 
 - **Daemon:** Go, one static binary, `CGO_ENABLED=0`. Cross-compile for the Mango 2 with `GOOS=linux GOARCH=mipsle GOMIPS=softfloat` (confirm the architecture on the device first).
 - **Tests:** Go's built-in runner. Run `go test ./...` in `daemon/`. They use the real `uci`, `nft` and OpenWrt shell libraries, which `test/tools/get-tools.sh` fetches once per PC. A missing tool fails the test; it never skips.
+- **Page tests:** Node's built-in runner (`node --test`), because it needs nothing installed but `jsdom`, the stand-in browser. Run `npm test` in `luci/` (`npm install` once first). They run the finished files in both wrappers.
+- **Saved replies:** the page tests read what the daemon really answers from `luci/test/replies/`. After a meant change to a reply, run `go test ./internal/control -update` in `daemon/`, then both sets of tests.
+- **A new RPC method** goes in `control.Methods`, `openwrt/daemon/files/acl.json`, `luci/files/gl-rpc.lua` and, if the page uses it, `luci/wrappers/luci.js`. A Go test compares them.
+- **Page text from the network** is only ever added as text. `luci/src/dom.js` has no way to add HTML; keep it so.
 - **Web UI:** one shared page in plain JavaScript with two thin wrappers: GL's own interface on GL firmware, LuCI on plain OpenWrt (spec 5.3). No TypeScript, no build tools beyond joining files. No Lua, except GL's RPC file, which only passes calls on.
 - **No Python** anywhere in the build, tests or tooling. Use Go or shell.
 - **No Docker requirement.** The OpenWrt SDKs run directly in WSL or in CI.

@@ -133,14 +133,14 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 
 ### 5.2 rpcd plugin
 - `/usr/libexec/rpcd/unplugged` is a wrapper for `unifi-unplugged rpc`. rpcd names the object after the file, so it is `unplugged` (9.1). A failure is an ordinary reply with an `error` text in it, because rpcd drops the output of a failed command. The exec-plugin interface exists on both 22.03 and 25.12. **Don't** use ucode rpcd plugins (risk on 22.03).
-- ACL: `/usr/share/rpcd/acl.d/unifi-unplugged.json`, in the daemon's package beside the methods it lists (29 Dec 2026). Read: `status`, `config`, `snapshots`. Write: `apply`, `restore`, `adopt`, `forget`, `locate`.
+- ACL: `/usr/share/rpcd/acl.d/unifi-unplugged.json`, in the daemon's package beside the methods it lists (29 Dec 2026). Read: `status`, `switch`, `vlans`, `settings`, `snapshots`. Write: `stage`, `discard`, `apply` (what is staged), `restore` (only stages), `adopt`, `forget`, `rename`, `led`, `locate`, `reboot`, `snapshot_save`, `snapshot_delete`, `set_clock`, `set_log_level`. A reply can also have `confirm` (ask the person, then send it again with `confirm`) or `down` (the daemon is not answering). As built in M5, 29 Dec 2026.
 
 ### 5.3 Web pages (`luci-app-unifi-unplugged`)
 
 **One page, two thin wrappers** (decided 29 Dec 2026). On GL firmware the pages are in GL's own Network menu, behind GL's login, so nobody needs Advanced Settings. On plain OpenWrt they are in LuCI under Network › Switches. Screens, wording and rules are shared. A wrapper only knows its menu, its login, how to reach the daemon, its theme's colours, and where that firmware sets up VLANs.
 - **GL wrapper:** a menu file in `/usr/share/oui/menu.d/`, a Vue component in plain JavaScript in `/www/views/`, and a Lua RPC file in `/usr/lib/oui-httpd/rpc/` that passes a fixed list of our methods to `ubus` and does nothing else. Tried on the Mango 2 (M5 step 1, 29 Dec 2026). GL does not promise to keep this working, so the LuCI wrapper is installed there too, as a fallback.
 - The page script can be read without logging in, like GL's own, so it holds nothing private.
-- **LuCI wrapper:** client-side JS views (`/www/luci-static/resources/view/unifi-unplugged/*.js`) and menu JSON (`/usr/share/luci/menu.d/`). **No** Lua/CBI on this side.
+- **LuCI wrapper:** client-side JS views (`/www/luci-static/resources/view/unifi-unplugged/*.js`, with the version in the file name so that a browser cannot keep an old one) and menu JSON (`/usr/share/luci/menu.d/`). **No** Lua/CBI on this side.
 - Plain JavaScript, with no build tools beyond joining the shared files to a wrapper. The shared page uses neither LuCI's nor GL's widgets, only **custom DOM with the package's own stylesheet**.
 - The stylesheet uses the theme variables of whichever interface it is in. Check it in GL's themes, and in LuCI's bootstrap light and dark themes on both 22.03 and 25.12.
 - The UI mockup design canvas is the **layout and behaviour** reference, not a pixel spec: fonts and exact colours follow the theme.
@@ -165,7 +165,7 @@ There's no separate Networks page: VLANs come from OpenWrt (5.5).
 |---|---|
 | Port name, mode, VLAN, enabled, isolate; mirroring | **Staged.** Applied together from the unsaved-changes bar. |
 | Switch name | **Immediate**, on Enter/blur, with a brief "✓ Saved" (Esc cancels). Stored on the router only (UCI); never pushed to the switch, so it can't affect its config. |
-| LED on/off | **Immediate.** One setting, harmless. |
+| LED on/off | **Immediate.** One setting, harmless. It takes no snapshot (29 Dec 2026). |
 | Locate | **Immediate**, temporary, never stored (6.4.2). |
 | Reboot (back in about 15 seconds, so shown by the uptime starting again, not by going offline (M5 step 1, 29 Dec 2026)), Factory reset, Forget, Upgrade, Release all | **Immediate, after a confirm dialog.** |
 
@@ -203,7 +203,7 @@ Below ~640px wide the switch page uses a different layout, not the desktop one s
 ### 5.4 Config (UCI) — `/etc/config/unplugged`
 Desired state. The daemon reconciles switches to it.
 
-As built in M4 (29 Dec 2026), the file holds `enabled`, `interface`, `inform_host`, `inform_port` and `log_level`, and the `switch` (`mac`, `led`), `port` and `mirror` sections. The other options below come with the milestone that uses them. `mgmt_port` stays in `devices.json` (5.6), so moving a cable never rewrites the settings. A switch's settings must be complete: a missing or misspelt option is an error for that switch, never "off".
+As built in M4 (29 Dec 2026), the file holds `enabled`, `interface`, `inform_host`, `inform_port` and `log_level`, and the `switch` (`mac`, `led`), `port` and `mirror` sections. M5 added `uplink_device` and the switch's `name`. The other options below come with the milestone that uses them. `mgmt_port` stays in `devices.json` (5.6), so moving a cable never rewrites the settings. A switch's settings must be complete: a missing or misspelt option is an error for that switch, never "off".
 
 ```
 config main 'main'
@@ -302,7 +302,7 @@ Editing or deleting existing networks stays in LuCI's own Network pages.
 ### 5.6 Runtime state — `/etc/unifi-unplugged/`
 - `devices.json`: per MAC, the authkey (current + previous for the rotation window), cfgversion, a hash of the config lines that cfgversion stands for, model, firmware, last IP, management port, adopted flag. Mode `0600`. If the lines the daemon would build no longer match the hash, it makes a new cfgversion and sends them.
 - `snapshots/<mac>/<seq>.json` (the MAC without colons): keep the last 10, plus up to 5 taken by hand. A snapshot is a copy of that switch's desired config plus the clock time, boot ID and uptime. Forgetting a switch deletes its key, config and snapshots.
-- `pkg/`: a copy of the installed package file (3.2 MB), for reinstalling offline after a GL firmware upgrade (section 8).
+- `pkg/`: a copy of both installed package files (3.3 MB), for reinstalling offline after a GL firmware upgrade (section 8).
 - No `audit.log` (dropped 29 Dec 2026): the system log and the snapshots cover it.
 - Add `/etc/unifi-unplugged/` and `/etc/config/unplugged` to sysupgrade keep (`/lib/upgrade/keep.d/unifi-unplugged`) so keys survive firmware upgrades. Without the keys, every switch needs a factory reset.
 - Live state (link, counters, last inform) is RAM only.
@@ -340,8 +340,8 @@ type Caps struct {
 The kit often runs with no internet, and as far as is known the Mango 2 has no battery-backed clock. After a cold boot OpenWrt sets the clock to the newest file time in `/etc` (sysfixtime), so it's plausible but wrong until NTP syncs, which may be never.
 
 - **Nothing time-critical depends on wall-clock time.** Check-in age, "last seen", the apply timeout, and Locate auto-stop all use the monotonic clock / uptime.
-- **The daemon tracks whether the clock is trustworthy:** NTP synced (from `ubus call system info` / ntpd hotplug state), or set from a browser this boot.
-- **Browser time:** when a LuCI page from this package opens and the router's clock is unsynced and differs from the browser's by more than 2 minutes, the UI shows a one-line banner, "Router clock isn't set (shows 14 Dec 09:12). Set it from this device?", with a button. It uses the same mechanism as LuCI's own System › "Sync with browser".
+- **The daemon tracks whether the clock is trustworthy:** synced from the internet, or set from a browser this boot. It asks the kernel, not the time program, because GL firmware runs chrony where OpenWrt runs ntpd (29 Dec 2026).
+- **Browser time:** when a LuCI page from this package opens and the router's clock is unsynced and differs from the browser's by more than 2 minutes, the UI shows a one-line banner, "Router clock isn't set (shows 14 Dec 09:12). Set it from this device?", with a button. The daemon sets the clock itself.
 - **Timestamps made while unsynced** (snapshots) are stored with a `clock_unsynced: true` flag plus boot ID and uptime, and shown in the UI as "≈ 14 Dec 09:12 (clock not set)". If the clock is set later in the same boot, the daemon corrects them using uptime.
 - **Snapshots are ordered by a sequence number,** never by timestamp.
 - **The switches get time from the router** (`server_time_in_utc` in `setparam`), so they inherit the same caveat. Nothing on them depends on it.
@@ -536,8 +536,8 @@ Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selecte
 - Repo layout:
   ```
   /daemon            Go module (cmd/unifi-unplugged, internal/inform, internal/adopt, internal/flexmini, internal/platform, internal/store)
-  /luci              luci-app-unifi-unplugged (htdocs, root/usr/share/…)
-  /openwrt           package Makefiles (unifi-unplugged, luci-app-unifi-unplugged)
+  /luci              the web pages: src (shared), wrappers (GL, LuCI), files, test
+  /openwrt           package Makefiles (daemon: unifi-unplugged, page: luci-app-unifi-unplugged)
   /docs              protocol notes, captures (sanitised), decisions
   /test              golden packets, simulator
   ```

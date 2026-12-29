@@ -132,10 +132,10 @@ The daemon package goes to 0.5.0. `cli config apply` and `cli snapshot restore` 
 - [x] 3. VLAN reader and checks.
 - [x] 4. Status, connected devices, clock.
 - [x] 5. Staging, change list, warnings, the other new methods, and the access list.
-- [ ] 6. The `luci/` package: menu, build script, package check, kept copy. Both wrappers, with an empty page that loads in GL and in LuCI.
-- [ ] 7. Switches page and Adopt dialog.
-- [ ] 8. Switch page: cards, bar, confirm dialog, device table, mirror. Then the phone layout.
-- [ ] 9. Snapshots, Settings and the clock banner. Then `README.md`, `docs/quick-start.md` and `CLAUDE.md`.
+- [x] 6. The `luci/` package: menu, build script, package check, kept copy. Both wrappers, with an empty page that loads in GL and in LuCI.
+- [x] 7. Switches page and Adopt dialog.
+- [x] 8. Switch page: cards, bar, confirm dialog, device table, mirror. Then the phone layout.
+- [x] 9. Snapshots, Settings and the clock banner. Then `README.md`, `docs/quick-start.md` and `CLAUDE.md`.
 - [ ] 10. On the router, below.
 
 ## Tests that must exist
@@ -182,9 +182,23 @@ Take a LuCI backup first. The bench rules in `CLAUDE.md` apply.
 - [ ] Upgrade while a page is open: it asks for a reload.
 - [ ] Memory after an hour with a page open (limit 15 MB), and installed size of both packages (limit 10 MB).
 
+## As built, for step 10
+
+Steps 3 to 9 were built on 29 Dec 2026 without the router. Only step 10 can show these:
+
+- How any of it looks, in either interface.
+- That GL's menu opens the page and its calls come through the Lua file. That file was run in the router's own Lua with a stand-in for `ubus`.
+- That the kernel says "synced" when chrony on GL firmware has set the clock.
+- That installing both packages reloads GL's web server without dropping the page.
+- Setting the clock, and Reboot from the page.
+
+Both packages take 9.5 MB of the 10 MB, so there is about 0.5 MB left for later milestones.
+
+Within GL's interface the browser's Back button leaves our page, because GL's menu owns the address. The links in the page go back instead. In LuCI, Back works.
+
 ## Assumptions
 
-- **Node is not on this PC.** The page tests need it, so step 6 installs it with Volta and pins the version. The only package from npm is `jsdom`, a stand-in browser for the tests. Nothing from npm goes on the router.
+- The page tests need Node. Step 6 installed it with Volta and pinned the version in `luci/package.json`. The only package from npm is `jsdom`, a stand-in browser for the tests. Nothing from npm goes on the router.
 - 40 ms per call was measured with one switch and today's small status. It is measured again in step 10 with the bigger one.
 - The page is only in English, in GL's interface too.
 - GL's settings pages for phones (their app) are not covered, only the web pages.

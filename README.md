@@ -2,7 +2,7 @@
 
 A lightweight controller for UniFi switches that runs on an OpenWrt router, for kits that work with no internet.
 
-**Status:** early development. The daemon can adopt a USW-Flex-Mini and set its ports, mirror and LED from the command line, and installs as an OpenWrt package (milestones M1 to M4). There is no web page yet. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
+**Status:** early development. It can adopt a USW-Flex-Mini and set its ports, VLANs, mirror and LED, from web pages on the router or from the command line, and installs as two OpenWrt packages. The web pages (M5) have not been tried on a router yet. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
 
 UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
 
@@ -22,17 +22,27 @@ go test ./...
 
 That one command runs everything, including adoptions of fake switches. No hardware or network is needed. The settings are tested with the real `uci` of both OpenWrt releases, the service script with their real shell libraries, and the watchdog with real `nftables` in a private network. The `vlanprobe` socket test uses virtual cables; it skips itself where Linux user namespaces or the `ip` command are missing.
 
+The web pages have their own tests. They need [Volta](https://volta.sh) (or the Node version in `luci/package.json`), and `npm install` once. From `luci/`:
+
+```
+npm test
+```
+
+They run the finished pages in a stand-in browser, against answers saved from the real daemon.
+
 Build the packages (the result goes in `dist/`, which git ignores):
 
 ```
 openwrt/build.sh
 ```
 
-It needs the OpenWrt SDKs for 22.03.4 and 25.12, `ramips/mt7621`, in `~/openwrt-sdk`. Both packages hold the same program. The script also checks each package: files, modes, dependencies and size.
+It needs the OpenWrt SDKs for 22.03.4 and 25.12, `ramips/mt7621`, in `~/openwrt-sdk`. For each release it makes two packages: `unifi-unplugged` (the daemon) and `luci-app-unifi-unplugged` (the web pages). It also checks them: files, modes, dependencies and size.
 
 ## Run
 
-`docs/quick-start.md` covers installing it. On the router:
+`docs/quick-start.md` covers installing it and using the web pages. On GL.iNet firmware they are in GL's own interface, under Network › Switches, and in LuCI as a fallback. On plain OpenWrt they are in LuCI, under Network › Switches.
+
+The command line does the same jobs. On the router:
 
 ```
 unifi-unplugged cli status
@@ -76,14 +86,15 @@ Keys, state and snapshots are in `/etc/unifi-unplugged/`.
 
 No saved router setting outside its own file is changed.
 
-`ubus call unplugged status` and the other methods are for the LuCI page (M5).
+`ubus call unplugged status` and the other methods are for the web pages.
 
 `cmd/informlog` (logs what a switch sends), `cmd/handoff` (sends the port 22 message) and `cmd/vlanprobe` (sends VLAN-tagged test frames and reports what arrives) are bench tools. The daemon also has bench commands, off unless it is started with `-bench`. `docs/p2-scope.md` shows how to use them.
 
 ## Layout
 
 - `daemon/`: the controller, in Go
-- `openwrt/`: the package. `openwrt/name` holds the project's names and version
+- `luci/`: the web pages, and their tests
+- `openwrt/`: the packages. `openwrt/name` holds the project's names and version
 - `test/tools/`: fetches the programs the tests use
 - `test/golden/`: scrubbed real packets used by the tests
 

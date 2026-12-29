@@ -96,3 +96,13 @@ Seen by Matt: Network › Interfaces opens with "Network ifname configuration mi
 - A device getting an address on VLAN 20 through the switch. It is in step 10 of the scope.
 - Clicking Apply in GL's own pages. The functions they call were used instead, and Matt saw the results in the pages.
 - Wi-Fi while the LuCI layout was in place.
+
+## Read later the same day, nothing changed
+
+Looked up while the pages were built:
+
+- GL firmware 4.11.2 sets its clock with **chrony** (`rtcsync`), not OpenWrt's ntpd, so ntpd's hotplug events never come. The daemon asks the kernel instead. Not yet seen working.
+- GL's web server loads an RPC file once per worker and keeps it, so a new version needs an nginx reload. The package does that.
+- `window.$request` drops the answer of a call when another page is opened, and then its promise never ends. `isCancel: false` turns that off.
+- GL's VLAN page is `#/vlan`, called "LAN" in the menu. The port page is `#/ethernet-port`.
+- Our RPC file ran in the router's own Lua, piped in over SSH with a stand-in for `ubus`.
