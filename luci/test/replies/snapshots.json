@@ -1,0 +1,67 @@
+{
+  "snapshots": [
+    {
+      "changes": [
+        {
+          "port": 3,
+          "text": "Port 3: isolated"
+        }
+      ],
+      "clock_unsynced": true,
+      "damaged": false,
+      "reason": "before apply",
+      "seq": 3,
+      "time": 1797498720
+    },
+    {
+      "changes": [],
+      "clock_unsynced": true,
+      "damaged": false,
+      "name": "Show day",
+      "reason": "taken by hand",
+      "seq": 2,
+      "time": 1797498720
+    },
+    {
+      "changes": [
+        {
+          "port": 1,
+          "text": "Port 1: named \"Uplink\""
+        },
+        {
+          "port": 2,
+          "text": "Port 2: named \"FOH\""
+        },
+        {
+          "port": 2,
+          "text": "Port 2: from trunk to access on show (VLAN 20)"
+        },
+        {
+          "port": 3,
+          "text": "Port 3: named \"Lighting desk\""
+        },
+        {
+          "port": 3,
+          "text": "Port 3: from trunk to access on lighting (VLAN 30)"
+        },
+        {
+          "port": 4,
+          "text": "Port 4: named \"Spare\""
+        },
+        {
+          "port": 4,
+          "text": "Port 4: turned off"
+        },
+        {
+          "port": 5,
+          "text": "Port 5: named \"To Flex-B\""
+        }
+      ],
+      "clock_unsynced": true,
+      "damaged": false,
+      "reason": "before apply",
+      "seq": 1,
+      "time": 1797498720
+    }
+  ]
+}

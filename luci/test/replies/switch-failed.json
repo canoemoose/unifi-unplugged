@@ -1,0 +1,232 @@
+{
+  "cautions": [
+    {
+      "port": 3,
+      "text": "Still on the network: whatever is plugged in here can reach lighting (VLAN 30)"
+    }
+  ],
+  "clock": {
+    "state": "unset",
+    "time": 1797498720
+  },
+  "config": {
+    "led": true,
+    "mirror": {
+      "dest": 3,
+      "source": 1
+    },
+    "ports": [
+      {
+        "enabled": true,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "Uplink",
+        "port": 1
+      },
+      {
+        "enabled": true,
+        "isolated": false,
+        "mode": "access",
+        "name": "FOH",
+        "port": 2,
+        "vlan": 30
+      },
+      {
+        "enabled": true,
+        "isolated": true,
+        "mode": "access",
+        "name": "Lighting desk",
+        "port": 3,
+        "vlan": 30
+      },
+      {
+        "enabled": false,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "Spare",
+        "port": 4
+      },
+      {
+        "enabled": true,
+        "isolated": false,
+        "mode": "access",
+        "name": "To Flex-B",
+        "port": 5,
+        "vlan": 20
+      }
+    ]
+  },
+  "run": "0a1b2c3d",
+  "switch": {
+    "adopted": true,
+    "change": "failed",
+    "devices": 4,
+    "firmware": "2.1.6.762",
+    "ip": "192.0.2.141",
+    "led": true,
+    "locating": false,
+    "mac": "00:00:5e:00:53:10",
+    "mgmt_port": 1,
+    "model": "USMINI",
+    "name": "Flex-A",
+    "online": true,
+    "ports": [
+      {
+        "connected": {
+          "count": 1,
+          "kind": "router",
+          "name": "GL-MG1300"
+        },
+        "drops": 0,
+        "enabled": true,
+        "errors": 0,
+        "full_duplex": true,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "Uplink",
+        "port": 1,
+        "rx_bytes": 5000000000,
+        "speed": 1000,
+        "tx_bytes": 1500,
+        "up": true
+      },
+      {
+        "connected": {
+          "count": 3,
+          "devices": [
+            {
+              "ip": "192.0.2.22",
+              "mac": "00:00:5e:00:53:22",
+              "name": "\u003cimg/src=x/onerror=alert(1)\u003e"
+            },
+            {
+              "ip": "192.0.2.21",
+              "mac": "00:00:5e:00:53:21",
+              "name": "foh-laptop"
+            },
+            {
+              "ip": "192.0.2.23",
+              "mac": "00:00:5e:00:53:23",
+              "name": ""
+            }
+          ],
+          "kind": "devices"
+        },
+        "drops": 0,
+        "enabled": true,
+        "errors": 1,
+        "full_duplex": true,
+        "isolated": false,
+        "mode": "access",
+        "name": "FOH",
+        "port": 2,
+        "rx_bytes": 10000000000,
+        "speed": 1000,
+        "tx_bytes": 3000,
+        "up": true,
+        "vlan": 30
+      },
+      {
+        "connected": {
+          "count": 1,
+          "devices": [
+            {
+              "ip": "",
+              "mac": "00:00:5e:00:53:24",
+              "name": ""
+            }
+          ],
+          "kind": "devices"
+        },
+        "drops": 0,
+        "enabled": true,
+        "errors": 2,
+        "full_duplex": true,
+        "isolated": true,
+        "mode": "access",
+        "name": "Lighting desk",
+        "port": 3,
+        "rx_bytes": 15000000000,
+        "speed": 1000,
+        "tx_bytes": 4500,
+        "up": true,
+        "vlan": 30
+      },
+      {
+        "connected": {
+          "count": 0,
+          "kind": "none"
+        },
+        "drops": 0,
+        "enabled": false,
+        "errors": 0,
+        "full_duplex": false,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "Spare",
+        "port": 4,
+        "rx_bytes": 0,
+        "speed": 0,
+        "tx_bytes": 0,
+        "up": false
+      },
+      {
+        "connected": {
+          "count": 1,
+          "kind": "switch",
+          "mac": "00:00:5e:00:53:11",
+          "name": "Flex-B"
+        },
+        "drops": 0,
+        "enabled": true,
+        "errors": 4,
+        "full_duplex": true,
+        "isolated": false,
+        "mode": "access",
+        "name": "To Flex-B",
+        "port": 5,
+        "rx_bytes": 25000000000,
+        "speed": 1000,
+        "tx_bytes": 7500,
+        "up": true,
+        "vlan": 20
+      }
+    ],
+    "seconds_ago": 0,
+    "staged": 0,
+    "state": "failed",
+    "uptime": 280800,
+    "warnings": [
+      "the switch did not confirm the last change: apply it again to retry"
+    ]
+  },
+  "version": "dev",
+  "vlans": {
+    "layout": "gl",
+    "networks": [
+      {
+        "interface": "lan",
+        "name": "main",
+        "subnet": "192.0.2.0/28",
+        "tagged": false,
+        "vlan": 1
+      },
+      {
+        "interface": "vlan20",
+        "name": "show",
+        "subnet": "192.0.2.48/28",
+        "tagged": true,
+        "vlan": 20
+      },
+      {
+        "interface": "vlan30",
+        "name": "lighting",
+        "subnet": "192.0.2.64/28",
+        "tagged": true,
+        "vlan": 30
+      }
+    ],
+    "port": "lan",
+    "problems": []
+  }
+}

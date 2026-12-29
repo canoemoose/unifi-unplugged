@@ -1,0 +1,39 @@
+{
+  "clock": {
+    "state": "unset",
+    "time": 1797498720
+  },
+  "inform_url": "http://unifi:8080/inform",
+  "interface": "lan",
+  "listen": "192.0.2.1:8088",
+  "log_level": "info",
+  "version": "dev",
+  "vlans": {
+    "layout": "gl",
+    "networks": [
+      {
+        "interface": "lan",
+        "name": "main",
+        "subnet": "192.0.2.0/28",
+        "tagged": false,
+        "vlan": 1
+      },
+      {
+        "interface": "vlan20",
+        "name": "show",
+        "subnet": "192.0.2.48/28",
+        "tagged": true,
+        "vlan": 20
+      },
+      {
+        "interface": "vlan30",
+        "name": "lighting",
+        "subnet": "192.0.2.64/28",
+        "tagged": true,
+        "vlan": 30
+      }
+    ],
+    "port": "lan",
+    "problems": []
+  }
+}

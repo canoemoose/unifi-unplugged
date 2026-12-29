@@ -13,6 +13,7 @@ import (
 	"unifi-unplugged/daemon/internal/desired"
 	"unifi-unplugged/daemon/internal/flexmini"
 	"unifi-unplugged/daemon/internal/snapshot"
+	"unifi-unplugged/daemon/internal/vlans"
 )
 
 const (
@@ -46,32 +47,17 @@ type pendingChange struct {
 	config   desired.Config
 	confirm  bool
 	reason   string // for the snapshot taken before it
+	staged   bool   // it came from the staged edits
+	ledOnly  bool   // nothing but the LED: no snapshot
 	deadline time.Time
-}
-
-// portReport is what a switch says about one port.
-type portReport struct {
-	Idx      int   `json:"port_idx"`
-	Enable   *bool `json:"enable"`
-	IsUplink bool  `json:"is_uplink"`
-	MACTable []struct {
-		MAC string `json:"mac"`
-	} `json:"mac_table"`
-}
-
-func (p portReport) sees(mac string) bool {
-	for _, e := range p.MACTable {
-		if m, err := normMAC(e.MAC); err == nil && m == mac {
-			return true
-		}
-	}
-	return false
 }
 
 // informExtras is the part of an inform we can do without for one round.
 type informExtras struct {
 	Ports    []portReport `json:"port_table"`
 	Locating *bool        `json:"locating"`
+	Uptime   *seconds     `json:"uptime"`
+	LLDP     []neighbour  `json:"lldp_table"`
 }
 
 func (c *Controller) readExtras(mac string, payload []byte) informExtras {
@@ -114,7 +100,7 @@ func (c *Controller) readPorts(d *device, x informExtras) {
 	if len(x.Ports) == 0 {
 		return
 	}
-	d.ports, d.portsStale = x.Ports, false
+	d.ports, d.portsStale, d.neighbours = x.Ports, false, x.LLDP
 	if n := c.managementPort(x.Ports, d.MgmtPort); n != d.MgmtPort {
 		c.cfg.Log.Info("the port that leads to the router", "mac", d.MAC, "port", n, "before", d.MgmtPort)
 		d.MgmtPort = n // saved with whatever is saved next: not worth a flash write
@@ -163,6 +149,9 @@ func (c *Controller) checkChange(d *device, cfg desired.Config, confirm bool) er
 	if err := cfg.CheckManagement(mgmt); err != nil {
 		return err
 	}
+	if err := c.checkVLANs(d, cfg, confirm); err != nil {
+		return err
+	}
 	if confirm {
 		return nil
 	}
@@ -173,7 +162,7 @@ func (c *Controller) checkChange(d *device, cfg desired.Config, confirm bool) er
 		}
 		for _, other := range slices.Sorted(maps.Keys(c.devices)) {
 			if o := c.devices[other]; o != d && o.stored && p.sees(other) {
-				return fmt.Errorf("%w: port %d leads to the switch %s, and this could cut it off. There is no automatic undo", ErrConfirm, p.Idx, other)
+				return fmt.Errorf("%w: port %d leads to the switch %s (%s), and this could cut it off. There is no automatic undo", ErrConfirm, p.Idx, o.title(), other)
 			}
 		}
 	}
@@ -220,26 +209,42 @@ func (c *Controller) apply(mac string, cfg desired.Config, confirm bool, reason 
 	if err != nil {
 		return nil, err
 	}
-	c.dropLate(d)
-	if d.pending != nil {
-		return nil, ErrBusy
-	}
-	if err := c.checkChange(d, cfg, confirm); err != nil {
+	if err := c.hold(d, pendingChange{config: cfg, confirm: confirm, reason: reason}); err != nil {
 		return nil, err
 	}
-	d.pending = &pendingChange{config: cfg, confirm: confirm, reason: reason, deadline: c.cfg.Now().Add(applyWithin)}
-	d.change, d.changeNote = ChangeWaiting, ""
-	c.cfg.Log.Info("change waiting for the next check-in", "mac", d.MAC)
 
 	var notes []string
 	if m := cfg.Mirror; m != nil {
-		reach := "every VLAN"
-		if p := cfg.Ports[m.Dest-1]; p.Mode == desired.Access {
-			reach = fmt.Sprintf("VLAN %d", p.VLAN)
-		}
-		notes = append(notes, fmt.Sprintf("port %d gets a copy of port %d, but it is still on the network: whatever is plugged in there can reach %s", m.Dest, m.Source, reach))
+		notes = append(notes, fmt.Sprintf("port %d gets a copy of port %d, but it is %s", m.Dest, m.Source, mirrorNote(cfg, c.vlans())))
 	}
 	return notes, nil
+}
+
+// hold checks a change and keeps it for the next check-in. Call with mu held.
+func (c *Controller) hold(d *device, p pendingChange) error {
+	c.dropLate(d)
+	if d.pending != nil {
+		return ErrBusy
+	}
+	if err := c.checkHeld(d, p); err != nil {
+		return err
+	}
+	p.deadline = c.cfg.Now().Add(applyWithin)
+	d.pending, d.ledOnly, d.change, d.changeNote = &p, p.ledOnly, ChangeWaiting, ""
+	c.cfg.Log.Info("change waiting for the next check-in", "mac", d.MAC)
+	return nil
+}
+
+// checkHeld lets the LED through whatever the ports are like: their saved
+// settings do not change.
+func (c *Controller) checkHeld(d *device, p pendingChange) error {
+	if p.ledOnly {
+		if len(d.ports) == 0 {
+			return ErrNoPorts
+		}
+		return nil
+	}
+	return c.checkChange(d, p.config, p.confirm)
 }
 
 // drop gives up on a change that has not been saved. Call with mu held.
@@ -265,14 +270,16 @@ func (c *Controller) takePending(d *device) {
 		return
 	}
 	// Checked again, because a cable may have moved since.
-	if err := c.checkChange(d, p.config, p.confirm); err != nil {
+	if err := c.checkHeld(d, *p); err != nil {
 		c.drop(d, err.Error())
 		return
 	}
 	if d.want == nil || !d.want.Equal(p.config) {
-		if d.wantErr != nil {
+		if p.ledOnly {
+			// no snapshot, see SetLED
+		} else if d.wantErr != nil {
 			c.cfg.Log.Warn("no snapshot: the old config could not be read", "mac", d.MAC, "err", d.wantErr)
-		} else if err := c.cfg.Snapshots.Add(d.MAC, p.reason, d.current()); err != nil {
+		} else if err := c.cfg.Snapshots.Add(d.MAC, snapshot.Note{Reason: p.reason, ClockUnset: !c.clockSet()}, d.current()); err != nil {
 			c.drop(d, "the snapshot could not be saved: "+err.Error())
 			return
 		}
@@ -283,6 +290,9 @@ func (c *Controller) takePending(d *device) {
 		cfg := p.config
 		d.want, d.wantErr = &cfg, nil
 	}
+	if p.staged {
+		d.edits = nil
+	}
 	d.pending, d.change = nil, ChangeSent
 	d.failed, d.sends = false, 0 // applying again is how to retry
 }
@@ -290,6 +300,7 @@ func (c *Controller) takePending(d *device) {
 // loadWanted reads the saved config. One that cannot be read must not stop the
 // daemon, so that switch just keeps what it has. Call with mu held.
 func (c *Controller) loadWanted(d *device) {
+	d.name, _ = c.cfg.Desired.Name(d.MAC)
 	d.want, d.wantErr = c.cfg.Desired.Load(d.MAC)
 	if d.wantErr != nil {
 		c.cfg.Log.Error("the saved config cannot be used, so the switch is left as it is", "mac", d.MAC, "err", d.wantErr)
@@ -307,7 +318,7 @@ func (c *Controller) Wanted(mac string) (cfg desired.Config, saved bool, err err
 	if d.wantErr != nil {
 		return cfg, false, d.wantErr
 	}
-	return d.current(), d.want != nil, nil
+	return d.current().Clone(), d.want != nil, nil
 }
 
 // Snapshots lists the old configs of a switch, oldest first.
@@ -413,8 +424,18 @@ func (c *Controller) warnings(d *device) []string {
 	if d.wantErr != nil {
 		out = append(out, "the saved settings cannot be used, so the switch is left as it is: "+d.wantErr.Error())
 	}
+	if !d.reboot.sent.IsZero() && !c.rebooting(d) {
+		out = append(out, "the switch was told to restart, but it does not seem to have done so")
+	}
 	if d.want == nil || !d.Adopted || d.reset {
 		return out
+	}
+	if t := c.vlans(); t.Layout != vlans.Unknown {
+		for _, p := range d.want.Ports {
+			if p.Port != d.mgmtPort() && gone(t, p) {
+				out = append(out, fmt.Sprintf("port %d uses VLAN %d, which is no longer on the router: the switch keeps it until you change it", p.Port, p.VLAN))
+			}
+		}
 	}
 	if err := d.want.CheckManagement(d.mgmtPort()); err != nil {
 		out = append(out, "some saved settings are not used: "+err.Error())
@@ -466,4 +487,11 @@ func (c *Controller) Reload() (bool, error) {
 func (c *Controller) Healthy() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+}
+
+// locatePending reports whether a start or stop has not taken effect yet.
+func (c *Controller) locatePending(d *device) bool {
+	l, now := d.locate, c.cfg.Now()
+	return !l.startBy.IsZero() && !now.After(l.startBy) ||
+		!l.until.IsZero() && l.locating != now.Before(l.until)
 }

@@ -1,0 +1,173 @@
+{
+  "cautions": [],
+  "clock": {
+    "state": "unset",
+    "time": 1797498720
+  },
+  "config": {
+    "led": true,
+    "ports": [
+      {
+        "enabled": true,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "",
+        "port": 1
+      },
+      {
+        "enabled": true,
+        "isolated": false,
+        "mode": "access",
+        "name": "FOH",
+        "port": 2,
+        "vlan": 20
+      },
+      {
+        "enabled": true,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "",
+        "port": 3
+      },
+      {
+        "enabled": true,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "",
+        "port": 4
+      },
+      {
+        "enabled": true,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "",
+        "port": 5
+      }
+    ]
+  },
+  "run": "0a1b2c3d",
+  "switch": {
+    "adopted": true,
+    "change": "applied",
+    "devices": 0,
+    "firmware": "2.1.6.762",
+    "ip": "192.0.2.141",
+    "led": true,
+    "locating": false,
+    "mac": "00:00:5e:00:53:10",
+    "mgmt_port": 1,
+    "model": "USMINI",
+    "name": "Flex-A",
+    "online": true,
+    "ports": [
+      {
+        "connected": {
+          "count": 1,
+          "kind": "router",
+          "name": "GL-MG1300"
+        },
+        "drops": 0,
+        "enabled": true,
+        "errors": 0,
+        "full_duplex": true,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "",
+        "port": 1,
+        "rx_bytes": 5000000000,
+        "speed": 1000,
+        "tx_bytes": 1500,
+        "up": true
+      },
+      {
+        "connected": {
+          "count": 0,
+          "kind": "none"
+        },
+        "drops": 0,
+        "enabled": true,
+        "errors": 0,
+        "full_duplex": false,
+        "isolated": false,
+        "mode": "access",
+        "name": "FOH",
+        "port": 2,
+        "rx_bytes": 0,
+        "speed": 0,
+        "tx_bytes": 0,
+        "up": false,
+        "vlan": 20
+      },
+      {
+        "connected": {
+          "count": 0,
+          "kind": "none"
+        },
+        "drops": 0,
+        "enabled": true,
+        "errors": 0,
+        "full_duplex": false,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "",
+        "port": 3,
+        "rx_bytes": 0,
+        "speed": 0,
+        "tx_bytes": 0,
+        "up": false
+      },
+      {
+        "connected": {
+          "count": 0,
+          "kind": "none"
+        },
+        "drops": 0,
+        "enabled": true,
+        "errors": 0,
+        "full_duplex": false,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "",
+        "port": 4,
+        "rx_bytes": 0,
+        "speed": 0,
+        "tx_bytes": 0,
+        "up": false
+      },
+      {
+        "connected": {
+          "count": 0,
+          "kind": "none"
+        },
+        "drops": 0,
+        "enabled": true,
+        "errors": 0,
+        "full_duplex": false,
+        "isolated": false,
+        "mode": "trunk",
+        "name": "",
+        "port": 5,
+        "rx_bytes": 0,
+        "speed": 0,
+        "tx_bytes": 0,
+        "up": false
+      }
+    ],
+    "seconds_ago": 0,
+    "staged": 0,
+    "state": "in sync",
+    "uptime": 273600
+  },
+  "version": "dev",
+  "vlans": {
+    "layout": "unknown",
+    "networks": [],
+    "port": "",
+    "problems": [
+      {
+        "code": "unknown",
+        "text": "the router's VLANs could not be worked out: there is no network called \"lan\""
+      }
+    ]
+  }
+}

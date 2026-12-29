@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -426,9 +427,8 @@ func TestManagementPortDetection(t *testing.T) {
 	report := func(n int, uplink bool, macs ...string) portReport {
 		p := portReport{Idx: n, IsUplink: uplink}
 		for _, m := range macs {
-			p.MACTable = append(p.MACTable, struct {
-				MAC string `json:"mac"`
-			}{m})
+			hw, _ := net.ParseMAC(m)
+			p.MACTable = append(p.MACTable, [6]byte(hw))
 		}
 		return p
 	}

@@ -21,6 +21,7 @@ import (
 	"unifi-unplugged/daemon/internal/flexmini"
 	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/store"
+	"unifi-unplugged/daemon/internal/vlans"
 	"unifi-unplugged/daemon/internal/wire"
 )
 
@@ -71,6 +72,14 @@ type Config struct {
 	// OnInform, if set, gets every decoded inform, with the keys taken out. It
 	// must not call the Controller.
 	OnInform func(mac string, payload []byte)
+
+	// The rest is for the web pages, and may be left out.
+	VLANs      VLANs // nil means VLANs are not checked
+	Names      Names
+	Clock      Clock  // nil means the time is right
+	RouterName string // shown for the port that leads to it
+	LogLevel   *slog.LevelVar
+	Setup      Setup
 }
 
 type device struct {
@@ -78,6 +87,7 @@ type device struct {
 	stored   bool // has a record on disk: adopted, or part-way
 	reset    bool // has a record but came back on the default key
 	otherKey bool
+	name     string // empty means the default one
 
 	seen     bool // has checked in since the daemon started
 	lastSeen time.Time
@@ -91,10 +101,16 @@ type device struct {
 	pending    *pendingChange
 	change     Change // of the last apply since the daemon started
 	changeNote string
+	ledOnly    bool // that change was of the LED alone
 
 	ports      []portReport // as last reported under its own key
 	portsStale bool         // they are from before the last config was sent
 	locate     locateState
+	neighbours []neighbour
+	uptime     int // seconds, at uptimeAt; -1 if not known
+	uptimeAt   time.Time
+	reboot     rebootState
+	edits      *stagedEdits
 
 	bench benchState
 }
@@ -105,9 +121,11 @@ type Controller struct {
 	host string // host part of InformURL
 
 	routerMAC string
+	run       string // different each time
 
-	mu      sync.Mutex
-	devices map[string]*device
+	mu          sync.Mutex
+	clockWasSet bool
+	devices     map[string]*device
 }
 
 // New loads the saved devices.
@@ -119,7 +137,7 @@ func New(cfg Config) (*Controller, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	c := &Controller{cfg: cfg, host: u.Hostname(), devices: map[string]*device{}}
+	c := &Controller{cfg: cfg, host: u.Hostname(), run: randomHex(4), devices: map[string]*device{}}
 	if cfg.RouterMAC != "" {
 		if c.routerMAC, err = normMAC(cfg.RouterMAC); err != nil {
 			return nil, fmt.Errorf("router MAC: %w", err)
@@ -130,9 +148,10 @@ func New(cfg Config) (*Controller, error) {
 		return nil, err
 	}
 	for _, d := range saved {
-		c.devices[d.MAC] = &device{Device: d, stored: true}
+		c.devices[d.MAC] = &device{Device: d, stored: true, uptime: -1}
 		c.loadWanted(c.devices[d.MAC])
 	}
+	c.clockSet()
 	return c, nil
 }
 
@@ -196,8 +215,10 @@ func (c *Controller) startAdoption(d *device) error {
 		d.Key, d.CfgVersion, d.CfgHash = randomHex(16), randomHex(8), ""
 		d.inSync, d.failed, d.sends = false, false, 0
 		d.bench, d.locate, d.ports = benchState{}, locateState{}, nil
+		d.reboot, d.neighbours, d.uptime = rebootState{}, nil, -1
 	})
 	if err == nil {
+		d.edits = nil
 		if d.pending != nil {
 			c.drop(d, "the switch was factory-reset")
 		}
@@ -231,7 +252,7 @@ func (c *Controller) Inform(packet []byte) []byte {
 			c.cfg.Log.Debug("too many unadopted devices, ignored one", "mac", mac)
 			return nil
 		}
-		d = &device{Device: store.Device{MAC: mac}}
+		d = &device{Device: store.Device{MAC: mac}, uptime: -1}
 	}
 
 	msg, err := wire.Open(packet, d.Key, d.PrevKey, wire.DefaultKey)
@@ -317,6 +338,9 @@ func (c *Controller) onDefaultKey(d *device, b informBody, x informExtras) map[s
 		d.reset, d.inSync = true, false
 	}
 	if !d.stored || d.reset {
+		if d.Model == "" && !d.stored {
+			c.loadWanted(d) // so that the page can say it has saved settings
+		}
 		d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
 		if len(x.Ports) > 0 {
 			d.MgmtPort = c.managementPort(x.Ports, d.MgmtPort)
@@ -332,6 +356,7 @@ func (c *Controller) onDefaultKey(d *device, b informBody, x informExtras) map[s
 
 func (c *Controller) onOwnKey(d *device, b informBody, x informExtras, key string) map[string]any {
 	d.reset = false
+	c.readUptime(d, x.Uptime)
 	c.readPorts(d, x)
 	c.locateReport(d, x.Locating)
 	if d.Adopted {
@@ -411,22 +436,34 @@ func (c *Controller) Adopt(mac string) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	d, err := c.canAdopt(mac)
+	if err != nil || d == nil {
+		return err
+	}
+	return c.startAdoption(d)
+}
+
+// canAdopt returns the switch if it is waiting to be adopted, or nil if there is
+// nothing more to do. Call with mu held.
+func (c *Controller) canAdopt(mac string) (*device, error) {
 	d := c.devices[mac]
 	switch {
 	case d == nil:
-		return ErrUnknown
+		return nil, ErrUnknown
 	case d.otherKey:
-		return ErrOtherKey
+		return nil, ErrOtherKey
 	case d.failed:
 		d.failed, d.sends = false, 0
-		return nil
+		return nil, nil
 	case d.stored && !d.reset:
 		if d.Adopted {
-			return ErrAdopted
+			return nil, ErrAdopted
 		}
-		return nil // already under way
+		return nil, nil // already under way
+	case d.Model != flexmini.Model:
+		return nil, fmt.Errorf("%w: %q", ErrModel, d.Model)
 	}
-	return c.startAdoption(d)
+	return d, nil
 }
 
 // Forget drops a switch: its key, config and snapshots. The switch keeps its last config but
@@ -451,7 +488,7 @@ func (c *Controller) Forget(mac string, force bool) error {
 	if err := errors.Join(c.cfg.Snapshots.Delete(mac), c.cfg.Desired.Delete(mac)); err != nil {
 		return fmt.Errorf("deleting its settings: %w", err)
 	}
-	d.want, d.wantErr, d.pending = nil, nil, nil
+	d.want, d.wantErr, d.pending, d.edits, d.name = nil, nil, nil, nil, ""
 	delete(c.devices, mac)
 	if err := c.save(); err != nil {
 		c.devices[mac] = d
@@ -492,6 +529,20 @@ type Status struct {
 	// since the daemon started.
 	Change   Change   `json:"change,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
+
+	Name     string `json:"name"`
+	Adopted  bool   `json:"adopted"`             // or on the way to it
+	HasSaved bool   `json:"has_saved,omitempty"` // waiting, and would get its old settings back
+	LED      bool   `json:"led"`
+	// LEDPending is set until the switch has taken a change of its LED.
+	LEDPending bool `json:"led_pending,omitempty"`
+	Uptime     int  `json:"uptime"` // seconds, or -1
+	Rebooting  bool `json:"rebooting,omitempty"`
+	// LocatePending is set until the switch has started or stopped flashing.
+	LocatePending bool         `json:"locate_pending,omitempty"`
+	Staged        int          `json:"staged"` // how many changes are not applied
+	Devices       int          `json:"devices"`
+	Ports         []PortStatus `json:"ports,omitempty"`
 }
 
 // Status lists every known switch in MAC order.
@@ -500,35 +551,65 @@ func (c *Controller) Status() []Status {
 	defer c.mu.Unlock()
 	out := []Status{}
 	for _, mac := range slices.Sorted(maps.Keys(c.devices)) {
-		d := c.devices[mac]
-		c.dropLate(d)
-		s := Status{MAC: mac, Model: d.Model, Firmware: d.Firmware, IP: d.LastIP, Online: c.online(d), SecondsAgo: -1,
-			Locating: d.locate.locating, Change: d.change, Warnings: c.warnings(d)}
-		if d.stored {
-			s.MgmtPort = d.mgmtPort()
-		}
-		if d.seen {
-			s.SecondsAgo = int(c.cfg.Now().Sub(d.lastSeen).Seconds())
-		}
-		switch {
-		case d.otherKey:
-			s.State = OtherKey
-		case !d.stored || d.reset:
-			s.State = Waiting
-		case !d.Adopted:
-			s.State = Adopting
-		case d.pending != nil:
-			s.State = Sending
-		case d.failed:
-			s.State = Failed
-		case d.inSync:
-			s.State = InSync
-		case d.sends > 0 && c.reachable(d):
-			s.State = Sending
-		default:
-			s.State = Provisioning
+		s := c.status(c.devices[mac])
+		for i := range s.Ports {
+			s.Ports[i].Connected.Devices = nil // names are only looked up for a View
 		}
 		out = append(out, s)
 	}
 	return out
+}
+
+// status describes one switch. Call with mu held.
+func (c *Controller) status(d *device) Status {
+	c.dropLate(d)
+	s := Status{MAC: d.MAC, Model: d.Model, Firmware: d.Firmware, IP: d.LastIP, Online: c.online(d), SecondsAgo: -1,
+		Locating: d.locate.locating, Change: d.change, Warnings: c.warnings(d),
+		Name: d.title(), LED: d.current().LED, Uptime: -1, Rebooting: c.rebooting(d), LocatePending: c.locatePending(d)}
+	if d.seen {
+		s.SecondsAgo = int(c.cfg.Now().Sub(d.lastSeen).Seconds())
+	}
+	if d.uptime >= 0 && s.Online {
+		s.Uptime = d.uptime + int(c.cfg.Now().Sub(d.uptimeAt).Seconds())
+	}
+	if d.ledOnly {
+		s.LEDPending = d.change == ChangeWaiting || d.change == ChangeSent
+		if p := d.pending; p != nil {
+			s.LED = p.config.LED
+		}
+		s.Change = "" // not one the user has to follow
+	}
+	if d.stored && !d.reset {
+		s.Adopted, s.MgmtPort = true, d.mgmtPort()
+		s.Ports = c.portStatus(d, nil)
+		for _, p := range s.Ports {
+			if k := p.Connected.Kind; k == Devices || k == Several {
+				s.Devices += p.Connected.Count
+			}
+		}
+		if d.edits != nil {
+			s.Staged = len(changes(d.current(), d.staged(), vlans.Table{}))
+		}
+	} else {
+		s.HasSaved = d.want != nil
+	}
+	switch {
+	case d.otherKey:
+		s.State = OtherKey
+	case !d.stored || d.reset:
+		s.State = Waiting
+	case !d.Adopted:
+		s.State = Adopting
+	case d.pending != nil:
+		s.State = Sending
+	case d.failed:
+		s.State = Failed
+	case d.inSync:
+		s.State = InSync
+	case d.sends > 0 && c.reachable(d):
+		s.State = Sending
+	default:
+		s.State = Provisioning
+	}
+	return s
 }

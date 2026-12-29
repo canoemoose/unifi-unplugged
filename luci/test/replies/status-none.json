@@ -1,0 +1,33 @@
+{
+  "clock": {
+    "state": "unset",
+    "time": 1797498720
+  },
+  "networks": [
+    {
+      "interface": "lan",
+      "name": "main",
+      "subnet": "192.0.2.0/28",
+      "tagged": false,
+      "vlan": 1
+    },
+    {
+      "interface": "vlan20",
+      "name": "show",
+      "subnet": "192.0.2.48/28",
+      "tagged": true,
+      "vlan": 20
+    },
+    {
+      "interface": "vlan30",
+      "name": "lighting",
+      "subnet": "192.0.2.64/28",
+      "tagged": true,
+      "vlan": 30
+    }
+  ],
+  "problems": [],
+  "run": "0a1b2c3d",
+  "switches": [],
+  "version": "dev"
+}

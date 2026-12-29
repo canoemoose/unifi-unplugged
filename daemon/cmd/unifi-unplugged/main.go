@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"unifi-unplugged/daemon/internal/app"
+	"unifi-unplugged/daemon/internal/clock"
 	"unifi-unplugged/daemon/internal/control"
 	"unifi-unplugged/daemon/internal/controller"
 	"unifi-unplugged/daemon/internal/desired"
@@ -24,8 +25,10 @@ import (
 	"unifi-unplugged/daemon/internal/flexmini"
 	"unifi-unplugged/daemon/internal/informdir"
 	"unifi-unplugged/daemon/internal/luciproxy"
+	"unifi-unplugged/daemon/internal/names"
 	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/store"
+	"unifi-unplugged/daemon/internal/vlans"
 )
 
 func usage() error {
@@ -41,7 +44,7 @@ func usage() error {
   %[1]s cli locate <mac> on|off   flash its light, for up to 2 minutes
   %[1]s cli reload                read the settings file again after editing it
   %[1]s cli bench ...             bench tests, if the daemon was started with -bench
-  %[1]s rpc list|call <method>    for rpcd, which LuCI goes through
+  %[1]s rpc list|call <method>    for rpcd, which the web pages go through
   %[1]s version`, app.Name)
 }
 
@@ -80,6 +83,10 @@ func daemon(ctx context.Context, args []string) error {
 	informURL := fs.String("inform-url", "http://unifi:8080/inform", "inform URL given to switches")
 	stateDir := fs.String("state-dir", app.StateDir(), "folder for keys and state")
 	configDir := fs.String("config-dir", "/etc/config", "folder of the settings file, "+app.ID)
+	iface := fs.String("interface", "lan", "OpenWrt network the switches are on")
+	uplink := fs.String("uplink-device", "", "router port the switches are on, if that network has several with different VLANs")
+	arp := fs.String("arp", "/proc/net/arp", "neighbour table, for the addresses of devices")
+	clockFile := fs.String("clock-file", "/var/run/"+app.Name+".clock", "where to remember that the clock was set; must be in RAM")
 	socket := fs.String("socket", app.Socket(), "control socket")
 	wait := fs.Duration("wait", 0, "how long to wait for an earlier daemon to finish stopping")
 	leases := fs.String("leases", "/tmp/dhcp.leases", "DHCP lease file for the port 22 fallback; empty turns it off")
@@ -92,7 +99,8 @@ func daemon(ctx context.Context, args []string) error {
 		return err
 	}
 
-	log := newLog(*logLevel, *syslog)
+	level := &slog.LevelVar{}
+	log := newLog(*logLevel, *syslog, level)
 
 	// The socket comes first: it is what stops two daemons sharing one state folder.
 	cl, err := control.Listen(*socket)
@@ -124,9 +132,13 @@ func daemon(ctx context.Context, args []string) error {
 	if router == "" {
 		log.Warn("the router's MAC is not known, so the switches must say which port leads to it", "listen", *listen)
 	}
+	host, _ := os.Hostname()
 	c, err := controller.New(controller.Config{
 		Store: st, Desired: settings, Snapshots: snapshot.NewFile(*stateDir),
 		InformURL: *informURL, RouterMAC: router, Log: log, OnInform: onInform,
+		VLANs: vlans.NewReader(*configDir, *iface, *uplink), Names: names.New(*configDir, *leases, *arp),
+		Clock: clock.New(*clockFile), RouterName: host, LogLevel: level,
+		Setup: controller.Setup{Interface: *iface, Listen: *listen},
 	})
 	if err != nil {
 		return err
@@ -184,8 +196,7 @@ func daemon(ctx context.Context, args []string) error {
 
 // newLog makes the logger. A level that is not known, perhaps a slip in the
 // settings file, must not keep the daemon from starting.
-func newLog(level string, syslog bool) *slog.Logger {
-	var l slog.Level
+func newLog(level string, syslog bool, l *slog.LevelVar) *slog.Logger {
 	err := l.UnmarshalText([]byte(level))
 	o, out := &slog.HandlerOptions{Level: l}, os.Stderr
 	if syslog {
@@ -271,7 +282,7 @@ func cli(args []string) error {
 			return err
 		}
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-		fmt.Fprintln(w, "MAC\tMODEL\tFIRMWARE\tIP\tSTATE\tLAST CHECK-IN")
+		fmt.Fprintln(w, "MAC\tNAME\tMODEL\tFIRMWARE\tIP\tSTATE\tLAST CHECK-IN")
 		for _, s := range list {
 			ago := "not since start"
 			if s.SecondsAgo >= 0 {
@@ -280,7 +291,7 @@ func cli(args []string) error {
 			if !s.Online {
 				ago += " (offline)"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", s.MAC, s.Model, s.Firmware, s.IP, s.State, ago)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", s.MAC, s.Name, s.Model, s.Firmware, s.IP, s.State, ago)
 		}
 		if err := w.Flush(); err != nil {
 			return err

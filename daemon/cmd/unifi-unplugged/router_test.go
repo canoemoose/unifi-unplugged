@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"unifi-unplugged/daemon/internal/app"
+	"unifi-unplugged/daemon/internal/control"
 	"unifi-unplugged/daemon/internal/controller"
-	"unifi-unplugged/daemon/internal/desired"
 	"unifi-unplugged/daemon/internal/flexminitest"
 	"unifi-unplugged/daemon/internal/hosttools"
 )
@@ -38,7 +38,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func names(t *testing.T) map[string]string {
+func buildNames(t *testing.T) map[string]string {
 	t.Helper()
 	b, err := os.ReadFile("../../../openwrt/name")
 	if err != nil {
@@ -54,7 +54,7 @@ func names(t *testing.T) map[string]string {
 }
 
 func TestNamesMatchTheBuild(t *testing.T) {
-	n := names(t)
+	n := buildNames(t)
 	if n["NAME"] != app.Name || n["ID"] != app.ID {
 		t.Errorf("openwrt/name has %v, the program has %s and %s", n, app.Name, app.ID)
 	}
@@ -226,7 +226,7 @@ func (r *miniRouter) set(settings ...string) {
 func TestService(t *testing.T) {
 	const (
 		gl    = " -luci http://127.0.0.1:8080"
-		start = "/usr/sbin/unifi-unplugged daemon -syslog -wait 10s -log-level info -listen 192.0.2.1:%s -inform-url http://unifi:8080/inform"
+		start = "/usr/sbin/unifi-unplugged daemon -syslog -wait 10s -log-level info -listen 192.0.2.1:%s -inform-url http://unifi:8080/inform -interface lan"
 		dog   = "/bin/sh /usr/lib/unifi-unplugged/watchdog.sh 192.0.2.1 8080 %s br-lan"
 	)
 	want := func(t *testing.T, m procdMessage, port, extra string) {
@@ -323,9 +323,9 @@ func TestService(t *testing.T) {
 			if m, log = r.service("start"); len(m.Instances) != 0 || !strings.Contains(log, "is not a name") || r.read(hosts) != "" {
 				t.Errorf("bad name: %+v\n%s", m, log)
 			}
-			r.set(app.ID+".main.inform_host=192.0.2.1", app.ID+".main.log_level=debug")
+			r.set(app.ID+".main.inform_host=192.0.2.1", app.ID+".main.log_level=debug", app.ID+".main.uplink_device=lan2")
 			m, _ = r.service("start")
-			if c := strings.Join(m.Instances["daemon"].Command, " "); !strings.Contains(c, "http://192.0.2.1:8080/inform") || !strings.Contains(c, "-log-level debug") || r.read(hosts) != "" {
+			if c := strings.Join(m.Instances["daemon"].Command, " "); !strings.Contains(c, "http://192.0.2.1:8080/inform") || !strings.Contains(c, "-log-level debug") || !strings.Contains(c, "-uplink-device lan2") || r.read(hosts) != "" {
 				t.Errorf("an address as the name: %s, hosts %q", c, r.read(hosts))
 			}
 		})
@@ -556,19 +556,15 @@ func TestAccessListMatchesTheMethods(t *testing.T) {
 	}
 	a := acl[app.Name]
 	read, write := a.Read.Ubus[app.ID], a.Write.Ubus[app.ID]
-	slices.Sort(read)
-	if !slices.Equal(read, []string{"config", "snapshots", "status"}) {
-		t.Errorf("read access has %v", read)
-	}
-	all := append(slices.Clone(read), write...)
-	slices.Sort(all)
 	var have []string
-	for m := range rpcMethods {
+	for m, x := range control.Methods {
 		have = append(have, m)
+		if slices.Contains(read, m) == x.Writes || slices.Contains(write, m) != x.Writes {
+			t.Errorf("%s: writes is %v, read access has %v, write access has %v", m, x.Writes, read, write)
+		}
 	}
-	slices.Sort(have)
-	if !slices.Equal(all, have) {
-		t.Errorf("the list has %v, the program has %v", all, have)
+	if len(read)+len(write) != len(have) {
+		t.Errorf("the list has %v and %v, the program has %v", read, write, have)
 	}
 	var out bytes.Buffer
 	var list map[string]map[string]any
@@ -590,13 +586,13 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 	was := rpcSocket
 	rpcSocket = sock
 	t.Cleanup(func() { rpcSocket = was })
-	if m := r.rpc("status", ""); m["error"] == nil {
+	if m := r.rpc("status", ""); m["error"] == nil || m["down"] != true {
 		t.Errorf("no daemon: %v", m)
 	}
 
 	var log bytes.Buffer
 	c := exec.Command(os.Args[0], "daemon", "-syslog", "-log-level", "debug", "-listen", r.addr, "-inform-url", r.url(),
-		"-state-dir", r.dir, "-config-dir", r.dir, "-socket", sock, "-leases", "")
+		"-state-dir", r.dir, "-config-dir", r.dir, "-socket", sock, "-leases", "", "-clock-file", filepath.Join(r.dir, "clock"))
 	c.Env = append(os.Environ(), "UNPLUGGED_AS_PROGRAM=1")
 	var stderr bytes.Buffer
 	c.Stdout, c.Stderr = &log, &stderr
@@ -605,7 +601,9 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 	}
 	defer c.Process.Kill()
 	var replies []string
+	called := map[string]bool{}
 	call := func(method, args string) map[string]any {
+		called[method] = true
 		m := r.rpc(method, args)
 		b, _ := json.Marshal(m)
 		replies = append(replies, string(b))
@@ -641,13 +639,11 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 	id := `"mac":"` + mac1 + `","ubus_rpc_session":"00000000"` // rpcd adds the session
 	ok("adopt", "{"+id+"}")
 	wait("in sync", func() bool { return state() == controller.InSync })
-	if m := ok("config", "{"+id+"}"); m["saved"] != false || m["config"] == nil {
-		t.Errorf("config: %v", m)
+	if m := ok("switch", "{"+id+"}"); m["staged"] != nil || m["config"] == nil || m["vlans"] == nil {
+		t.Errorf("switch: %v", m)
 	}
-	cfg := desired.Default()
-	cfg.Ports[1] = desired.Port{Port: 2, Name: "It's Café", Mode: desired.Access, VLAN: 20, Enabled: true}
-	b, _ := json.Marshal(cfg)
-	wait("apply", func() bool { return call("apply", "{"+id+`,"config":`+string(b)+"}")["error"] == nil })
+	ok("stage", "{"+id+`,"edit":{"port":2,"name":"It's Café","mode":"access","vlan":20}}`)
+	wait("apply", func() bool { return call("apply", "{"+id+"}")["error"] == nil })
 	wait("the change", func() bool { return f.Port(2).PVID == 20 })
 	if f.Port(2).Name != "It's Café" {
 		t.Errorf("%+v", f.Port(2))
@@ -656,16 +652,40 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 		t.Errorf("snapshots: %v", m)
 	}
 	wait("restore", func() bool { return call("restore", "{"+id+`,"seq":1}`)["error"] == nil })
+	wait("apply the restore", func() bool { return call("apply", "{"+id+"}")["error"] == nil })
 	wait("the restore", func() bool { return f.Port(2).PVID == 0 })
 	ok("locate", "{"+id+`,"on":true}`)
 	wait("locate", f.Locating)
+	ok("rename", "{"+id+`,"name":"Rack"}`)
+	wait("LED", func() bool { return call("led", "{"+id+`,"on":false}`)["error"] == nil })
+	wait("the LED", func() bool { return strings.Contains(f.MgmtCfg, "led_enabled=false") })
+	ok("reboot", "{"+id+"}")
+	wait("reboot", func() bool { return f.Restarts == 1 })
+	ok("snapshot_save", "{"+id+`,"name":"Show day"}`)
+	ok("snapshot_delete", "{"+id+`,"seq":3}`)
+	ok("stage", "{"+id+`,"edit":{"port":3,"enabled":false}}`)
+	ok("discard", "{"+id+"}")
+	ok("set_log_level", `{"level":"debug"}`)
+	ok("settings", "")
+	if m := ok("vlans", ""); len(m["networks"].([]any)) != 3 {
+		t.Errorf("vlans: %v", m)
+	}
+	// Setting the clock of this PC is not wanted, and not allowed either.
+	if m := call("set_clock", `{"time":1}`); m["error"] == nil {
+		t.Errorf("set_clock: %v", m)
+	}
 	for args, method := range map[string]string{"{" + id + "}": "forget", "{" + id + `,"seq":99}`: "restore", "{": "status",
-		"{" + id + `,"config":{"led":true}}`: "apply", `{"mac":"x"}`: "adopt", `{}`: "config"} {
+		"{" + id + `,"edit":{"port":2,"vlam":20}}`: "stage", `{"mac":"x"}`: "adopt", `{}`: "switch", `{"level":"loud"}`: "set_log_level"} {
 		if m := call(method, args); m["error"] == nil {
 			t.Errorf("%s %s was accepted: %v", method, args, m)
 		}
 	}
 	ok("status", "")
+	for m := range control.Methods {
+		if !called[m] && m != "forget" {
+			t.Errorf("%s was never tried", m)
+		}
+	}
 
 	unplug()
 	key := f.Key()

@@ -341,6 +341,9 @@ func (c *Controller) idleReply(d *device) map[string]any {
 		c.cfg.Log.Info("bench command sent", "mac", d.MAC, "command", m)
 		return m
 	}
+	if m := c.rebootReply(d); m != nil {
+		return m
+	}
 	if m := c.locateReply(d); m != nil {
 		return m
 	}

@@ -109,6 +109,7 @@ func Handler(c *controller.Controller, bench bool) http.Handler {
 		answer(w, changed, err)
 	})
 	m.HandleFunc("POST /locate", action(func(q request) error { return c.Locate(q.MAC, q.On) }))
+	m.HandleFunc("POST /rpc/{method}", serveRPC(c))
 	if bench {
 		m.HandleFunc("POST /bench/config", func(w http.ResponseWriter, r *http.Request) {
 			var q benchRequest

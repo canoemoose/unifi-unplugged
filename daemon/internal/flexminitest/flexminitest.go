@@ -10,10 +10,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,8 +51,14 @@ type Switch struct {
 	Uplink int
 	// Neighbours are the MACs seen on each port, beside the router's.
 	Neighbours map[int][]string
-	ports      [Ports]Port
-	short      bool // the next inform has no port_table
+	// LLDP is what it says it is plugged into, by port.
+	LLDP map[int]string
+	// Uptime is in seconds. The test moves it on; a reboot puts it back to 0.
+	Uptime int
+	// Restarts counts the reboots.
+	Restarts int
+	ports    [Ports]Port
+	short    bool // the next inform has no port_table
 }
 
 // RouterMAC is the router's address, as seen on the Uplink port.
@@ -113,6 +121,10 @@ func (f *Switch) portTable() []map[string]any {
 			macs = append(macs, map[string]any{"mac": RouterMAC, "static": false, "vlan": 1})
 		}
 		row := map[string]any{"port_idx": n, "enable": !p.Off, "is_uplink": n == f.Uplink, "up": len(macs) > 0 && !p.Off}
+		if row["up"] == true {
+			row["speed"], row["full_duplex"] = 1000, true
+			row["rx_bytes"], row["tx_bytes"], row["rx_errors"], row["tx_dropped"] = 5_000_000_000*n, 1500*n, n-1, 0
+		}
 		if len(macs) > 0 { // the real one leaves out an empty table
 			row["mac_table"] = macs
 		}
@@ -136,6 +148,7 @@ func (f *Switch) Packet() []byte {
 	if !f.s.Adopted() {
 		m["cfgversion"] = f.lastCfg
 	}
+	m["uptime"] = strconv.Itoa(f.Uptime) // text, like the real one
 	delete(m, "port_table")
 	if f.short {
 		// Only the missing port_table was noted in P2. Leaving this out too
@@ -143,6 +156,11 @@ func (f *Switch) Packet() []byte {
 		delete(m, "locating")
 	} else {
 		m["port_table"] = f.portTable()
+		lldp := []map[string]any{}
+		for _, n := range slices.Sorted(maps.Keys(f.LLDP)) {
+			lldp = append(lldp, map[string]any{"chassis_id": f.LLDP[n], "local_port_idx": n})
+		}
+		m["lldp_table"] = lldp
 	}
 	f.short = false
 	b, err := json.Marshal(m)
@@ -181,6 +199,10 @@ func (f *Switch) Receive(reply []byte) string {
 		f.MgmtCfg = r.MgmtCfg
 	}
 	f.Reply = string(p.Payload)
+	if r.Type == "reboot" {
+		f.Uptime, f.Restarts = 0, f.Restarts+1
+		return r.Type
+	}
 	if r.Type == "setparam" {
 		f.short = true
 	}

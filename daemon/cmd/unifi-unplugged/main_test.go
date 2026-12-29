@@ -44,7 +44,13 @@ func newRig(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	return &rig{t: t, dir: t.TempDir(), addr: l.Addr().String()}
+	r := &rig{t: t, dir: t.TempDir(), addr: l.Addr().String()}
+	b, err := os.ReadFile("../../../test/golden/network/gl-page-vlans.network")
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, filepath.Join(r.dir, "network"), string(b), 0o600)
+	return r
 }
 
 func (r *rig) url() string { return "http://" + r.addr + "/inform" }
@@ -55,7 +61,7 @@ func (r *rig) start(extra ...string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- daemon(ctx, append([]string{"-listen", r.addr, "-inform-url", r.url(), "-state-dir", r.dir, "-config-dir", r.dir, "-socket", sock, "-leases", ""}, extra...))
+		done <- daemon(ctx, append([]string{"-listen", r.addr, "-inform-url", r.url(), "-state-dir", r.dir, "-config-dir", r.dir, "-socket", sock, "-leases", "", "-clock-file", filepath.Join(r.dir, "clock")}, extra...))
 	}()
 	stopped := false
 	r.stop = func() {
