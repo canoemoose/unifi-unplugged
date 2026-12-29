@@ -24,6 +24,18 @@ All undone. At the end every settings file was compared with the copy from befor
 | The page script is served | Yes. It is readable without a login, like GL's own, so it must hold nothing private |
 | The page shows in the menu | Yes, seen by Matt under Network |
 
+### How the test page was built
+
+This worked as it stands. The three files, with `NAME` the same in all of them:
+
+- `/usr/share/oui/menu.d/NAME.json`: `{ "index": 18, "view": "NAME", "title": "Switches", "level": 2, "parent": "network", "parent_icon": "network", "parent_index": 48, "show_mode": [ "router" ] }`
+- `/www/views/gl-sdk4-ui-NAME.common.js.gz`: must be gzipped, as nginx only serves the ready-made `.gz`. GL's page fetches it afresh each time and runs `eval` on it, so the file is one expression whose value is a Vue component. `render(h)` returned an empty `div`, and `mounted()` drew plain DOM into `this.$el`. `beforeDestroy()` must stop any timers.
+- `/usr/lib/oui-httpd/rpc/NAME`: Lua that returns a table of functions, for example `status = function(params) return ubus.call("unplugged", "status", {}) end`, with `local ubus = require "oui.ubus"`. nginx keeps it loaded, so a changed file probably needs an nginx reload (not tried).
+
+The page calls it with `window.$request('call', ['sid', 'NAME', 'status', {}])`, which returns a promise. The word `sid` is sent as it is; GL's code fills in the real session.
+
+To try a call on the router without logging in, as GL's own scripts do: `curl -H 'glinet: 1' http://127.0.0.1/rpc -d '{"jsonrpc":"2.0","id":1,"method":"call","params":["","NAME","status"]}'`. That header only works from the router itself (checked from the PC: refused).
+
 ## How GL sets up VLANs
 
 - **A VLAN** made in GL's page is an interface `vlan20` on a bridge of its own, `br-vlan20`, with `display_name` and `vlan_id` options. It never uses `bridge-vlan`. Numbers can be 9 to 4000.
