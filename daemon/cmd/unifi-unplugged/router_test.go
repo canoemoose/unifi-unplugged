@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -501,10 +502,11 @@ func TestKeepPackage(t *testing.T) {
 		command(t, "tar -C "+b+" -czf "+filepath.Join(dir, name)+" ./control.tar.gz")
 		return filepath.Join(dir, name)
 	}
-	ours, other := ipk("upload.ipk", app.Name), ipk("other.ipk", app.Name+"-theme")
+	ours, other := ipk("upload.ipk", app.Name), ipk("other.ipk", "luci-app-"+app.Name)
 	// A stand-in for opkg: it runs the script from a shell of its own.
+	want := app.Name
 	install := func(args ...string) string {
-		c := exec.Command("busybox", append([]string{"ash", "-c", `busybox ash -c "busybox ash ` + dir + `/keep.sh ` + dir + `/etc/pkg; true"; true`, "opkg", "install"}, args...)...)
+		c := exec.Command("busybox", append([]string{"ash", "-c", `busybox ash -c "busybox ash ` + dir + `/keep.sh ` + dir + `/etc/pkg ` + want + `; true"; true`, "opkg", "install"}, args...)...)
 		c.Dir = dir
 		out, err := c.CombinedOutput()
 		if err != nil {
@@ -529,6 +531,15 @@ func TestKeepPackage(t *testing.T) {
 	}
 	if e, _ := os.ReadDir(filepath.Dir(kept)); len(e) != 1 {
 		t.Errorf("%v", e)
+	}
+	// The web pages, installed in the same command.
+	want = "luci-app-" + app.Name
+	if out := install(ours, other); !strings.Contains(out, "A copy") {
+		t.Error(out)
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "etc/pkg", want+".ipk"))
+	if b, _ := os.ReadFile(other); !bytes.Equal(got, b) {
+		t.Error("kept the wrong file")
 	}
 }
 
@@ -574,6 +585,52 @@ func TestAccessListMatchesTheMethods(t *testing.T) {
 	for m, args := range list {
 		if args == nil {
 			t.Errorf("%s: rpcd needs an object, even an empty one", m)
+		}
+	}
+}
+
+// The page has its own lists, one in each wrapper.
+func TestPageListsMatchTheMethods(t *testing.T) {
+	read := func(name string) string {
+		b, err := os.ReadFile("../../../luci/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	between := func(s, from, to string) string {
+		_, s, ok := strings.Cut(s, from)
+		s, _, end := strings.Cut(s, to)
+		if !ok || !end {
+			t.Fatalf("no list after %q", from)
+		}
+		return s
+	}
+	gl := map[string]bool{}
+	for _, m := range regexp.MustCompile(`"(\w+)"`).FindAllStringSubmatch(between(read("files/gl-rpc.lua"), "local methods = {", "}"), -1) {
+		gl[m[1]] = true
+	}
+	for m := range control.Methods {
+		if !gl[m] {
+			t.Errorf("GL's RPC file lacks %s", m)
+		}
+	}
+	if len(gl) != len(control.Methods) {
+		t.Errorf("GL's RPC file has %v", gl)
+	}
+	lists := regexp.MustCompile(`(\w+): \[([^\]]*)\]`).FindAllStringSubmatch(between(read("wrappers/luci.js"), "var METHODS = {", "};"), -1)
+	if len(lists) < 15 {
+		t.Errorf("only %d methods for LuCI", len(lists))
+	}
+	for _, l := range lists {
+		m, ok := control.Methods[l[1]]
+		if !ok {
+			t.Errorf("there is no method %s", l[1])
+		}
+		for _, a := range regexp.MustCompile(`\w+`).FindAllString(l[2], -1) {
+			if _, ok := m.Args[a]; !ok {
+				t.Errorf("%s has no argument %s", l[1], a)
+			}
 		}
 	}
 }

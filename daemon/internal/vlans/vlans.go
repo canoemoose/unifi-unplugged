@@ -52,6 +52,8 @@ type Problem struct {
 	Code Code   `json:"code"`
 	VLAN int    `json:"vlan,omitempty"`
 	Text string `json:"text"`
+	// Blocks is set when port changes are refused until it is put right.
+	Blocks bool `json:"blocks,omitempty"`
 }
 
 // Table is what was found.
@@ -62,8 +64,11 @@ type Table struct {
 	Problems []Problem `json:"problems"`
 }
 
+// blocking are the problems that make any port change unsafe.
+var blocking = []Code{UntaggedOther, NoUntagged, Tagged1}
+
 // Blocked returns the problem that makes any port change unsafe, or nil.
-func (t Table) Blocked() *Problem { return t.first(UntaggedOther, NoUntagged, Tagged1) }
+func (t Table) Blocked() *Problem { return t.first(blocking...) }
 
 // Unsure returns the problem that means the table may be wrong, or nil.
 func (t Table) Unsure() *Problem { return t.first(MixedLayouts, NotUnderstood) }
@@ -417,7 +422,7 @@ func Read(all []uci.Section, name, port string) Table {
 func table(all []entry) Table {
 	t := Table{Layout: Plain, Networks: []Network{}, Problems: []Problem{}}
 	problem := func(c Code, vlan int, format string, a ...any) {
-		t.Problems = append(t.Problems, Problem{c, vlan, fmt.Sprintf(format, a...)})
+		t.Problems = append(t.Problems, Problem{c, vlan, fmt.Sprintf(format, a...), slices.Contains(blocking, c)})
 	}
 	// Disabled networks are not there at all.
 	all = slices.DeleteFunc(slices.Clone(all), func(e entry) bool {

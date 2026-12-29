@@ -3,14 +3,14 @@
 # no internet after a firmware upgrade has removed it (spec section 8). A package
 # cannot hold itself, so this looks for the file the installer was given.
 #
-# usage: keep-package.sh <folder>     (run by the package manager, on install)
+# usage: keep-package.sh <folder> <package>     (run by the package manager, on install)
 
-dir=$1
+dir=$1 name=$2
 
 is_ours() {
 	case "$1" in
-		*.ipk) tar -xzOf "$1" ./control.tar.gz 2>/dev/null | tar -xzO ./control 2>/dev/null | grep -qx 'Package: @NAME@' ;;
-		*.apk) apk adbdump "$1" 2>/dev/null | grep -qx ' *name: @NAME@' ;;
+		*.ipk) tar -xzOf "$1" ./control.tar.gz 2>/dev/null | tar -xzO ./control 2>/dev/null | grep -qx "Package: $name" ;;
+		*.apk) apk adbdump "$1" 2>/dev/null | grep -qx " *name: $name" ;;
 		*) false ;;
 	esac
 }
@@ -18,7 +18,7 @@ is_ours() {
 keep() {
 	local new
 	# From LuCI's upload button the file is called upload.ipk.
-	new=$dir/@NAME@.${1##*.}
+	new=$dir/$name.${1##*.}
 	(umask 077 && mkdir -p "$dir")
 	if [ "$1" -ef "$new" ]; then
 		return 0

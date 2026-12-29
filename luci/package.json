@@ -1,0 +1,16 @@
+{
+  "name": "unifi-unplugged-page-tests",
+  "private": true,
+  "description": "Tests for the web pages. Nothing from here goes on the router.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test --test-timeout=20000"
+  },
+  "volta": {
+    "node": "24.24.0",
+    "npm": "11.21.3"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

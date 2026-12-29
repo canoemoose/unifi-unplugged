@@ -1,0 +1,39 @@
+// The page inside LuCI, under Network.
+
+var METHODS = {
+	status: [], switch: ['mac'], settings: [], snapshots: ['mac'],
+	stage: ['mac', 'edit'], discard: ['mac'], apply: ['mac', 'confirm'], restore: ['mac', 'seq'],
+	adopt: ['mac', 'name', 'copy_from'], forget: ['mac'], rename: ['mac', 'name'], led: ['mac', 'on'], locate: ['mac', 'on'],
+	reboot: ['mac'], snapshot_save: ['mac', 'name'], snapshot_delete: ['mac', 'seq'], set_clock: ['time'], set_log_level: ['level']
+};
+var calls = {};
+Object.keys(METHODS).forEach(function (m) {
+	calls[m] = rpc.declare({ object: '@ID@', method: m, params: METHODS[m], reject: true });
+});
+
+var host = {
+	kind: 'luci',
+	vlanLink: L.url('admin/network/network'),
+	call: function (method, args) {
+		return calls[method].apply(null, METHODS[method].map(function (k) { return args[k]; }));
+	},
+	// The part after the # says which page, so Back and reload work.
+	path: function () { return decodeURIComponent(window.location.hash.slice(1)); },
+	go: function (path) { window.location.hash = path; },
+	onPath: function (f) {
+		window.addEventListener('hashchange', f);
+		return function () { window.removeEventListener('hashchange', f); };
+	}
+};
+
+return view.extend({
+	render: function () {
+		var box = document.createElement('div');
+		App.mount(box, host);
+		return box;
+	},
+	// Apply and Save here are the page's own, not LuCI's.
+	handleSave: null,
+	handleSaveApply: null,
+	handleReset: null
+});

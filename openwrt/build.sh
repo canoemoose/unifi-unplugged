@@ -45,30 +45,42 @@ unpack() { # release
 	echo "$2"
 }
 
-build() { # release, file type
-	sdk=$(unpack "$1")
-	pkg=$sdk/package/$NAME
+# compile builds one package in an SDK and checks it.
+compile() { # release, file type, package, folder with its Makefile and files, architecture
+	pkg=$sdk/package/$3
 	log=$work/$1.log
 	rm -rf "$pkg"
-	mkdir -p "$pkg/bin"
-	cp -r "$here/daemon/." "$pkg/"
+	cp -r "$4" "$pkg"
 	cp "$here/name" "$repo/LICENSE" "$pkg/"
-	cp "$work/daemon" "$pkg/bin/daemon"
-	find "$sdk/bin" -name "${NAME}[-_]*.$2" -delete 2>/dev/null || true
+	find "$sdk/bin" -name "$3[-_]*.$2" -delete 2>/dev/null || true
 	if ! {
 		# The package is the only one wanted, not every kernel module.
-		printf '%s\n' "CONFIG_PACKAGE_$NAME=m" '# CONFIG_ALL is not set' '# CONFIG_ALL_KMODS is not set' \
+		printf '%s\n' "CONFIG_PACKAGE_$3=m" '# CONFIG_ALL is not set' '# CONFIG_ALL_KMODS is not set' \
 			'# CONFIG_ALL_NONSHARED is not set' '# CONFIG_SIGNED_PACKAGES is not set' >"$sdk/.config"
-		make -C "$sdk" defconfig && make -C "$sdk" "package/$NAME/clean" "package/$NAME/compile" V=s
+		make -C "$sdk" defconfig && make -C "$sdk" "package/$3/clean" "package/$3/compile" V=s
 	} >"$log" 2>&1 </dev/null; then
 		tail -n 40 "$log"
-		echo "the $1 build failed"
+		echo "the $1 build of $3 failed"
 		return 1
 	fi
-	found=$(find "$sdk/bin" -name "${NAME}[-_]*.$2")
-	[ -f "$found" ] || { tail -n 40 "$log"; echo "the $1 build made no package"; return 1; }
-	cp "$found" "$work/$NAME-$VERSION-$RELEASE-openwrt-$1.$2"
-	"$here/check.sh" "$work/$NAME-$VERSION-$RELEASE-openwrt-$1.$2" "$work/daemon" "$sdk/staging_dir/host/bin/apk"
+	found=$(find "$sdk/bin" -name "$3[-_]*.$2")
+	[ -f "$found" ] || { tail -n 40 "$log"; echo "the $1 build made no package $3"; return 1; }
+	cp "$found" "$work/$3-$VERSION-$RELEASE-openwrt-$1.$2"
+}
+
+build() { # release, file type
+	sdk=$(unpack "$1") || return 1
+	src=$work/src-$1
+	mkdir -p "$src"
+	cp -r "$here/daemon" "$src/daemon"
+	mkdir -p "$src/daemon/bin"
+	cp "$work/daemon" "$src/daemon/bin/daemon"
+	cp -r "$here/page" "$src/page"
+	"$repo/luci/build.sh" "$src/page"
+	[ "$2" = ipk ] || rm -r "$src/page/gl"
+	compile "$1" "$2" "$NAME" "$src/daemon" && compile "$1" "$2" "luci-app-$NAME" "$src/page" || return 1
+	end=$VERSION-$RELEASE-openwrt-$1.$2
+	"$here/check.sh" "$work/$NAME-$end" "$work/luci-app-$NAME-$end" "$work/daemon" "$src/page" "$sdk/staging_dir/host/bin/apk"
 }
 
 # Each SDK has its own folder, so they can work at the same time.
@@ -79,6 +91,6 @@ cat "$work/22.out" "$work/25.out"
 [ ! -e "$work/failed" ] || exit 1
 
 mkdir -p "$dist"
-rm -f "$dist/$NAME"-*-openwrt-*
-cp "$work/$NAME"-*-openwrt-* "$dist/"
-(cd "$dist" && sha256sum "$NAME"-*-openwrt-* | tee SHA256SUMS)
+rm -f "$dist/$NAME"-*-openwrt-* "$dist/luci-app-$NAME"-*-openwrt-*
+cp "$work"/*-openwrt-* "$dist/"
+(cd "$dist" && sha256sum "$NAME"-*-openwrt-* "luci-app-$NAME"-*-openwrt-* | tee SHA256SUMS)

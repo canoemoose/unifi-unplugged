@@ -10,3 +10,6 @@ test/captures/raw/
 # firmware images must never be committed
 *.bin
 !test/golden/**/*.bin
+
+# page tests
+node_modules/

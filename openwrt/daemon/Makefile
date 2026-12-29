@@ -60,7 +60,7 @@ endef
 define Package/$(PKG_NAME)/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
-/usr/lib/$(NAME)/keep-package.sh /etc/$(NAME)/pkg
+/usr/lib/$(NAME)/keep-package.sh /etc/$(NAME)/pkg $(NAME)
 # The new default settings, left beside edited ones. The program knows the
 # default of anything that is missing, so nobody has to merge them.
 rm -f /etc/config/$(ID)-opkg /etc/config/$(ID).apk-new

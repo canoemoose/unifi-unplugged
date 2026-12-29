@@ -1,0 +1,397 @@
+// Everything on the page that can be wrong without a browser: colours, words,
+// numbers, ages, and what the bar at the bottom says. Nothing here touches the
+// page itself, so all of it is tested on its own.
+
+// ---- VLAN colours ----
+
+// A VLAN has the same colour on every page and every router, because it is
+// worked out from its number. White text can be read on all of them.
+var PALETTE = ['#2563eb', '#c2410c', '#7c3aed', '#0f766e', '#be185d', '#4d7c0f', '#92400e', '#0369a1'];
+var GREY = '#64748b';
+
+function vlanColour(vlan, untagged) {
+	if (!vlan || vlan === untagged)
+		return GREY;
+	// 10, 20, 30 and so on are what people use, and must not share colours.
+	while (vlan % 10 === 0)
+		vlan /= 10;
+	return PALETTE[(vlan - 1) % PALETTE.length];
+}
+
+function untaggedVLAN(networks) {
+	var n = networks.find(function (n) { return !n.tagged; });
+	return n ? n.vlan : 1;
+}
+
+// A trunk is grey, like the untagged network it carries.
+function portColour(p, networks) {
+	return p.mode === 'access' ? vlanColour(p.vlan, untaggedVLAN(networks)) : GREY;
+}
+
+// ---- replies ----
+
+function list(x) {
+	return Array.isArray(x) ? x : [];
+}
+
+// An empty list comes through GL's Lua as {}, and missing parts must not stop
+// the page, so every reply is put in order here before anything reads it.
+function tidy(method, r) {
+	if (!r || typeof r !== 'object' || Array.isArray(r))
+		return { error: 'the switch controller is not answering', down: true };
+	if (r.error)
+		return r;
+	if (method === 'status') {
+		r.networks = list(r.networks);
+		r.problems = list(r.problems);
+		r.switches = list(r.switches);
+		r.switches.forEach(tidySwitch);
+	} else if (method === 'switch') {
+		tidySwitch(r.switch);
+		r.cautions = list(r.cautions);
+		r.vlans.networks = list(r.vlans.networks);
+		r.vlans.problems = list(r.vlans.problems);
+		if (r.staged)
+			r.staged.changes = list(r.staged.changes);
+	} else if (method === 'snapshots') {
+		r.snapshots = list(r.snapshots);
+		r.snapshots.forEach(function (s) { s.changes = list(s.changes); });
+	} else if (method === 'settings') {
+		r.vlans.networks = list(r.vlans.networks);
+		r.vlans.problems = list(r.vlans.problems);
+	}
+	return r;
+}
+
+function tidySwitch(s) {
+	s.warnings = list(s.warnings);
+	s.ports = list(s.ports);
+	s.ports.forEach(function (p) {
+		p.connected = p.connected || { kind: 'none', count: 0 };
+		p.connected.devices = list(p.connected.devices);
+	});
+}
+
+// ---- where in the page ----
+
+function parsePath(path) {
+	var m = /^(switch|snapshots)\/([0-9a-f]{2}(?::[0-9a-f]{2}){5})$/.exec(path || '');
+	if (m)
+		return { name: m[1], mac: m[2] };
+	if (path === 'snapshots' || path === 'settings')
+		return { name: path, mac: '' };
+	return { name: 'switches', mac: '' };
+}
+
+// ---- words and numbers ----
+
+function plural(n, one, many) {
+	return n + ' ' + (n === 1 ? one : many || one + 's');
+}
+
+// The daemon's messages begin in lower case and have no full stop.
+function sentence(s) {
+	s = String(s || '').trim();
+	if (!s)
+		return '';
+	s = s.charAt(0).toUpperCase() + s.slice(1);
+	return /[.!?]$/.test(s) ? s : s + '.';
+}
+
+function size(bytes) {
+	var units = ['B', 'kB', 'MB', 'GB', 'TB', 'PB'], i = 0;
+	bytes = Number(bytes) || 0;
+	while (bytes >= 999.5 && i < units.length - 1) {
+		bytes /= 1000;
+		i++;
+	}
+	return (i === 0 || bytes >= 99.95 ? Math.round(bytes) : bytes.toFixed(1)) + ' ' + units[i];
+}
+
+function duration(seconds) {
+	var s = Math.max(0, Math.floor(seconds));
+	var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+	if (d)
+		return d + 'd' + (h ? ' ' + h + 'h' : '');
+	if (h)
+		return h + 'h' + (m ? ' ' + m + 'm' : '');
+	return m ? m + 'm' : s + 's';
+}
+
+function ago(seconds) {
+	if (seconds < 0)
+		return 'not since the router started';
+	return seconds < 1 ? 'just now' : duration(seconds) + ' ago';
+}
+
+function speedText(p, short) {
+	if (!p.up)
+		return short ? '-' : 'No link';
+	if (!p.speed)
+		return short ? 'Up' : 'Link up';
+	var g = p.speed >= 1000, n = g ? p.speed / 1000 : p.speed;
+	return short ? n + (g ? 'G' : 'M') : n + (g ? ' Gbit/s' : ' Mbit/s') + (p.full_duplex ? '' : ', half duplex');
+}
+
+function when(unix) {
+	return new Date(unix * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function modelName(model) {
+	return model === 'USMINI' ? 'USW-Flex-Mini' : model;
+}
+
+function findNetwork(networks, vlan) {
+	return networks.find(function (n) { return n.vlan === vlan; });
+}
+
+function networkLabel(n) {
+	return n.name ? n.name + ' \u00b7 VLAN ' + n.vlan : 'VLAN ' + n.vlan;
+}
+
+function vlanLabel(networks, vlan) {
+	return networkLabel(findNetwork(networks, vlan) || { vlan: vlan });
+}
+
+function portName(p) {
+	return p.name ? 'Port ' + p.port + ' (' + p.name + ')' : 'Port ' + p.port;
+}
+
+var TRUNK = 'VLAN 1 untagged, all others tagged';
+
+function portSummary(p, networks) {
+	var s = p.mode === 'access' ? 'ACCESS \u00b7 ' + vlanLabel(networks, p.vlan) : 'TRUNK \u00b7 all VLANs';
+	return (p.enabled ? '' : 'OFF \u00b7 ') + s + (p.isolated ? ' \u00b7 isolated' : '');
+}
+
+function deviceName(d) {
+	return d.name || d.ip || d.mac;
+}
+
+// What is plugged in, in one line.
+function connectedText(c) {
+	switch (c.kind) {
+	case 'router':
+		return (c.name || 'Router') + ' (router)';
+	case 'switch':
+		return (c.name || c.mac) + ' (switch)';
+	case 'devices':
+		if (c.devices.length)
+			return deviceName(c.devices[0]) + (c.count > 1 ? ' +' + (c.count - 1) + ' more' : '');
+		// falls through
+	case 'count':
+		return plural(c.count, 'device');
+	}
+	return 'Nothing';
+}
+
+function reasonText(s) {
+	return s.name || sentence(s.reason).replace(/\.$/, '');
+}
+
+// ---- switches ----
+
+function groupSwitches(switches) {
+	return {
+		waiting: switches.filter(function (s) { return !s.adopted; }),
+		adopted: switches.filter(function (s) { return s.adopted; })
+	};
+}
+
+function overviewLine(switches) {
+	var g = groupSwitches(switches), out = [g.adopted.length + ' adopted'];
+	var off = g.adopted.filter(function (s) { return !s.online; }).length;
+	var wait = g.waiting.filter(function (s) { return s.state === 'waiting'; }).length;
+	if (off)
+		out.push(off + ' offline');
+	if (wait)
+		out.push(wait + ' waiting for adoption');
+	return out.join(' \u00b7 ');
+}
+
+// The word beside a switch's name. down is set when the daemon is not
+// answering, and then nothing is known.
+function pill(s, down) {
+	if (down)
+		return { kind: 'off', text: 'Not known' };
+	if (s.state === 'other key')
+		return { kind: 'bad', text: 'Other controller' };
+	if (!s.online)
+		return { kind: 'off', text: 'Offline' };
+	if (s.rebooting)
+		return { kind: 'busy', text: 'Restarting...' };
+	switch (s.state) {
+	case 'waiting':
+		return { kind: 'busy', text: 'Waiting for adoption' };
+	case 'adopting':
+	case 'provisioning':
+		return { kind: 'busy', text: 'Adopting...' };
+	case 'sending':
+		return { kind: 'busy', text: 'Sending...' };
+	case 'failed':
+		return { kind: 'bad', text: 'Not confirmed' };
+	}
+	return { kind: 'good', text: 'Online' };
+}
+
+// The small print under a switch's name.
+function switchLine(s, down) {
+	var out = [modelName(s.model)];
+	if (s.ip)
+		out.push(s.ip);
+	if (s.firmware)
+		out.push('firmware ' + s.firmware);
+	if (!down) {
+		if (s.online && s.uptime >= 0)
+			out.push('up ' + duration(s.uptime));
+		out.push((s.online ? 'checked in ' : 'last seen ') + ago(s.seconds_ago));
+	}
+	return out.join(' \u00b7 ');
+}
+
+// Something is under way, so ask more often.
+function inProgress(s) {
+	return !!(s.rebooting || s.locate_pending || s.led_pending || s.change === 'waiting' || s.change === 'sent' ||
+		s.online && (s.state === 'adopting' || s.state === 'provisioning' || s.state === 'sending'));
+}
+
+function locateLabel(s, busy) {
+	if (busy || s.locate_pending)
+		return s.locating ? 'Stopping...' : 'Starting...';
+	return s.locating ? 'Stop locating' : 'Locate';
+}
+
+function ledLabel(s, busy) {
+	return busy || s.led_pending ? 'LED: sending...' : 'LED: ' + (s.led ? 'on' : 'off');
+}
+
+// ---- one switch ----
+
+// The settings as they would be with the staged edits.
+function edited(view) {
+	return view.staged ? view.staged.config : view.config;
+}
+
+// The ports with edits that are not applied, for the amber outline.
+function changedPorts(view) {
+	if (!view.staged)
+		return [];
+	var was = view.config, now = view.staged.config, out = [];
+	now.ports.forEach(function (p, i) {
+		var o = was.ports[i];
+		if (p.name !== o.name || p.mode !== o.mode || (p.vlan || 0) !== (o.vlan || 0) || p.enabled !== o.enabled || p.isolated !== o.isolated)
+			out.push(p.port);
+	});
+	var a = was.mirror || {}, b = now.mirror || {};
+	if (a.source !== b.source || a.dest !== b.dest)
+		[a.dest, b.dest].forEach(function (d) {
+			if (d && out.indexOf(d) < 0)
+				out.push(d);
+		});
+	return out;
+}
+
+function isSending(s) {
+	return s.change === 'waiting' || s.change === 'sent';
+}
+
+// Which controls can be used, and why not. The daemon refuses the same things.
+function portLock(view, port) {
+	if (isSending(view.switch))
+		return { name: true, all: true, why: '' };
+	if (port === view.switch.mgmt_port)
+		return { name: false, all: true, why: 'Management port: its mode and VLAN follow the router\u2019s LAN port.' };
+	return { name: false, all: view.vlans.problems.some(function (p) { return p.blocks; }), why: '' };
+}
+
+// The choices for an access port. One the router no longer has stays in the
+// list, so the page shows what the switch really does.
+function vlanChoices(networks, current) {
+	var out = networks.map(function (n) { return { vlan: n.vlan, text: networkLabel(n) }; });
+	if (current && !findNetwork(networks, current))
+		out.push({ vlan: current, text: 'VLAN ' + current + ' (not on the router)' });
+	return out;
+}
+
+// With no list to choose from, the number has to be typed.
+function typeVLAN(vlans) {
+	return vlans.layout === 'unknown';
+}
+
+function parseVLAN(text) {
+	var n = /^\d{1,4}$/.test(text.trim()) ? Number(text) : 0;
+	return n >= 1 && n <= 4094 ? n : 0;
+}
+
+// The bar with the unsaved changes. seen is set when this page watched the last
+// change go out, so that an old success is not announced again.
+function bar(view, seen, busy) {
+	var s = view.switch, n = view.staged ? view.staged.changes.length : 0;
+	var changes = n ? view.staged.changes : [];
+	var count = plural(n, 'unsaved change');
+	if (busy === 'apply' || s.change === 'waiting')
+		return { kind: 'busy', text: 'Sending... The switch picks this up within about 10 seconds.', changes: changes };
+	if (s.change === 'sent')
+		return { kind: 'busy', text: 'Sent. Waiting for the switch to confirm...', changes: changes };
+	if (view.staged && view.staged.moved)
+		return { kind: 'bad', text: 'The saved settings have changed since these edits were begun. Discard them and start again.', changes: changes, discard: true };
+	if (n && s.change === 'dropped')
+		return { kind: 'bad', text: 'Not sent, and nothing was saved: the switch did not check in. ' + count + '.', changes: changes, discard: true, apply: s.online ? 'Try again' : '', offline: !s.online };
+	if (n)
+		return { kind: 'edit', text: count, changes: changes, discard: true, apply: s.online ? 'Apply' : '', offline: !s.online };
+	if (s.change === 'failed' || s.state === 'failed')
+		return { kind: 'bad', text: 'The switch did not confirm the change.', changes: [], apply: s.online ? 'Retry' : '', offline: !s.online };
+	if (s.change === 'applied' && seen)
+		return { kind: 'good', text: '\u2713 Applied. The switch has confirmed it.', changes: [] };
+	return null;
+}
+
+// Warnings that the bar does not already give.
+function otherWarnings(view) {
+	return view.switch.warnings.filter(function (w) {
+		return !/^the last change was dropped/.test(w) && !/did not confirm the last change/.test(w);
+	});
+}
+
+// ---- the router ----
+
+// Where VLANs are set up. On GL firmware people are never sent to LuCI's page,
+// even when they are using LuCI.
+function vlanPlace(kind, gl) {
+	if (kind === 'gl')
+		return { text: 'Network \u203a LAN', fix: 'Network \u203a LAN and Network \u203a Ethernet Port', link: true };
+	if (gl)
+		return { text: 'the GL.iNet pages, under Network \u203a LAN', fix: 'the GL.iNet pages, under Network \u203a LAN and Network \u203a Ethernet Port', link: false };
+	return { text: 'Network \u203a Interfaces', fix: 'Network \u203a Interfaces, under Devices', link: true };
+}
+
+function problemText(p, place) {
+	var s = sentence(p.text);
+	if (p.blocks)
+		return s + ' Until then, port settings cannot be changed. It is set in ' + place.fix + '.';
+	return p.code === 'none-tagged' ? s : s + ' VLANs are set up in ' + place.fix + '.';
+}
+
+function layoutNote(gl, layout) {
+	return gl && ['bridge-vlan', '8021q', 'swconfig'].indexOf(layout) >= 0 ?
+		'These VLANs were made in LuCI. They work, but the GL.iNet pages do not list them.' : '';
+}
+
+// The banner, if the router's clock was never set and is out by over 2 minutes.
+function clockBanner(clock, now) {
+	if (!clock || clock.state !== 'unset' || Math.abs(clock.time - now) <= 120)
+		return '';
+	return 'It shows ' + when(clock.time) + ', and this device says ' + when(now) + '. Snapshot times may be wrong.';
+}
+
+function clockText(state) {
+	return {
+		ntp: 'Set from the internet.',
+		browser: 'Set from a browser since the router started.'
+	}[state] || 'Not set since the router started.';
+}
+
+// The daemon says which confirmation is needed. This is the way back.
+function confirmText(error) {
+	return sentence(String(error).replace(/^this needs confirming: /, ''));
+}
