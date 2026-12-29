@@ -1,0 +1,8 @@
+
+config main 'main'
+	option enabled '1'
+	option interface 'lan'
+	option inform_host 'unifi'
+	option inform_port '8080'
+	option log_level 'info'
+

@@ -1,0 +1,7 @@
+# The project's names, version and nothing else. Every file name, folder, socket
+# and service on the router follows from these (spec 9.1). Read by the shell and
+# by make, so: no quotes and no spaces.
+NAME=unifi-unplugged
+ID=unplugged
+VERSION=0.4.0
+RELEASE=1

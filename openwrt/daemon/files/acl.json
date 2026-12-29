@@ -1,0 +1,15 @@
+{
+	"@NAME@": {
+		"description": "Manage UniFi switches with @NAME@",
+		"read": {
+			"ubus": {
+				"@ID@": [ "status", "config", "snapshots" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"@ID@": [ "apply", "restore", "adopt", "forget", "locate" ]
+			}
+		}
+	}
+}
