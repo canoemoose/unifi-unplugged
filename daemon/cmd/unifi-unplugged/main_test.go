@@ -20,6 +20,7 @@ import (
 	"unifi-unplugged/daemon/internal/controller"
 	"unifi-unplugged/daemon/internal/flexmini"
 	"unifi-unplugged/daemon/internal/flexminitest"
+	"unifi-unplugged/daemon/internal/hosttools"
 	"unifi-unplugged/daemon/internal/store"
 )
 
@@ -37,6 +38,7 @@ type rig struct {
 }
 
 func newRig(t *testing.T) *rig {
+	hosttools.UCI(t, hosttools.Releases[0])
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +55,7 @@ func (r *rig) start(extra ...string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- daemon(ctx, append([]string{"-listen", r.addr, "-inform-url", r.url(), "-state-dir", r.dir, "-socket", sock, "-leases", ""}, extra...))
+		done <- daemon(ctx, append([]string{"-listen", r.addr, "-inform-url", r.url(), "-state-dir", r.dir, "-config-dir", r.dir, "-socket", sock, "-leases", ""}, extra...))
 	}()
 	stopped := false
 	r.stop = func() {

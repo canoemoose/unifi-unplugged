@@ -2,8 +2,6 @@ package desired
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -110,35 +108,5 @@ func TestParseRefusesWhatItCannotBeSureOf(t *testing.T) {
 		if _, err := Parse([]byte(bad)); err == nil {
 			t.Errorf("%.20q was accepted", bad)
 		}
-	}
-}
-
-func TestFile(t *testing.T) {
-	dir := t.TempDir()
-	f := NewFile(dir)
-	if c, err := f.Load(mac); c != nil || err != nil {
-		t.Fatalf("none yet: %v, %v", c, err)
-	}
-	want := Default()
-	want.Ports[2] = Port{Port: 3, Name: "FOH", Mode: Access, VLAN: 20, Enabled: true, Isolated: true}
-	want.Mirror = &Mirror{Source: 5, Dest: 4}
-	if err := f.Save(mac, want); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := f.Load(mac); err != nil || !got.Equal(want) {
-		t.Errorf("got %+v, %v", got, err)
-	}
-	path := filepath.Join(dir, "desired", "00005e005310.json")
-	os.WriteFile(path, []byte(`{"led":true}`), 0o600)
-	if _, err := f.Load(mac); err == nil {
-		t.Error("a bad hand edit was accepted")
-	}
-	for range 2 {
-		if err := f.Delete(mac); err != nil {
-			t.Error(err)
-		}
-	}
-	if _, err := os.Stat(path); err == nil {
-		t.Error("the file is still there")
 	}
 }

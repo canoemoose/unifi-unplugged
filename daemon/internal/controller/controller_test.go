@@ -14,6 +14,7 @@ import (
 
 	"unifi-unplugged/daemon/internal/desired"
 	"unifi-unplugged/daemon/internal/flexminitest"
+	"unifi-unplugged/daemon/internal/hosttools"
 	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/store"
 	"unifi-unplugged/daemon/internal/wire"
@@ -22,6 +23,8 @@ import (
 const (
 	mac1 = "00:00:5e:00:53:10"
 	mac2 = "00:00:5e:00:53:11"
+
+	settingsFile = "unplugged"
 )
 
 type memStore struct {
@@ -57,8 +60,13 @@ func newBench(t *testing.T, st *memStore) *bench {
 // restart of the first.
 func newBenchIn(t *testing.T, st *memStore, dir string) *bench {
 	t.Helper()
+	hosttools.UCI(t, hosttools.Releases[0])
+	settings, err := desired.NewUCI(dir, settingsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
 	b := &bench{t: t, st: st, dir: dir, log: &bytes.Buffer{}, now: time.Now()}
-	c, err := New(Config{Store: st, Desired: desired.NewFile(dir), Snapshots: snapshot.NewFile(dir), RouterMAC: flexminitest.RouterMAC, InformURL: "http://unifi:8080/inform",
+	c, err := New(Config{Store: st, Desired: settings, Snapshots: snapshot.NewFile(dir), RouterMAC: flexminitest.RouterMAC, InformURL: "http://unifi:8080/inform",
 		Log: slog.New(slog.NewTextHandler(b.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Now: func() time.Time { return b.now }})
 	if err != nil {

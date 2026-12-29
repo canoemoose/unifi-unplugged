@@ -89,6 +89,91 @@ func (b *bench) files() map[string]string {
 	return out
 }
 
+// edit changes the settings file the way a person would, over SSH.
+func (b *bench) edit(old, new string) {
+	b.t.Helper()
+	p := filepath.Join(b.dir, settingsFile)
+	was, err := os.ReadFile(p)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	now := strings.Replace(string(was), old, new, 1)
+	if now == string(was) {
+		b.t.Fatalf("%q is not in the settings:\n%s", old, was)
+	}
+	if err := os.WriteFile(p, []byte(now), 0o600); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+func (b *bench) reload(want bool) {
+	b.t.Helper()
+	if got, err := b.Reload(); err != nil || got != want {
+		b.t.Fatalf("reload: %v, %v, want %v", got, err, want)
+	}
+}
+
+func TestReload(t *testing.T) {
+	b, f := adoptedSwitch(t)
+	b.reload(false)
+	b.apply(access(2, 20))
+	b.settle(f)
+	b.reload(false) // our own save
+	version := b.st.saved[0].CfgVersion
+
+	b.edit("'20'", "'30'")
+	b.settle(f)
+	if f.Port(2).PVID != 20 {
+		t.Error("an edit was used before anyone asked for a reload")
+	}
+	b.reload(true)
+	b.reload(false)
+	b.settle(f)
+	if f.Port(2).PVID != 30 || b.st.saved[0].CfgVersion == version {
+		t.Error("the edit was not sent under a new version")
+	}
+
+	b.edit("option mode 'access'", "option mode 'acces'")
+	b.reload(true)
+	for range 4 {
+		if r := b.checkIn(f); r != "noop" {
+			t.Fatalf("a bad edit: the switch got %s", r)
+		}
+	}
+	b.wantWarning("cannot be used")
+	b.edit("option mode 'acces'", "option mode 'access'")
+	b.reload(true)
+	b.settle(f)
+	b.wantWarning("")
+
+	// Offline: nothing is queued as a change, but the saved config goes out
+	// when the switch is back (decided for M3).
+	b.now = b.now.Add(time.Hour)
+	b.edit("'30'", "'40'")
+	b.reload(true)
+	if s := b.status(); s.State == Sending || s.Change == ChangeWaiting {
+		t.Errorf("an edit to an offline switch shows as %q, %q", s.State, s.Change)
+	}
+	b.settle(f)
+	if f.Port(2).PVID != 40 {
+		t.Error("the edit was not sent when the switch came back")
+	}
+}
+
+// A hand edit nobody has announced yet must not be hidden by our own save.
+func TestReloadAfterSavingOverAnEdit(t *testing.T) {
+	b, f := adoptedSwitch(t)
+	b.apply(access(2, 20))
+	b.settle(f)
+	b.edit("option led '1'", "option led '1'\n\toption name 'Rack'")
+	b.apply(access(2, 30))
+	b.settle(f)
+	b.reload(true)
+	if !strings.Contains(b.files()[filepath.Join(b.dir, settingsFile)], "'Rack'") {
+		t.Error("the edit was lost")
+	}
+}
+
 func TestApply(t *testing.T) {
 	b, f := adoptedSwitch(t)
 	full := with(func(c *desired.Config) {
@@ -275,9 +360,7 @@ func TestResendsWhenTheLinesChange(t *testing.T) {
 	b.apply(access(2, 20))
 	b.settle(f)
 	version := b.st.saved[0].CfgVersion
-	if err := desired.NewFile(b.dir).Save(mac1, access(2, 30)); err != nil {
-		t.Fatal(err)
-	}
+	b.edit("'20'", "'30'")
 	b = newBenchIn(t, b.st, b.dir)
 	b.settle(f)
 	if f.Port(2).PVID != 30 || b.st.saved[0].CfgVersion == version {
@@ -289,7 +372,7 @@ func TestUnusableSavedConfigLeavesTheSwitchAlone(t *testing.T) {
 	b, f := adoptedSwitch(t)
 	b.apply(access(2, 20))
 	b.settle(f)
-	os.WriteFile(filepath.Join(b.dir, "desired", "00005e005310.json"), []byte(`{"led":true}`), 0o600)
+	b.edit("option enabled '1'", "option enable '1'")
 	b = newBenchIn(t, b.st, b.dir)
 	for range 4 {
 		if r := b.checkIn(f); r != "noop" {
@@ -517,8 +600,8 @@ func TestForgottenSwitchStartsAfresh(t *testing.T) {
 	if err := b.Forget(mac1, true); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(b.files()); n != 0 || len(b.st.saved) != 0 {
-		t.Errorf("%d files are left", n)
+	if left := b.files(); len(left) != 1 || strings.Contains(left[filepath.Join(b.dir, settingsFile)], mac1) || len(b.st.saved) != 0 {
+		t.Errorf("something is left: %v", left)
 	}
 	f.Reset()
 	b.checkIn(f)

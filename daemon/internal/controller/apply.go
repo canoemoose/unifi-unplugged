@@ -440,3 +440,30 @@ func onOff(b bool) string {
 	}
 	return "off"
 }
+
+// Reload takes in settings that were edited by hand. An edit goes out at the
+// switch's next check-in, however long that takes: it counts as sending the
+// saved config again, not as applying something new. It reports whether there
+// was an edit.
+func (c *Controller) Reload() (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	changed, err := c.cfg.Desired.Changed()
+	if err != nil || !changed {
+		return false, err
+	}
+	c.cfg.Log.Info("the settings file was edited, reading it again")
+	for _, mac := range slices.Sorted(maps.Keys(c.devices)) {
+		if d := c.devices[mac]; d.stored {
+			c.loadWanted(d)
+		}
+	}
+	return true, nil
+}
+
+// Healthy returns once the controller is free to work. If it is stuck, so is
+// the caller, which is what the watchdog looks for.
+func (c *Controller) Healthy() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+}

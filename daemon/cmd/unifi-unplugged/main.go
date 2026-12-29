@@ -39,7 +39,10 @@ func usage() error {
   %[1]s cli snapshot list <mac>   list its earlier settings
   %[1]s cli snapshot restore [-confirm] <mac> <number>
   %[1]s cli locate <mac> on|off   flash its light, for up to 2 minutes
-  %[1]s cli bench ...             bench tests, if the daemon was started with -bench`, app.Name)
+  %[1]s cli reload                read the settings file again after editing it
+  %[1]s cli bench ...             bench tests, if the daemon was started with -bench
+  %[1]s rpc list|call <method>    for rpcd, which LuCI goes through
+  %[1]s version`, app.Name)
 }
 
 func main() {
@@ -60,6 +63,11 @@ func run(args []string) error {
 		return daemon(ctx, args[1:])
 	case "cli":
 		return cli(args[1:])
+	case "rpc":
+		return rpc(args[1:], os.Stdin, os.Stdout)
+	case "version":
+		fmt.Println(app.Version)
+		return nil
 	}
 	return usage()
 }
@@ -71,29 +79,36 @@ func daemon(ctx context.Context, args []string) error {
 	listen := fs.String("listen", "127.0.0.1:8080", "address for informs; use the router's LAN address")
 	informURL := fs.String("inform-url", "http://unifi:8080/inform", "inform URL given to switches")
 	stateDir := fs.String("state-dir", app.StateDir(), "folder for keys and state")
+	configDir := fs.String("config-dir", "/etc/config", "folder of the settings file, "+app.ID)
 	socket := fs.String("socket", app.Socket(), "control socket")
+	wait := fs.Duration("wait", 0, "how long to wait for an earlier daemon to finish stopping")
 	leases := fs.String("leases", "/tmp/dhcp.leases", "DHCP lease file for the port 22 fallback; empty turns it off")
 	luci := fs.String("luci", "", "pass everything except informs on to LuCI here, e.g. http://127.0.0.1:8080; empty turns it off")
-	debug := fs.Bool("debug", false, "log ignored requests too")
+	logLevel := fs.String("log-level", "info", "debug, info, warn or error; debug logs ignored requests too")
+	syslog := fs.Bool("syslog", false, "log to standard output without times, for procd to pass to syslog")
 	bench := fs.Bool("bench", false, "allow the bench commands (raw config and commands): tests only")
 	benchDir := fs.String("bench-dir", "/tmp/unplugged/informs", "with -bench, folder for decoded informs; empty turns saving off")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 
-	level := slog.LevelInfo
-	if *debug {
-		level = slog.LevelDebug
-	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	log := newLog(*logLevel, *syslog)
 
 	// The socket comes first: it is what stops two daemons sharing one state folder.
 	cl, err := control.Listen(*socket)
+	for end := time.Now().Add(*wait); errors.Is(err, control.ErrInUse) && time.Now().Before(end) && ctx.Err() == nil; {
+		time.Sleep(100 * time.Millisecond)
+		cl, err = control.Listen(*socket)
+	}
 	if err != nil {
 		return err
 	}
 	defer cl.Close()
 	st, err := store.NewFile(*stateDir)
+	if err != nil {
+		return err
+	}
+	settings, err := desired.NewUCI(*configDir, app.ID)
 	if err != nil {
 		return err
 	}
@@ -110,7 +125,7 @@ func daemon(ctx context.Context, args []string) error {
 		log.Warn("the router's MAC is not known, so the switches must say which port leads to it", "listen", *listen)
 	}
 	c, err := controller.New(controller.Config{
-		Store: st, Desired: desired.NewFile(*stateDir), Snapshots: snapshot.NewFile(*stateDir),
+		Store: st, Desired: settings, Snapshots: snapshot.NewFile(*stateDir),
 		InformURL: *informURL, RouterMAC: router, Log: log, OnInform: onInform,
 	})
 	if err != nil {
@@ -125,6 +140,7 @@ func daemon(ctx context.Context, args []string) error {
 			return err
 		}
 	}
+	handler = withHealth(handler, c)
 	il, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err
@@ -152,7 +168,7 @@ func daemon(ctx context.Context, args []string) error {
 	failed := make(chan error, 2)
 	go func() { failed <- inform.Serve(il) }()
 	go func() { failed <- ctl.Serve(cl) }()
-	log.Info("listening", "inform", il.Addr().String(), "inform_url", *informURL, "state", *stateDir)
+	log.Info("listening", "version", app.Version, "inform", il.Addr().String(), "inform_url", *informURL, "state", *stateDir)
 
 	if *bench {
 		log.Warn("bench commands are on: for tests only", "informs", *benchDir)
@@ -164,6 +180,42 @@ func daemon(ctx context.Context, args []string) error {
 		log.Info("stopping")
 	}
 	return errors.Join(err, shutdown(inform), shutdown(ctl))
+}
+
+// newLog makes the logger. A level that is not known, perhaps a slip in the
+// settings file, must not keep the daemon from starting.
+func newLog(level string, syslog bool) *slog.Logger {
+	var l slog.Level
+	err := l.UnmarshalText([]byte(level))
+	o, out := &slog.HandlerOptions{Level: l}, os.Stderr
+	if syslog {
+		// procd marks everything on standard error as an error. logd adds the time.
+		out = os.Stdout
+		o.ReplaceAttr = func(groups []string, a slog.Attr) slog.Attr {
+			if a.Key == slog.TimeKey && len(groups) == 0 {
+				return slog.Attr{}
+			}
+			return a
+		}
+	}
+	log := slog.New(slog.NewTextHandler(out, o))
+	if err != nil {
+		log.Warn("the log level is not debug, info, warn or error: using info", "level", level)
+	}
+	return log
+}
+
+// withHealth answers the watchdog on the port the switches use, so that it
+// tests the same path they take. A stuck controller means no answer.
+func withHealth(next http.Handler, c *controller.Controller) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != app.HealthPath() {
+			next.ServeHTTP(w, r)
+			return
+		}
+		c.Healthy()
+		fmt.Fprintln(w, "ok")
+	})
 }
 
 // shutdown lets requests finish, then closes what is left. A connection that was
@@ -257,6 +309,17 @@ func cli(args []string) error {
 			return err
 		}
 		fmt.Printf("locate %s: it takes up to about 10 seconds to reach the switch\n", rest[1])
+		return nil
+	case cmd == "reload" && len(rest) == 0:
+		changed, err := c.Reload()
+		if err != nil {
+			return err
+		}
+		if changed {
+			fmt.Println("the settings were read again: edits go out as switches check in, and status shows any problem")
+		} else {
+			fmt.Println("the settings have not been edited")
+		}
 		return nil
 	case cmd == "bench":
 		return benchCLI(c, rest)

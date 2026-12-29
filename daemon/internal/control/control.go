@@ -104,6 +104,10 @@ func Handler(c *controller.Controller, bench bool) http.Handler {
 	}
 	m.HandleFunc("POST /adopt", action(func(q request) error { return c.Adopt(q.MAC) }))
 	m.HandleFunc("POST /forget", action(func(q request) error { return c.Forget(q.MAC, q.Force) }))
+	m.HandleFunc("POST /reload", func(w http.ResponseWriter, _ *http.Request) {
+		changed, err := c.Reload()
+		answer(w, changed, err)
+	})
 	m.HandleFunc("POST /locate", action(func(q request) error { return c.Locate(q.MAC, q.On) }))
 	if bench {
 		m.HandleFunc("POST /bench/config", func(w http.ResponseWriter, r *http.Request) {
@@ -121,12 +125,15 @@ func Handler(c *controller.Controller, bench bool) http.Handler {
 	return m
 }
 
+// ErrInUse means another daemon has the socket.
+var ErrInUse = errors.New("another daemon is already using it")
+
 // Listen opens the socket, replacing one left behind by a crash but not one a
 // running daemon still answers.
 func Listen(path string) (net.Listener, error) {
 	if c, err := net.DialTimeout("unix", path, time.Second); err == nil {
 		c.Close()
-		return nil, fmt.Errorf("another daemon is already using %s", path)
+		return nil, fmt.Errorf("%s: %w", path, ErrInUse)
 	}
 	if i, err := os.Lstat(path); err == nil {
 		if i.Mode()&os.ModeSocket == 0 {
@@ -225,6 +232,12 @@ func (c *Client) Snapshots(mac string) (s []snapshot.Snapshot, err error) {
 func (c *Client) Restore(mac string, seq int, confirm bool) (notes []string, err error) {
 	err = c.do(http.MethodPost, "/snapshots/restore", applyRequest{MAC: mac, Seq: seq, Confirm: confirm}, &notes)
 	return notes, err
+}
+
+// Reload makes the daemon read the settings file again if it was edited.
+func (c *Client) Reload() (changed bool, err error) {
+	err = c.do(http.MethodPost, "/reload", nil, &changed)
+	return changed, err
 }
 
 // Locate starts or stops the flashing light.
