@@ -11,7 +11,8 @@ In progress. The plan is step 7 of `docs/m4-scope.md`.
 - `devices.json`, with the switch's key, copied from the bench folder in RAM to `/etc/unifi-unplugged/`.
 - Bench daemon stopped, its `iptables` redirect removed, and the hand-made `address=/unifi/192.168.8.1` removed from `/etc/config/dhcp`.
 - Package installed with `opkg install`, offline. **To undo: `opkg remove unifi-unplugged`.**
-- `/tmp/unplugged` is still there, in RAM.
+- Rebooted, which cleared the bench folder `/tmp/unplugged`.
+- A port forward added and deleted in the GL pages.
 
 A backup of the router's settings from before all this is on Matt's PC, not in the repo.
 
@@ -26,9 +27,12 @@ A backup of the router's settings from before all this is on Matt's PC, not in t
 | Daemon killed | LuCI back on 8080 within about 3 seconds, daemon back after about 8 |
 | Daemon frozen | LuCI back on 8080 within about 8 seconds, daemon restarted and back after about 35 |
 | Memory | Daemon 8.1 MB, just after a start. Watchdog 1.1 MB |
-
-Whether the switch itself looks up the name again has not been seen separately: it may have remembered the address.
+| Reboot | Everything back by itself. Port 8080 answered from the daemon about 90 seconds after the command |
+| Port forward added and deleted in the GL pages | The firewall reloaded, and the redirect stayed. The watchdog has set it only once since the boot. GL did not change `/etc/config/firewall`, so it keeps port forwards somewhere else |
+| `config apply`: port 4 named `M4 Café` and off | Confirmed first time. The daemon did not reload for its own save |
+| Factory reset | The switch found the router by the name `unifi`, without the port 22 message, and waited. It gave its address as 192.168.1.20 until it was adopted |
+| Adopted again | In sync on a new key after about 25 seconds, with port 4 named and off again. The new key is not in the log |
 
 ## Still to do
 
-Reboot, a firewall change in the GL pages, factory reset and re-adoption, memory after an hour, removal.
+Memory after an hour, removal.

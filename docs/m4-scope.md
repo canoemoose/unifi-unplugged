@@ -69,10 +69,10 @@ Order that keeps the switch's key, with the files left on the bench in `/tmp/unp
 
 - [x] Remove the bench daemon, redirect and hand-made DNS entry. Keep the switch's key: it moves to `/etc/unifi-unplugged/`.
 - [x] Install the package. The switch is still managed, with no reset.
-- [ ] Reboot: the daemon starts by itself, and LuCI on 8080 and the GL pages work.
+- [x] Reboot: the daemon starts by itself, and LuCI on 8080 and the GL pages work.
 - [x] Kill it, then freeze it: LuCI on 8080 comes back both times.
-- [ ] Change a firewall setting in the GL pages: is the redirect still there? (Spec 16.)
-- [ ] Factory-reset the switch and adopt it, with the settings coming back.
+- [x] Change a firewall setting in the GL pages: is the redirect still there? (Spec 16.)
+- [x] Factory-reset the switch and adopt it, with the settings coming back.
 - [ ] Remove the package: nothing is left but keys and settings.
 - [ ] Memory after an hour, and installed size.
 

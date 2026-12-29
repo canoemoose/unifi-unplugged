@@ -681,8 +681,8 @@ Answered by P0 on 28 Dec 2026 (9: DSA, Bootstrap theme, LuCI on 8080; 10: a dhcp
 9. GL firmware: DSA or swconfig on the LAN port; LuCI theme; what's on port 8080.
 10. Does the GL UI revert UCI network/firewall/dhcp changes made outside it?
 
-To check in M4:
-- Does the GL UI keep a firewall redirect added through UCI when it changes firewall settings? (6.2.1)
+Settled in M4 (29 Dec 2026):
+- Does the GL UI keep the port 8080 redirect when it changes firewall settings? Yes, for a port forward added and deleted. The redirect is not in UCI (6.2.1).
 
 Desk work before M1 (11: yes; 12: 8.3 MB for the M2 daemon; unifi-emu's `inform` package is about 0.26 MB of that):
 11. Do unifi-emu's exported `inform` functions cover the controller's direction (decode requests, encode replies)?
