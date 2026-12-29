@@ -128,7 +128,7 @@ The daemon package goes to 0.5.0. `cli config apply` and `cli snapshot restore` 
 ## Steps
 
 - [x] 1. **On the router, with Matt.** Make two VLANs in GL's VLAN page and record what it writes. Check that the one LAN port can carry both, tagged. Remove them, do the same in LuCI, then change something unrelated in the GL pages and see whether they survive. Add a one-line test page to GL's menu that shows the daemon's status, then remove it. Try Reboot with the bench command. Save the scrubbed network files as test data, and write `docs/findings/M5-vlans-and-page.md`.
-- [ ] 2. Correct the spec, and the web page rules in `CLAUDE.md`, which only allow LuCI and no Lua: 5.3, 5.3.1, 5.3.2, 5.4, 5.5.1, 5.6, 5.8, 6.6, 8 and 9, for the above and for the cuts.
+- [x] 2. Correct the spec, and the web page rules in `CLAUDE.md`, which only allowed LuCI and no Lua: 5.3, 5.3.1, 5.3.2, 5.4, 5.5.1, 5.6, 5.8, 6.6, 8 and 9, for the above and for the cuts.
 - [ ] 3. VLAN reader and checks.
 - [ ] 4. Status, connected devices, clock.
 - [ ] 5. Staging, change list, warnings, the other new methods, and the access list.

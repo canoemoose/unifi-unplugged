@@ -12,7 +12,7 @@ Most of the protocol is now described the same way by several independent projec
 |---|---|---|
 | Packet format, flags, AES-CBC/GCM, zlib | unifi-emu, dragoman, open-unifi, jrjparks guide, Flex Direct | Settled |
 | A factory device informs with the default key; the controller answers with `setparam` whose `mgmt_cfg` carries `authkey=`; then `system_cfg`; applied when the device reports the cfgversion ("adoption over inform") | unifi-emu, dragoman (observed on Network 10.6 and 11.2), open-unifi, Flex Direct's code | Settled for UniFi devices in general |
-| Commands: `set-locate`/`unset-locate`, `upgrade` (version, md5sum, url), `reboot`, `setdefault` | unifi-emu, dragoman, unifi-openwrt | Settled in general. Locate works on the Flex Mini (P2, 28 Dec 2026); `reboot` and `upgrade` still to confirm there |
+| Commands: `set-locate`/`unset-locate`, `upgrade` (version, md5sum, url), `reboot`, `setdefault` | unifi-emu, dragoman, unifi-openwrt | Settled in general. Locate works on the Flex Mini (P2, 28 Dec 2026); `reboot` too (29 Dec 2026); `upgrade` still to confirm there |
 | Informs carry per-port `mac_table` and an `lldp_table` | unifi-emu, dragoman | Settled, the Flex Mini included (P1, 28 Dec 2026) |
 | Full-firmware VLAN model: `switch.vlan.N.*` with per-port `untagged`/`tagged`/`exclude` | dragoman (observed), unifi-emu | Settled; used by the v2 driver |
 | Flex Mini hardware: Nuvoton MCU, RTL8367RB, no SSH; config survives power cycles with no controller | jade.wtf, finngineering, Flex Direct | Settled |
@@ -50,7 +50,7 @@ A portable network kit has a GL.iNet Mango 2 as router and one or more USW-Flex-
 - Live status: link up/down, speed, per-port counters, switch uptime, firmware version, last inform.
 - Connected devices per port, named from the router's DHCP leases (section 6.6; only if the Flex Mini reports its MAC table).
 - Snapshot/restore of switch config, plus remote factory reset; the saved config goes back out once the switch is adopted again.
-- LuCI web UI.
+- Web pages in the router's own interface: GL's on GL firmware, LuCI on plain OpenWrt (5.3, decided 29 Dec 2026).
 - Packages for GL.iNet firmware 4.x (OpenWrt 22.03, `.ipk`) **and** stock OpenWrt 25.12+ (`.apk`).
 - **VLANs defined once, in OpenWrt.** The plugin reads the router's VLAN networks rather than keeping its own list (section 5.5).
 - **Switch firmware upgrades**: straight from Ubiquiti when online, or from a copy kept on the router when offline (section 6.4.1).
@@ -72,7 +72,7 @@ More likely than adding APs. The candidates are the Flex, Ultra and Lite lines a
 These were raised and judged no worse than the plain unmanaged switches the kit uses today:
 - **Loop detection.** No STP on the Flex Mini; with 5-port switches a double link is unlikely. Topology stays a strict tree by convention.
 - **Spare-router failover.** Covered as far as needed by LuCI's normal System › Backup, which includes `/etc/unifi-unplugged/` and `/etc/config/unplugged` (keys and config). The test plan checks a restore onto a second Mango 2 once; nothing more is built for it.
-- **Alerting/notifications** beyond the LuCI pages.
+- **Alerting/notifications** beyond the web pages.
 - **Automatic rollback of switch config.** Not possible: the switch starts every exchange, so a switch that's been cut off can't be sent its old config. Risky edits are locked or confirmed instead (5.3).
 
 ## 3. Target platforms
@@ -108,12 +108,13 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 ## 5. Architecture
 
 ```
- Browser ──HTTPS──> LuCI (JS views) ──ubus──> rpcd ──exec──> unifi-unplugged rpc <cmd>
+ Browser ──> LuCI ──ubus──> rpcd ──exec──> unifi-unplugged rpc <cmd>
+ Browser ──> GL's interface ──RPC file (Lua)──ubus──> rpcd, as above
                                                                    │ unix socket
                                                                    v
  Flex Mini(s) ──inform HTTP :8080──────────────────────────> unifi-unplugged daemon
  Flex Mini(s) <──TLS :22 handoff (Path B fallback only)──────        │
- Flex Mini(s) ──UDP :10001 discovery (optional)────────────>         │
+                                                                   │
                                                                     v
                                           /etc/config/unplugged   (desired config, UCI)
                                           /etc/unifi-unplugged/         (keys, state, snapshots)
@@ -134,24 +135,28 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 - `/usr/libexec/rpcd/unplugged` is a wrapper for `unifi-unplugged rpc`. rpcd names the object after the file, so it is `unplugged` (9.1). A failure is an ordinary reply with an `error` text in it, because rpcd drops the output of a failed command. The exec-plugin interface exists on both 22.03 and 25.12. **Don't** use ucode rpcd plugins (risk on 22.03).
 - ACL: `/usr/share/rpcd/acl.d/unifi-unplugged.json`, in the daemon's package beside the methods it lists (29 Dec 2026). Read: `status`, `config`, `snapshots`. Write: `apply`, `restore`, `adopt`, `forget`, `locate`.
 
-### 5.3 LuCI app (`luci-app-unifi-unplugged`)
-- Client-side JS views only (`/www/luci-static/resources/view/unifi-unplugged/*.js`) and menu JSON (`/usr/share/luci/menu.d/`). **No** Lua/CBI.
-- Plain JavaScript. Use LuCI's `ui`, `rpc` and `uci` modules for plumbing, dialogs and notifications. The port cards and switch cards are **custom DOM with the package's own stylesheet**, because LuCI's `form` widgets can't draw them.
-- The stylesheet uses LuCI's theme CSS variables where they exist, and must be checked in the bootstrap light and dark themes on both 22.03 and 25.12.
-- The UI mockup design canvas is the **layout and behaviour** reference, not a pixel spec: fonts and exact colours follow the LuCI theme.
+### 5.3 Web pages (`luci-app-unifi-unplugged`)
+
+**One page, two thin wrappers** (decided 29 Dec 2026). On GL firmware the pages are in GL's own Network menu, behind GL's login, so nobody needs Advanced Settings. On plain OpenWrt they are in LuCI under Network › Switches. Screens, wording and rules are shared. A wrapper only knows its menu, its login, how to reach the daemon, its theme's colours, and where that firmware sets up VLANs.
+- **GL wrapper:** a menu file in `/usr/share/oui/menu.d/`, a Vue component in plain JavaScript in `/www/views/`, and a Lua RPC file in `/usr/lib/oui-httpd/rpc/` that passes a fixed list of our methods to `ubus` and does nothing else. Tried on the Mango 2 (M5 step 1, 29 Dec 2026). GL does not promise to keep this working, so the LuCI wrapper is installed there too, as a fallback.
+- The page script can be read without logging in, like GL's own, so it holds nothing private.
+- **LuCI wrapper:** client-side JS views (`/www/luci-static/resources/view/unifi-unplugged/*.js`) and menu JSON (`/usr/share/luci/menu.d/`). **No** Lua/CBI on this side.
+- Plain JavaScript, with no build tools beyond joining the shared files to a wrapper. The shared page uses neither LuCI's nor GL's widgets, only **custom DOM with the package's own stylesheet**.
+- The stylesheet uses the theme variables of whichever interface it is in. Check it in GL's themes, and in LuCI's bootstrap light and dark themes on both 22.03 and 25.12.
+- The UI mockup design canvas is the **layout and behaviour** reference, not a pixel spec: fonts and exact colours follow the theme.
 - **VLAN colours** are assigned deterministically from the VLAN ID out of a fixed palette of 8 (the uplink's native VLAN is always grey), so a VLAN has the same colour on every page and every router. Colour is never the only cue: the name and ID are always shown.
 
 #### 5.3.1 Pages
-1. **Switches**: a card per switch with a mini front panel coloured by VLAN, status, firmware (flagged if not the pinned version), device count and check-in age; a name you can edit in place; **Locate**; Open; Upgrade (if not pinned); Forget (offline only). A "Waiting for adoption" panel lists factory switches with Adopt and Ignore.
+1. **Switches**: a card per switch with a mini front panel coloured by VLAN, status, firmware (flagged if not the pinned version), device count and check-in age; a name you can edit in place; **Locate**; Open; Upgrade (if not pinned); Forget (offline only). A "Waiting for adoption" panel lists factory switches with Adopt.
 2. **Switch detail**:
    - The switch name is the page heading, click-to-edit.
    - **Locate**, LED, Reboot and Factory reset in the header.
    - A front-panel row of port cards, each editable in place: name as click-to-edit text, Access/Trunk toggle styled as a chip, VLAN dropdown on its own line (access ports only: a trunk has nothing to choose, 6.7), and a "⋯" menu holding only what the model supports (5.7): port enabled, isolate.
    - Counters table with a Connected column (6.6); mirror config.
 3. **Firmware**: each switch's version with Upgrade; the pinned version; and the copies kept on this router for offline use (version, size, MD5), with "Keep a copy of the latest" (needs internet) and Upload. An upgrade shows **states, not a percentage** (sent → flashing, switch offline, with elapsed time → reports new version), because the switch is silent while it flashes.
-4. **Snapshots**: per switch, ordered by sequence; reason (before apply / before reset / before upgrade / manual); time with a "clock not set" marker where relevant; export/import JSON. **Restore loads the snapshot as staged changes** on the switch page, to be applied from the usual bar.
-5. **Settings**: router clock status and "Set from this device" (5.8); the inform address (6.2.1), port and interface; discovery; log level; backup note; Release all switches (uninstall).
-6. **Adopt dialog** (from the Switches page): name (defaults to model plus the last 4 of the MAC); starting config (every port a trunk, as from the factory / copy from another switch / restore a snapshot).
+4. **Snapshots**: per switch, ordered by sequence; reason (before apply / before reset / before upgrade / manual, with a name); time with a "clock not set" marker where relevant. Those taken by hand do not count towards the 10 (5.6). **Restore loads the snapshot as staged changes** on the switch page, to be applied from the usual bar.
+5. **Settings**: router clock status and "Set from this device" (5.8); log level; backup note; the inform address (6.2.1), port and interface, shown but not editable until it is known how to tell an adopted switch (section 16, question 7); Release all switches (M6).
+6. **Adopt dialog** (from the Switches page): name (defaults to model plus the last 4 of the MAC); starting config (every port a trunk, as from the factory / copy from another switch). A switch with saved settings gets those back, and the dialog says so.
 
 There's no separate Networks page: VLANs come from OpenWrt (5.5).
 
@@ -162,7 +167,7 @@ There's no separate Networks page: VLANs come from OpenWrt (5.5).
 | Switch name | **Immediate**, on Enter/blur, with a brief "✓ Saved" (Esc cancels). Stored on the router only (UCI); never pushed to the switch, so it can't affect its config. |
 | LED on/off | **Immediate.** One setting, harmless. |
 | Locate | **Immediate**, temporary, never stored (6.4.2). |
-| Reboot, Factory reset, Forget, Upgrade, Release all | **Immediate, after a confirm dialog.** |
+| Reboot (back in about 15 seconds, so shown by the uptime starting again, not by going offline (M5 step 1, 29 Dec 2026)), Factory reset, Forget, Upgrade, Release all | **Immediate, after a confirm dialog.** |
 
 #### 5.3.3 Apply flow
 No separate review screen. This bar belongs to the package and is separate from LuCI's own "Unsaved Changes" indicator, which it never uses (5.4.1).
@@ -208,7 +213,6 @@ config main 'main'
 	option interface 'lan'
 	option uplink_device ''          # empty = device of 'interface'
 	option firmware_pin ''           # e.g. 'USW-Flex-Mini=2.1.6.762'
-	option discovery '1'
 	option log_level 'info'
 
 config switch
@@ -241,14 +245,14 @@ config mirror
 
 Ports store the **VLAN number**, not the OpenWrt interface name (decided 28 Dec 2026), so renaming a network changes nothing. The UI looks up the name to show it. If a VLAN no longer exists in OpenWrt, the affected ports are flagged in the UI and the switch keeps its last applied config until fixed.
 
-Validation, rejected by the daemon and shown in the UI:
-- every VLAN number used exists in OpenWrt (5.5, from M5);
+Checked by the daemon and shown in the UI:
+- a port being changed to a VLAN that does not exist in OpenWrt (5.5). A saved port whose VLAN has since gone is only flagged;
 - the mirror destination isn't the management port;
 - the management port's mode, VLAN, enabled and isolate can't differ from what the uplink needs (5.3.4);
 - a change to a port leading to another adopted switch needs the confirm flag.
 
 #### 5.4.1 Who writes the config
-- **Only the daemon writes `/etc/config/unplugged`**, through its RPC methods (`stage`, `apply`, `rename`, `adopt`…). The LuCI pages never write this file with LuCI's `uci` module, so LuCI's own "Unsaved Changes" count is never involved.
+- **Only the daemon writes `/etc/config/unplugged`**, through its RPC methods (`stage`, `apply`, `rename`, `adopt`…). The pages never write this file themselves, so LuCI's own "Unsaved Changes" count is never involved.
 - Staged edits live in the daemon's memory per switch (lost on daemon restart, which is fine). Apply validates; at the switch's next check-in the daemon snapshots the old config, commits the new one to UCI, then sends it (5.3.3).
 - The daemon's reload trigger ignores commits it made itself (compare a hash of the file after its own commit), so it doesn't reload in a loop. A hand edit over SSH followed by `reload_config` is picked up and reconciled. It takes no snapshot and skips the confirm check in 5.3.4, as nobody is there to ask. uci drops comments whenever the file is written.
 
@@ -258,12 +262,15 @@ OpenWrt's network config is the single source of truth for VLANs. The plugin nev
 **VLAN numbers are the same in OpenWrt and on the switch; nothing is translated** (decided 28 Dec 2026). A Flex Mini trunk is always untagged on VLAN 1, so the network the router sends untagged on `uplink_device` must be VLAN 1 in OpenWrt too. A plain LAN with no VLAN number counts as VLAN 1. If another number is untagged there, or VLAN 1 is tagged, the plugin says what to fix and refuses to apply (built in M5).
 
 #### 5.5.1 Reading
-On start and on every `network` config reload (procd reload trigger on `network` as well as `unplugged`), the daemon builds a table `{interface, name, vid, tagged/untagged on the uplink port, subnet}` for the router port facing the switches (`uplink_device` in `config main`, default: the LAN port). The platform layer parses all three OpenWrt styles:
+The daemon reads `/etc/config/network` itself, with `uci` and without uncommitted changes, and reads it again whenever the file has changed, checked at each check-in and when a page asks. That works however the settings were saved, so no reload trigger and no `ubus` are needed (29 Dec 2026). It builds a table `{interface, name, vid, tagged/untagged on the uplink port, subnet}` for the router port facing the switches (`uplink_device` in `config main`, default: the LAN port). Disabled interfaces, and ones not on that port, are left out. The layouts:
+- **GL's bridge per VLAN:** made by GL's own pages. Interface `vlan20` with `display_name` and `vlan_id`, on a bridge `br-vlan20` that contains the port `lan.20`. The `lan.20` device has no `type` or `vid`, so the number comes from its name (M5 step 1, 29 Dec 2026);
 - **DSA, bridge VLAN filtering:** `config bridge-vlan` (`vlan`, `list ports 'lan:t'` / `'lan:u*'`) plus the interface using `br-lan.<vid>`;
-- **DSA/plain, 802.1q devices:** `config device` with `type '8021q'`, `ifname`, `vid`, and the interface on top;
+- **DSA/plain, 802.1q devices:** `config device` with type `8021q`, `ifname`, `vid`, or only a name such as `br-lan.20`, and the interface on top;
 - **swconfig:** `config switch_vlan` (`vid`, `ports` with `t` suffix), in case GL firmware uses it on MT7621.
 
-Use `ubus call network.interface dump` plus `uci show network` together: ubus gives live state, UCI gives VLAN membership. Which style the Mango 2 uses is P0.
+**Two layouts on one port do not work together:** with `bridge-vlan` in place, GL's `lan.10` never came up although GL reported success (M5 step 1, 29 Dec 2026). A mix is reported as a problem.
+
+**On GL firmware VLANs belong in GL's pages.** GL leaves a `bridge-vlan` layout alone but does not list it, and LuCI's Interfaces page there opens with an unrelated migration message. The page links to GL's VLAN page on GL, and to LuCI's Network pages elsewhere. Details: `docs/findings/M5-vlans-and-page.md`.
 
 #### 5.5.2 What the plugin derives
 - The port pickers in the UI list OpenWrt interfaces that carry a VLAN on the uplink device, shown as "show (VLAN 20, 10.20.0.0/24)".
@@ -288,15 +295,15 @@ Then `network reload`. Guards:
 - refuse if the detected style is ambiguous;
 - refuse VIDs already in use;
 - never touch the management VLAN;
-- on GL firmware, check in P0 that the GL UI doesn't revert these changes. If it does, ship the helper as "stock OpenWrt only".
+- on GL firmware, send people to GL's own VLAN page instead of writing GL's layout ourselves. It does this job already (M5 step 1, 29 Dec 2026).
 
 Editing or deleting existing networks stays in LuCI's own Network pages.
 
 ### 5.6 Runtime state — `/etc/unifi-unplugged/`
 - `devices.json`: per MAC, the authkey (current + previous for the rotation window), cfgversion, a hash of the config lines that cfgversion stands for, model, firmware, last IP, management port, adopted flag. Mode `0600`. If the lines the daemon would build no longer match the hash, it makes a new cfgversion and sends them.
-- `snapshots/<mac>/<seq>.json` (the MAC without colons): keep the last N (default 10). A snapshot is a copy of that switch's desired config plus the clock time, boot ID and uptime. Forgetting a switch deletes its key, config and snapshots.
+- `snapshots/<mac>/<seq>.json` (the MAC without colons): keep the last 10, plus up to 5 taken by hand. A snapshot is a copy of that switch's desired config plus the clock time, boot ID and uptime. Forgetting a switch deletes its key, config and snapshots.
 - `pkg/`: a copy of the installed package file (3.2 MB), for reinstalling offline after a GL firmware upgrade (section 8).
-- `audit.log`: append-only, size-capped (64KB, rotate once).
+- No `audit.log` (dropped 29 Dec 2026): the system log and the snapshots cover it.
 - Add `/etc/unifi-unplugged/` and `/etc/config/unplugged` to sysupgrade keep (`/lib/upgrade/keep.d/unifi-unplugged`) so keys survive firmware upgrades. Without the keys, every switch needs a factory reset.
 - Live state (link, counters, last inform) is RAM only.
 - A LuCI backup therefore contains the switch keys. Treat backup files as secrets.
@@ -334,8 +341,8 @@ The kit often runs with no internet, and as far as is known the Mango 2 has no b
 
 - **Nothing time-critical depends on wall-clock time.** Check-in age, "last seen", the apply timeout, and Locate auto-stop all use the monotonic clock / uptime.
 - **The daemon tracks whether the clock is trustworthy:** NTP synced (from `ubus call system info` / ntpd hotplug state), or set from a browser this boot.
-- **Browser time:** when a LuCI page from this package opens and the router's clock is unsynced and differs from the browser's by more than 2 minutes, the UI shows a one-line banner, "Router clock isn't set (shows 14 Dec 09:12). Set it from this device?", with a button. It uses the same mechanism as LuCI's own System › "Sync with browser". An optional setting, **Set clock from browser automatically**, does it silently (off by default, since a browser's clock can also be wrong).
-- **Timestamps made while unsynced** (snapshots, audit log) are stored with a `clock_unsynced: true` flag plus boot ID and uptime, and shown in the UI as "≈ 14 Dec 09:12 (clock not set)". If the clock is set later in the same boot, the daemon corrects them using uptime.
+- **Browser time:** when a LuCI page from this package opens and the router's clock is unsynced and differs from the browser's by more than 2 minutes, the UI shows a one-line banner, "Router clock isn't set (shows 14 Dec 09:12). Set it from this device?", with a button. It uses the same mechanism as LuCI's own System › "Sync with browser".
+- **Timestamps made while unsynced** (snapshots) are stored with a `clock_unsynced: true` flag plus boot ID and uptime, and shown in the UI as "≈ 14 Dec 09:12 (clock not set)". If the clock is set later in the same boot, the daemon corrects them using uptime.
 - **Snapshots are ordered by a sequence number,** never by timestamp.
 - **The switches get time from the router** (`server_time_in_utc` in `setparam`), so they inherit the same caveat. Nothing on them depends on it.
 - **Optional, out of scope:** a USB GPS dongle with `gpsd` + chrony as a time source for kits that care.
@@ -415,7 +422,7 @@ The switch then informs to that URL with the default key and adoption continues 
 ### 6.4 Other commands
 - `noop`: `{"_type":"noop","interval":10,"server_time_in_utc":"<ms>"}`. Interval 10s. **P2 (28 Dec 2026): the Flex Mini ignores shorter ones,** so it always checks in about every 10 seconds, plus once about 1.3 seconds after taking a config.
 - `setdefault`: factory reset. Snapshot, send `setdefault`, then the switch comes back as a factory device and waits. Once someone adopts it, its saved config goes out (6.2, 6.3). No separate restore step.
-- `reboot`: `{"_type":"reboot","reboot_type":"soft"}`. Expose in UI.
+- `reboot`: `{"_type":"reboot","reboot_type":"soft"}`. Works on the Flex Mini: the link drops for about 6 seconds and it checks in again after about 15 (M5 step 1, 29 Dec 2026).
 - `upgrade`: see 6.4.1.
 - locate: see 6.4.2.
 
@@ -467,7 +474,7 @@ Full-firmware switches report a `mac_table` per port and an `lldp_table`. **Only
   1. static DHCP leases in UCI (`config host` names);
   2. `/tmp/dhcp.leases`;
   3. the neighbour table (`ip neigh`) for the IP;
-  4. otherwise the MAC plus the vendor from a trimmed OUI list shipped with the package (about 1MB; refreshable from the UI when online).
+  4. otherwise the MAC address. No vendor names: the list would be about 1MB and does not fit the size budget (29 Dec 2026).
 - **Display rules per port:**
   - **access port:** list devices as "hostname · IP". Show the first, then "+N more"; the full list on hover/tap.
   - **trunk to the router** (the uplink to the Mango 2): show only "Mango2 · ROUTER", never the devices behind it.
@@ -510,8 +517,8 @@ The mockups already show an Access/Trunk toggle, so it stays. Their choice of na
 - Bind the inform listener and TLS client to the configured switch-facing interface only (6.2.2). Never listen on WAN.
 - The factory switch accepts the public `ubnt`/`ubnt` credentials, so anything on that VLAN could adopt a factory switch first. That's inherent to the hardware.
 - The default OpenWrt `lan` zone input is ACCEPT, so no firewall rule should be needed. If one is, add it via **UCI firewall** only (works on fw3 and fw4), never raw iptables/nft. The one exception is the port 8080 redirect, which must come and go with the daemon (6.2.1, 29 Dec 2026). Both target platforms use nftables.
-- Inform is plain HTTP by design (payload encrypted per device). The admin UI is protected by LuCI auth and the rpcd ACL. The daemon has no separate web UI.
-- Never log keys. Redact `authkey` in the audit log and debug output.
+- Inform is plain HTTP by design (payload encrypted per device). The pages are protected by GL's login on GL firmware, and by LuCI's login and the rpcd ACL in LuCI. A call to GL's RPC address without a login is refused (M5 step 1, 29 Dec 2026). The daemon has no separate web UI.
+- Never log keys. Redact `authkey` in debug output.
 
 ## 8. GL.iNet compatibility layer
 Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selected at runtime by detecting GL firmware (e.g. presence of `/etc/glversion` or `gl-sdk4-*` packages; confirm in P0). Items:
@@ -589,7 +596,7 @@ No simulator is written from scratch.
    - **Address change:** change the router's LAN IP; the switches keep checking in (6.2.1). Change the inform port from Settings; online switches follow.
    - **Wrong-VLAN adoption:** plug a factory switch into an access port on another VLAN; it isn't adopted and the hint appears (6.2.2).
    - **Cut-off link:** make the trunk to a second switch an access port; the confirm dialog appears, and reverting brings the second switch back.
-   - LuCI light and dark themes, desktop and phone width.
+   - GL's themes, and LuCI's light and dark ones, desktop and phone width.
 4. **Hardware/VM: stock OpenWrt 25.12.** Install the `.apk` on another MT7621 device (or x86 VM, with a switch on a USB NIC); run the same functional steps.
 5. **Resource check:** RSS and CPU on the Mango 2 with 3 switches, checking in every 10 seconds (the Flex Mini ignores shorter intervals, P2).
 6. **Offline clock:** boot the Mango 2 with no WAN.
@@ -600,7 +607,7 @@ No simulator is written from scratch.
 
 ## 12. Router-side notes
 1. The Mango 2 has one LAN port. A trunk to the Flex Mini needs VLANs on that port, with one OpenWrt interface (and DHCP) per VLAN. In v1 this is set up in LuCI by hand and read by the plugin (5.5). From v1.x the helper (5.5.3) can create it.
-2. GL firmware 4.11.2 on the Mango 2 uses DSA: `br-lan` contains the port `lan` (P0, 28 Dec 2026). Still to check: whether the GL UI tolerates VLAN config done in LuCI. Record the working config in `/docs/kit-router.md`.
+2. GL firmware 4.11.2 on the Mango 2 uses DSA: `br-lan` contains the port `lan` (P0, 28 Dec 2026). How it does VLANs, and what its pages make of LuCI's, is in 5.5.1.
 3. The router's untagged network on the LAN port must be VLAN 1 (5.5).
 
 ## 13. Prerequisite tasks (before implementation)
@@ -651,7 +658,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/findings/M2-real-adoption.md`).
 3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots. **Built 28 Dec 2026** and checked on the real switch (`docs/findings/M3-port-config.md`).
 4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, both SDKs built by a script; runs headless on the Mango 2. **Built 29 Dec 2026** and checked on the Mango 2 the same day (`docs/findings/M4-package.md`).
-5. **M5 — VLAN read-through (5.5.1–5.5.2)** and LuCI UI.
+5. **M5 — VLAN read-through (5.5.1–5.5.2)** and the web pages, in GL's interface and in LuCI (`docs/m5-scope.md`).
 6. **M6 — reset/recovery, multi-switch.**
 7. **M7 — firmware upgrades (6.4.1).**
 8. **M8 — hardware test plan pass on GL firmware;** stock 25.12 pass on stand-in hardware.
@@ -683,6 +690,9 @@ Answered by P0 on 28 Dec 2026 (9: DSA, Bootstrap theme, LuCI on 8080; 10: a dhcp
 
 Settled in M4 (29 Dec 2026):
 - Does the GL UI keep the port 8080 redirect when it changes firewall settings? Yes, for a port forward added and deleted. The redirect is not in UCI (6.2.1).
+
+Settled in M5 step 1 (29 Dec 2026):
+- Question 10 for the network file: GL's pages leave VLANs made elsewhere alone, but do not show them (5.5.1).
 
 Desk work before M1 (11: yes; 12: 8.3 MB for the M2 daemon; unifi-emu's `inform` package is about 0.26 MB of that):
 11. Do unifi-emu's exported `inform` functions cover the controller's direction (decode requests, encode replies)?

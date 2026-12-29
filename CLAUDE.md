@@ -12,11 +12,11 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 |---|---|
 | `brief.md` | The current task. Read it after this file. |
 | `docs/SPEC.md` | The design. Source of truth for scope and behaviour. |
-| `docs/mockups/` | Screen images of the planned LuCI pages, plus their source under `source/`. |
+| `docs/mockups/` | Screen images of the planned web pages, plus their source under `source/`. |
 | `docs/findings/` | What hardware checks actually showed. One file per check. |
 | `daemon/` | Go module: the controller and three bench tools. |
 | `openwrt/` | The package, its scripts and `build.sh`. `openwrt/name` holds the names and version. |
-| `luci/` | M5. Don't create it early. |
+| `luci/` | The web pages, for GL's interface and LuCI (M5, `docs/m5-scope.md`). |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |
 | `test/captures/raw/` | Unscrubbed captures. Git-ignored. Never commit. |
 
@@ -38,12 +38,12 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 
 - **Daemon:** Go, one static binary, `CGO_ENABLED=0`. Cross-compile for the Mango 2 with `GOOS=linux GOARCH=mipsle GOMIPS=softfloat` (confirm the architecture on the device first).
 - **Tests:** Go's built-in runner. Run `go test ./...` in `daemon/`. They use the real `uci`, `nft` and OpenWrt shell libraries, which `test/tools/get-tools.sh` fetches once per PC. A missing tool fails the test; it never skips.
-- **Web UI:** LuCI client-side views in plain JavaScript. No TypeScript, no build step, no Lua/CBI.
+- **Web UI:** one shared page in plain JavaScript with two thin wrappers: GL's own interface on GL firmware, LuCI on plain OpenWrt (spec 5.3). No TypeScript, no build tools beyond joining files. No Lua, except GL's RPC file, which only passes calls on.
 - **No Python** anywhere in the build, tests or tooling. Use Go or shell.
 - **No Docker requirement.** The OpenWrt SDKs run directly in WSL or in CI.
 - **Diagrams** in Mermaid.
 - Budgets on the router: daemon under 15 MB RAM, install under 10 MB, no periodic flash writes (spec section 3).
-- Must work on GL firmware (OpenWrt 22.03.4, opkg) and stock OpenWrt 25.12+ (apk). Don't use anything only one of them has.
+- Must work on GL firmware (OpenWrt 22.03.4, opkg) and stock OpenWrt 25.12+ (apk). Don't use anything only one of them has, except in the GL page wrapper.
 
 ## Things that must not happen
 
