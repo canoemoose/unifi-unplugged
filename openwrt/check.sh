@@ -65,7 +65,7 @@ printf '%s\n' libc nftables uci uclient-fetch >"$t/want"
 diff "$t/want" "$t/depends" || fail "the dependencies are not the expected ones"
 
 cmp "$program" "$t/data/usr/sbin/$NAME" || fail "the program was changed on the way"
-for want in keep-package.sh 'rpcd reload' 'still adopted' "rm -rf /etc/$NAME/pkg"; do
+for want in keep-package.sh 'rpcd reload' 'still adopted' "rm -rf /etc/$NAME/pkg" "rmdir /usr/lib/$NAME"; do
 	grep -q -- "$want" "$t/scripts" || fail "the install scripts lack '$want'"
 done
 if grep -rlE '@(NAME|ID)@' "$t/data"; then fail "a name was not filled in"; fi

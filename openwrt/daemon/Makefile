@@ -61,6 +61,9 @@ define Package/$(PKG_NAME)/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
 /usr/lib/$(NAME)/keep-package.sh /etc/$(NAME)/pkg
+# The new default settings, left beside edited ones. The program knows the
+# default of anything that is missing, so nobody has to merge them.
+rm -f /etc/config/$(ID)-opkg /etc/config/$(ID).apk-new
 [ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload
 exit 0
 endef
@@ -83,6 +86,8 @@ define Package/$(PKG_NAME)/postrm
 [ "$${PKG_UPGRADE}" = 1 ] && exit 0
 rm -rf /etc/$(NAME)/pkg
 rmdir /etc/$(NAME) 2>/dev/null
+# opkg leaves the folder behind.
+rmdir /usr/lib/$(NAME) 2>/dev/null
 [ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload
 exit 0
 endef
