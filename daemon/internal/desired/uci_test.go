@@ -43,7 +43,7 @@ func open(t *testing.T, dir string) *UCI {
 
 func (u *UCI) text(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(u.path())
+	b, err := os.ReadFile(u.file.Path())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestUCIRoundTrip(t *testing.T) {
 		}
 		save(t, u, mac, full())
 		save(t, u, mac2, Default())
-		for _, u := range []*UCI{u, open(t, u.dir)} { // as saved, and as after a restart
+		for _, u := range []*UCI{u, open(t, u.file.Dir)} { // as saved, and as after a restart
 			wantConfig(t, u, mac, full())
 			wantConfig(t, u, mac2, Default())
 		}
@@ -92,9 +92,9 @@ func TestUCIRoundTrip(t *testing.T) {
 			c := full()
 			c.Ports[4].Name = name
 			save(t, u, mac, c)
-			wantConfig(t, open(t, u.dir), mac, c)
+			wantConfig(t, open(t, u.file.Dir), mac, c)
 			// What uci itself makes of it, not only our own reader.
-			cmd := exec.Command("uci", "-c", u.dir, "get", "unplugged.@port[4].name")
+			cmd := exec.Command("uci", "-c", u.file.Dir, "get", "unplugged.@port[4].name")
 			if out, err := cmd.Output(); err != nil || string(out) != name+"\n" {
 				t.Errorf("uci reads %q as %q, %v", name, out, err)
 			}
@@ -107,7 +107,7 @@ func TestUCILeavesTheRestAlone(t *testing.T) {
 		save(t, u, mac, full())
 		save(t, u, mac2, full())
 		mark := strings.Replace(u.text(t), "option mac '"+mac+"'", "option mac '"+strings.ToUpper(mac)+"'\n\toption name 'Flex A'", 1)
-		if err := os.WriteFile(u.path(), []byte(mark), 0o600); err != nil {
+		if err := os.WriteFile(u.file.Path(), []byte(mark), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		save(t, u, mac, Default())
@@ -144,11 +144,11 @@ func TestUCIChanged(t *testing.T) {
 		want(false)
 		save(t, u, mac, full())
 		want(false)
-		if out, err := exec.Command("uci", "-c", u.dir, "-t", t.TempDir(), "set", "unplugged.main.enabled=0").CombinedOutput(); err != nil {
+		if out, err := exec.Command("uci", "-c", u.file.Dir, "-t", t.TempDir(), "set", "unplugged.main.enabled=0").CombinedOutput(); err != nil {
 			t.Fatalf("%v: %s", err, out)
 		}
 		want(false) // not committed
-		os.WriteFile(u.path(), []byte(strings.Replace(u.text(t), "'20'", "'21'", 1)), 0o600)
+		os.WriteFile(u.file.Path(), []byte(strings.Replace(u.text(t), "'20'", "'21'", 1)), 0o600)
 		save(t, u, mac2, full()) // must not hide the edit
 		want(true)
 		want(false)
@@ -183,7 +183,7 @@ func TestUCIRefusesBadEdits(t *testing.T) {
 			if bad == good {
 				t.Fatalf("%s: the test changed nothing in\n%s", name, good)
 			}
-			os.WriteFile(u.path(), []byte(bad), 0o600)
+			os.WriteFile(u.file.Path(), []byte(bad), 0o600)
 			if c, err := u.Load(mac); err == nil {
 				t.Errorf("%s was accepted: %+v", name, c)
 			}
@@ -191,7 +191,7 @@ func TestUCIRefusesBadEdits(t *testing.T) {
 		}
 		// A file uci itself cannot read is left as it is, not written over.
 		broken := strings.Replace(good, "config port", "config 'port", 1)
-		os.WriteFile(u.path(), []byte(broken), 0o600)
+		os.WriteFile(u.file.Path(), []byte(broken), 0o600)
 		if _, err := u.Load(mac); err == nil {
 			t.Error("a broken file was accepted")
 		}
@@ -224,12 +224,60 @@ func TestUCISaveRefusesNonsense(t *testing.T) {
 func TestUCIFile(t *testing.T) {
 	eachUCI(t, mainSection, func(t *testing.T, u *UCI) {
 		save(t, u, mac, full())
-		i, err := os.Stat(u.path())
+		i, err := os.Stat(u.file.Path())
 		if err != nil || i.Mode().Perm() != 0o600 {
 			t.Errorf("mode %v, %v", i.Mode(), err)
 		}
-		if e, _ := os.ReadDir(u.dir); len(e) != 1 {
+		if e, _ := os.ReadDir(u.file.Dir); len(e) != 1 {
 			t.Errorf("left in the folder: %v", e)
+		}
+	})
+}
+
+func TestUCINames(t *testing.T) {
+	eachUCI(t, mainSection, func(t *testing.T, u *UCI) {
+		want := func(name string) {
+			t.Helper()
+			if got, err := open(t, u.file.Dir).Name(mac); got != name || err != nil {
+				t.Errorf("the name is %q, %v, want %q", got, err, name)
+			}
+		}
+		want("")
+		if err := u.SaveName(mac, "Flex Café"); err != nil {
+			t.Fatal(err)
+		}
+		want("Flex Café")
+		if c, err := u.Load(mac); c != nil || err != nil {
+			t.Errorf("a name alone is not a config: %v, %v", c, err)
+		}
+		if changed, _ := u.Changed(); changed {
+			t.Error("our own save counts as an edit")
+		}
+		save(t, u, mac, full())
+		wantConfig(t, u, mac, full())
+		want("Flex Café")
+		if err := u.SaveName(mac, "Rack"); err != nil {
+			t.Fatal(err)
+		}
+		wantConfig(t, u, mac, full())
+		want("Rack")
+		if u.SaveName(mac, "a\nconfig port") == nil || u.SaveName(mac, strings.Repeat("x", 33)) == nil {
+			t.Error("a bad name was saved")
+		}
+		if err := u.SaveName(mac, ""); err != nil {
+			t.Fatal(err)
+		}
+		want("")
+		wantConfig(t, u, mac, full())
+		if u.Delete(mac); strings.Contains(u.text(t), mac) {
+			t.Error("something is left")
+		}
+
+		if err := u.SaveMain("log_level", "debug"); err != nil {
+			t.Fatal(err)
+		}
+		if s := u.text(t); !strings.Contains(s, "option log_level 'debug'") || !strings.Contains(s, "option inform_host 'unifi'") {
+			t.Errorf("main section:\n%s", s)
 		}
 	})
 }

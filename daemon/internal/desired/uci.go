@@ -1,27 +1,27 @@
 package desired
 
 import (
-	"bytes"
-	"context"
-	"crypto/sha256"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"os/exec"
-	"path/filepath"
+	"net"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
+
+	"unifi-unplugged/daemon/internal/uci"
 )
 
-// Store keeps the wanted configs.
+// Store keeps the wanted configs, and the few other settings the daemon writes.
 type Store interface {
 	// Load returns nil if there is none, and an error if it cannot be used.
 	Load(mac string) (*Config, error)
 	Save(mac string, c Config) error
+	// Delete removes a switch's config and name.
 	Delete(mac string) error
+	// Name returns what a switch is called, or nothing.
+	Name(mac string) (string, error)
+	SaveName(mac, name string) error
+	// SaveMain changes one setting of the daemon itself.
+	SaveMain(option, value string) error
 	// Changed reports whether someone else has edited the settings since they
 	// were first read or this was last asked. Our own saves do not count.
 	Changed() (bool, error)
@@ -32,83 +32,24 @@ type Store interface {
 //
 // It is not safe for concurrent use; the controller calls it one at a time.
 type UCI struct {
-	dir, name string
-
-	seen   sum // the file as last taken in by the controller
-	cached sum // the file that sections came from
-	parsed []section
+	file uci.File
+	seen uci.Sum // the file as last taken in by the controller
 }
-
-type sum = [sha256.Size]byte
 
 // NewUCI uses the file called name in dir, normally /etc/config. The file need
 // not exist yet.
 func NewUCI(dir, name string) (*UCI, error) {
-	u := &UCI{dir: dir, name: name}
+	u := &UCI{file: uci.File{Dir: dir, Name: name}}
 	var err error
-	u.seen, err = u.sum()
+	u.seen, err = u.file.Sum()
 	return u, err
 }
 
-func (u *UCI) path() string { return filepath.Join(u.dir, u.name) }
-
-// sum is of the file's content. A missing file counts as an empty one.
-func (u *UCI) sum() (sum, error) {
-	b, err := os.ReadFile(u.path())
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return sum{}, err
-	}
-	return sha256.Sum256(b), nil
-}
-
-// run calls uci. The -t folder is where uci keeps edits that have not been
-// committed. Pointing it nowhere keeps us from reading, or committing, an edit
-// someone is still in the middle of.
-func (u *UCI) run(stdin []byte, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "uci", append([]string{"-c", u.dir, "-t", "/nonexistent"}, args...)...)
-	cmd.Stdin = bytes.NewReader(stdin)
-	var out, errOut bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errOut
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("uci %s %s: %w: %s", args[0], u.name, err, strings.TrimSpace(errOut.String()))
-	}
-	return out.Bytes(), nil
-}
-
-// read returns every section, running uci only if the file is not the one it
-// read last.
-func (u *UCI) read() ([]section, sum, error) {
-	now, err := u.sum()
-	if err != nil {
-		return nil, now, err
-	}
-	if now == sha256.Sum256(nil) {
-		return nil, now, nil
-	}
-	if u.parsed != nil && now == u.cached {
-		return u.parsed, now, nil
-	}
-	out, err := u.run(nil, "export", u.name)
-	if err != nil {
-		return nil, now, err
-	}
-	s, err := parseExport(string(out))
-	if err != nil {
-		return nil, now, fmt.Errorf("%s: %w", u.path(), err)
-	}
-	u.parsed, u.cached = s, now
-	return s, now, nil
-}
-
-// write replaces the file. uci writes a new file, flushes it and swaps it in,
-// so a power cut leaves either the old one or the new one.
-func (u *UCI) write(s []section, before sum) error {
-	if _, err := u.run([]byte(format(s)), "import", u.name); err != nil {
+func (u *UCI) write(s []uci.Section, before uci.Sum) error {
+	if err := u.file.Write(s); err != nil {
 		return err
 	}
-	after, err := u.sum()
+	after, err := u.file.Sum()
 	if err != nil {
 		return err
 	}
@@ -117,17 +58,12 @@ func (u *UCI) write(s []section, before sum) error {
 	if before == u.seen {
 		u.seen = after
 	}
-	d, err := os.Open(u.dir)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	return d.Sync()
+	return nil
 }
 
 // Changed is asked when OpenWrt says the settings file has been committed.
 func (u *UCI) Changed() (bool, error) {
-	now, err := u.sum()
+	now, err := u.file.Sum()
 	if err != nil || now == u.seen {
 		return false, err
 	}
@@ -135,15 +71,30 @@ func (u *UCI) Changed() (bool, error) {
 	return true, nil
 }
 
+// about reports whether a section belongs to a switch. The MAC may have been
+// typed in another style.
+func about(s uci.Section, mac string) bool {
+	key := map[string]string{"switch": "mac", "port": "switch", "mirror": "switch"}[s.Type]
+	if key == "" {
+		return false
+	}
+	m, err := net.ParseMAC(strings.TrimSpace(s.Get(key)))
+	return err == nil && m.String() == mac
+}
+
+func isHead(mac string) func(uci.Section) bool {
+	return func(s uci.Section) bool { return s.Type == "switch" && about(s, mac) }
+}
+
 // Load reads and checks one config, as it may have been edited by hand.
 func (u *UCI) Load(mac string) (*Config, error) {
-	all, _, err := u.read()
+	all, _, err := u.file.Read()
 	if err != nil {
 		return nil, err
 	}
 	c, err := fromSections(all, mac)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", u.path(), err)
+		return nil, fmt.Errorf("%s: %w", u.file.Path(), err)
 	}
 	return c, nil
 }
@@ -153,19 +104,19 @@ func (u *UCI) Save(mac string, c Config) error {
 	if err := c.Check(); err != nil {
 		return err
 	}
-	all, before, err := u.read()
+	all, before, err := u.file.Read()
 	if err != nil {
 		return err
 	}
-	head := section{typ: "switch", options: []option{{name: "mac", value: mac}}}
-	at := slices.IndexFunc(all, func(s section) bool { return s.typ == "switch" && s.about(mac) })
-	rest := slices.DeleteFunc(slices.Clone(all), func(s section) bool { return s.about(mac) })
+	head := newHead(mac)
+	at := slices.IndexFunc(all, isHead(mac))
+	rest := slices.DeleteFunc(slices.Clone(all), func(s uci.Section) bool { return about(s, mac) })
 	if at < 0 {
 		at = len(rest)
 	} else {
 		head = all[at] // keeps options that are not ours to set
 		for _, s := range all[:at] {
-			if s.about(mac) {
+			if about(s, mac) {
 				at--
 			}
 		}
@@ -173,52 +124,115 @@ func (u *UCI) Save(mac string, c Config) error {
 	return u.write(slices.Insert(rest, at, toSections(head, mac, c)...), before)
 }
 
-// Delete removes one config, if there is one.
+// Delete removes everything about one switch, if there is anything.
 func (u *UCI) Delete(mac string) error {
-	all, before, err := u.read()
+	all, before, err := u.file.Read()
 	if err != nil {
 		return err
 	}
-	rest := slices.DeleteFunc(slices.Clone(all), func(s section) bool { return s.about(mac) })
+	rest := slices.DeleteFunc(slices.Clone(all), func(s uci.Section) bool { return about(s, mac) })
 	if len(rest) == len(all) {
 		return nil // not worth a flash write
 	}
 	return u.write(rest, before)
 }
 
-func toSections(head section, mac string, c Config) []section {
-	out := []section{head.with("led", flag(c.LED))}
+// Name returns nothing for a name that has been edited into one we would not
+// have saved: it is not worth losing the switch over.
+func (u *UCI) Name(mac string) (string, error) {
+	all, _, err := u.file.Read()
+	if err != nil {
+		return "", err
+	}
+	if i := slices.IndexFunc(all, isHead(mac)); i >= 0 {
+		if n := all[i].Get("name"); CheckName(n) == nil {
+			return n, nil
+		}
+	}
+	return "", nil
+}
+
+// SaveName names a switch, which may have no config yet. An empty name removes
+// the one it has.
+func (u *UCI) SaveName(mac, name string) error {
+	if err := CheckName(name); err != nil {
+		return err
+	}
+	all, before, err := u.file.Read()
+	if err != nil {
+		return err
+	}
+	all = slices.Clone(all)
+	at := slices.IndexFunc(all, isHead(mac))
+	switch {
+	case at < 0 && name == "":
+		return nil
+	case at < 0:
+		all = append(all, newHead(mac).With("name", name))
+	case name == "":
+		all[at] = all[at].Without("name")
+	default:
+		all[at] = all[at].With("name", name)
+	}
+	return u.write(all, before)
+}
+
+// SaveMain sets one option in the main section.
+func (u *UCI) SaveMain(option, value string) error {
+	all, before, err := u.file.Read()
+	if err != nil {
+		return err
+	}
+	all = slices.Clone(all)
+	at := slices.IndexFunc(all, func(s uci.Section) bool { return s.Name == "main" })
+	if at < 0 {
+		all = slices.Insert(all, 0, uci.Section{Type: "main", Name: "main"})
+		at = 0
+	}
+	if all[at].Get(option) == value {
+		return nil
+	}
+	all[at] = all[at].With(option, value)
+	return u.write(all, before)
+}
+
+func newHead(mac string) uci.Section {
+	return uci.Section{Type: "switch", Options: []uci.Option{{Name: "mac", Value: mac}}}
+}
+
+func toSections(head uci.Section, mac string, c Config) []uci.Section {
+	out := []uci.Section{head.With("led", flag(c.LED))}
 	for _, p := range c.Ports {
-		s := section{typ: "port", options: []option{{name: "switch", value: mac}, {name: "idx", value: strconv.Itoa(p.Port)}}}
+		s := uci.Section{Type: "port", Options: []uci.Option{{Name: "switch", Value: mac}, {Name: "idx", Value: strconv.Itoa(p.Port)}}}
 		if p.Name != "" {
-			s = s.with("name", p.Name)
+			s = s.With("name", p.Name)
 		}
-		s = s.with("mode", string(p.Mode))
+		s = s.With("mode", string(p.Mode))
 		if p.Mode == Access {
-			s = s.with("vlan", strconv.Itoa(p.VLAN))
+			s = s.With("vlan", strconv.Itoa(p.VLAN))
 		}
-		out = append(out, s.with("enabled", flag(p.Enabled)).with("isolated", flag(p.Isolated)))
+		out = append(out, s.With("enabled", flag(p.Enabled)).With("isolated", flag(p.Isolated)))
 	}
 	if m := c.Mirror; m != nil {
-		out = append(out, section{typ: "mirror", options: []option{{name: "switch", value: mac},
-			{name: "source", value: strconv.Itoa(m.Source)}, {name: "dest", value: strconv.Itoa(m.Dest)}}})
+		out = append(out, uci.Section{Type: "mirror", Options: []uci.Option{{Name: "switch", Value: mac},
+			{Name: "source", Value: strconv.Itoa(m.Source)}, {Name: "dest", Value: strconv.Itoa(m.Dest)}}})
 	}
 	return out
 }
 
 // fromSections is as strict as Parse, for the same reason: a setting that is
 // missing or misspelt must not turn into "off".
-func fromSections(all []section, mac string) (*Config, error) {
+func fromSections(all []uci.Section, mac string) (*Config, error) {
 	var c Config
-	var heads, found int
-	for _, s := range all {
-		if !s.about(mac) {
-			continue
-		}
-		found++
-		r := reader{section: s}
-		what := s.typ
-		switch s.typ {
+	mine := slices.DeleteFunc(slices.Clone(all), func(s uci.Section) bool { return !about(s, mac) })
+	if len(mine) == 0 || len(mine) == 1 && onlyNamed(mine[0]) {
+		return nil, nil
+	}
+	heads := 0
+	for _, s := range mine {
+		r := reader{Section: s}
+		what := s.Type
+		switch s.Type {
 		case "switch":
 			heads++
 			r.allow("mac", "name", "led", "mgmt_port")
@@ -227,7 +241,7 @@ func fromSections(all []section, mac string) (*Config, error) {
 			r.allow("switch", "idx", "name", "mode", "vlan", "enabled", "isolated")
 			p := Port{Port: r.number("idx", true), Name: r.text("name", false), Mode: Mode(r.text("mode", true)),
 				VLAN: r.number("vlan", false), Enabled: r.flag("enabled", true), Isolated: r.flag("isolated", false)}
-			if r.has("vlan") && p.VLAN == 0 {
+			if r.Has("vlan") && p.VLAN == 0 {
 				r.fail("VLAN 0 is not between 1 and %d", maxVLAN)
 			}
 			what = fmt.Sprintf("port %d", p.Port)
@@ -243,9 +257,6 @@ func fromSections(all []section, mac string) (*Config, error) {
 			return nil, fmt.Errorf("%s, %s: %w", mac, what, r.err)
 		}
 	}
-	if found == 0 {
-		return nil, nil
-	}
 	if heads != 1 {
 		return nil, fmt.Errorf("%s: there must be one \"config switch\" section for it, not %d", mac, heads)
 	}
@@ -254,6 +265,11 @@ func fromSections(all []section, mac string) (*Config, error) {
 		return nil, fmt.Errorf("%s: %w", mac, err)
 	}
 	return &c, nil
+}
+
+// onlyNamed reports a switch that was given a name before it had any settings.
+func onlyNamed(s uci.Section) bool {
+	return s.Type == "switch" && !slices.ContainsFunc(s.Options, func(o uci.Option) bool { return o.Name != "mac" && o.Name != "name" })
 }
 
 func flag(b bool) string {
@@ -265,7 +281,7 @@ func flag(b bool) string {
 
 // reader takes options out of a section and keeps the first problem.
 type reader struct {
-	section
+	uci.Section
 	err error
 }
 
@@ -276,26 +292,26 @@ func (r *reader) fail(format string, a ...any) {
 }
 
 func (r *reader) allow(names ...string) {
-	for i, o := range r.options {
+	for i, o := range r.Options {
 		switch {
-		case !slices.Contains(names, o.name):
-			r.fail("there is no setting called %q", o.name)
-		case o.list, slices.ContainsFunc(r.options[:i], func(p option) bool { return p.name == o.name }):
-			r.fail("%q has more than one value", o.name)
+		case !slices.Contains(names, o.Name):
+			r.fail("there is no setting called %q", o.Name)
+		case o.List, slices.ContainsFunc(r.Options[:i], func(p uci.Option) bool { return p.Name == o.Name }):
+			r.fail("%q has more than one value", o.Name)
 		}
 	}
 }
 
 func (r *reader) text(name string, must bool) string {
-	if must && !r.has(name) {
+	if must && !r.Has(name) {
 		r.fail("%q is missing", name)
 	}
-	return r.get(name)
+	return r.Get(name)
 }
 
 func (r *reader) number(name string, must bool) int {
 	v := r.text(name, must)
-	if v == "" && !r.has(name) {
+	if v == "" && !r.Has(name) {
 		return 0
 	}
 	n, err := strconv.Atoi(v)
@@ -307,14 +323,10 @@ func (r *reader) number(name string, must bool) int {
 
 // flag takes the words OpenWrt's own scripts take.
 func (r *reader) flag(name string, must bool) bool {
-	switch v := r.text(name, must); v {
-	case "1", "on", "true", "yes", "enabled":
-		return true
-	case "0", "off", "false", "no", "disabled":
-	default:
-		if r.has(name) {
-			r.fail("%q is %q: use 1 or 0", name, v)
-		}
+	v := r.text(name, must)
+	on, ok := uci.Bool(v)
+	if !ok && r.Has(name) {
+		r.fail("%q is %q: use 1 or 0", name, v)
 	}
-	return false
+	return on
 }

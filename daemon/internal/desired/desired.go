@@ -145,14 +145,20 @@ func (p Port) check() error {
 	default:
 		return fmt.Errorf("mode %q is not access or trunk", p.Mode)
 	}
-	if utf8.RuneCountInString(p.Name) > maxName {
+	return CheckName(p.Name)
+}
+
+// CheckName reports what is wrong with the name of a port or a switch. None at
+// all is fine.
+func CheckName(name string) error {
+	if utf8.RuneCountInString(name) > maxName {
 		return fmt.Errorf("the name is longer than %d characters", maxName)
 	}
 	// A line break would smuggle in a second setting.
-	if !utf8.ValidString(p.Name) || strings.ContainsFunc(p.Name, func(r rune) bool { return !unicode.IsPrint(r) }) {
+	if !utf8.ValidString(name) || strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) {
 		return errors.New("the name has a line break or another character that cannot be shown")
 	}
-	if strings.TrimSpace(p.Name) != p.Name {
+	if strings.TrimSpace(name) != name {
 		return errors.New("the name starts or ends with a space")
 	}
 	return nil
@@ -181,4 +187,14 @@ func (c Config) CheckManagement(mgmt int) error {
 		return fmt.Errorf("port %d is the switch's link to the router, so it %s", mgmt, what)
 	}
 	return nil
+}
+
+// Clone returns a copy that shares nothing with c.
+func (c Config) Clone() Config {
+	c.Ports = slices.Clone(c.Ports)
+	if c.Mirror != nil {
+		m := *c.Mirror
+		c.Mirror = &m
+	}
+	return c
 }
