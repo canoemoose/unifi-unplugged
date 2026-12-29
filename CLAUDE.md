@@ -15,7 +15,8 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 | `docs/mockups/` | Screen images of the planned LuCI pages, plus their source under `source/`. |
 | `docs/findings/` | What hardware checks actually showed. One file per check. |
 | `daemon/` | Go module: the controller and three bench tools. |
-| `luci/`, `openwrt/` | Later milestones. Don't create them early. |
+| `openwrt/` | The package, its scripts and `build.sh`. `openwrt/name` holds the names and version. |
+| `luci/` | M5. Don't create it early. |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |
 | `test/captures/raw/` | Unscrubbed captures. Git-ignored. Never commit. |
 
@@ -36,7 +37,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 ## Technical conventions
 
 - **Daemon:** Go, one static binary, `CGO_ENABLED=0`. Cross-compile for the Mango 2 with `GOOS=linux GOARCH=mipsle GOMIPS=softfloat` (confirm the architecture on the device first).
-- **Tests:** Go's built-in runner, because it needs nothing extra installed. Run `go test ./...` in `daemon/`.
+- **Tests:** Go's built-in runner. Run `go test ./...` in `daemon/`. They use the real `uci`, `nft` and OpenWrt shell libraries, which `test/tools/get-tools.sh` fetches once per PC. A missing tool fails the test; it never skips.
 - **Web UI:** LuCI client-side views in plain JavaScript. No TypeScript, no build step, no Lua/CBI.
 - **No Python** anywhere in the build, tests or tooling. Use Go or shell.
 - **No Docker requirement.** The OpenWrt SDKs run directly in WSL or in CI.

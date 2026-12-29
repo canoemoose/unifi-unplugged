@@ -84,7 +84,7 @@ These were raised and judged no worse than the plain unmanaged switches the kit 
 
 Resource budget on the Mango 2 (128MB RAM, 128MB NAND):
 - daemon RSS < 15MB (28 Dec 2026, M2 with one switch: 6.8MB);
-- installed size < 10MB (28 Dec 2026, M3 binary: 8.9MB uncompressed, so there is about 1.1MB left);
+- installed size < 10MB (29 Dec 2026, M4 package: 9.05MB uncompressed, so there is about 0.9MB left; the kept copy of the package is another 3.2MB);
 - flash writes only on config/state change (no periodic writes).
 
 ## 4. Prior art and reuse
@@ -123,16 +123,16 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 - Go, single static binary: `CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat`. No libc dependency, so the same binary runs on 22.03 and 25.12.
 - Build with a pinned upstream Go toolchain in CI, not the OpenWrt feed's Go, so both SDKs ship an identical binary.
 - Depends on `oddparts.dev/unifi-emu` (pinned version) for the `inform` packet code and the model catalogue. Check the added binary size on the Mango 2; if the catalogue's JSON is large, embed only the switch models.
-- Run under procd (`/etc/init.d/unifi-unplugged`) with respawn, and reload on UCI change via `procd_add_reload_trigger "unifi-unplugged"`.
+- Run under procd (`/etc/init.d/unifi-unplugged`) with respawn, and reload on UCI change via `procd_add_reload_trigger "unplugged"`, on a change of `uhttpd`'s settings, and when the LAN interface changes.
 - Subcommands:
   - `unifi-unplugged daemon` — the service;
   - `unifi-unplugged rpc list|call` — the rpcd exec plugin, talks to the daemon over `/var/run/unifi-unplugged.sock`;
-  - `unifi-unplugged cli …` — status, adopt, forget, config, snapshot, locate, and later reset, for SSH debugging.
+  - `unifi-unplugged cli …` — status, adopt, forget, config, snapshot, locate, reload, and later reset, for SSH debugging.
 - Logging: to syslog (`logread -e unifi-unplugged`), levels configurable in UCI.
 
 ### 5.2 rpcd plugin
-- `/usr/libexec/rpcd/unifi-unplugged` → symlink or wrapper to `unifi-unplugged rpc`. The exec-plugin interface exists on both 22.03 and 25.12. **Don't** use ucode rpcd plugins (risk on 22.03).
-- ACL: `/usr/share/rpcd/acl.d/luci-app-unifi-unplugged.json`, with read methods vs write methods split.
+- `/usr/libexec/rpcd/unplugged` is a wrapper for `unifi-unplugged rpc`. rpcd names the object after the file, so it is `unplugged` (9.1). A failure is an ordinary reply with an `error` text in it, because rpcd drops the output of a failed command. The exec-plugin interface exists on both 22.03 and 25.12. **Don't** use ucode rpcd plugins (risk on 22.03).
+- ACL: `/usr/share/rpcd/acl.d/unifi-unplugged.json`, in the daemon's package beside the methods it lists (29 Dec 2026). Read: `status`, `config`, `snapshots`. Write: `apply`, `restore`, `adopt`, `forget`, `locate`.
 
 ### 5.3 LuCI app (`luci-app-unifi-unplugged`)
 - Client-side JS views only (`/www/luci-static/resources/view/unifi-unplugged/*.js`) and menu JSON (`/usr/share/luci/menu.d/`). **No** Lua/CBI.
@@ -198,6 +198,8 @@ Below ~640px wide the switch page uses a different layout, not the desktop one s
 ### 5.4 Config (UCI) — `/etc/config/unplugged`
 Desired state. The daemon reconciles switches to it.
 
+As built in M4 (29 Dec 2026), the file holds `enabled`, `interface`, `inform_host`, `inform_port` and `log_level`, and the `switch` (`mac`, `led`), `port` and `mirror` sections. The other options below come with the milestone that uses them. `mgmt_port` stays in `devices.json` (5.6), so moving a cable never rewrites the settings. A switch's settings must be complete: a missing or misspelt option is an error for that switch, never "off".
+
 ```
 config main 'main'
 	option enabled '1'
@@ -248,7 +250,7 @@ Validation, rejected by the daemon and shown in the UI:
 #### 5.4.1 Who writes the config
 - **Only the daemon writes `/etc/config/unplugged`**, through its RPC methods (`stage`, `apply`, `rename`, `adopt`…). The LuCI pages never write this file with LuCI's `uci` module, so LuCI's own "Unsaved Changes" count is never involved.
 - Staged edits live in the daemon's memory per switch (lost on daemon restart, which is fine). Apply validates; at the switch's next check-in the daemon snapshots the old config, commits the new one to UCI, then sends it (5.3.3).
-- The daemon's reload trigger ignores commits it made itself (compare a hash of the file after its own commit), so it doesn't reload in a loop. A hand edit over SSH followed by `reload_config` is picked up and reconciled.
+- The daemon's reload trigger ignores commits it made itself (compare a hash of the file after its own commit), so it doesn't reload in a loop. A hand edit over SSH followed by `reload_config` is picked up and reconciled. It takes no snapshot and skips the confirm check in 5.3.4, as nobody is there to ask. uci drops comments whenever the file is written.
 
 ### 5.5 VLANs: one source of truth
 OpenWrt's network config is the single source of truth for VLANs. The plugin never keeps its own VLAN ID list.
@@ -292,9 +294,8 @@ Editing or deleting existing networks stays in LuCI's own Network pages.
 
 ### 5.6 Runtime state — `/etc/unifi-unplugged/`
 - `devices.json`: per MAC, the authkey (current + previous for the rotation window), cfgversion, a hash of the config lines that cfgversion stands for, model, firmware, last IP, management port, adopted flag. Mode `0600`. If the lines the daemon would build no longer match the hash, it makes a new cfgversion and sends them.
-- `desired/<mac>.json`: the wanted config, until M4 moves it to UCI. File and folder names use the MAC without colons.
-- `snapshots/<mac>/<seq>.json`: keep the last N (default 10). A snapshot is a copy of that switch's desired config plus the clock time, boot ID and uptime. Forgetting a switch deletes its key, config and snapshots.
-- `pkg/`: a copy of the installed package file, for reinstalling offline after a GL firmware upgrade (section 8).
+- `snapshots/<mac>/<seq>.json` (the MAC without colons): keep the last N (default 10). A snapshot is a copy of that switch's desired config plus the clock time, boot ID and uptime. Forgetting a switch deletes its key, config and snapshots.
+- `pkg/`: a copy of the installed package file (3.2 MB), for reinstalling offline after a GL firmware upgrade (section 8).
 - `audit.log`: append-only, size-capped (64KB, rotate once).
 - Add `/etc/unifi-unplugged/` and `/etc/config/unplugged` to sysupgrade keep (`/lib/upgrade/keep.d/unifi-unplugged`) so keys survive firmware upgrades. Without the keys, every switch needs a factory reset.
 - Live state (link, counters, last inform) is RAM only.
@@ -390,7 +391,7 @@ The switch then informs to that URL with the default key and adoption continues 
 - The name is plain `unifi` on purpose. It's the name factory switches already look for, so one record serves both this and Path A adoption (6.2). And it keeps the project's own name out of anything stored on a switch, so the project could be renamed without touching adopted switches.
 - **P1 (28 Dec 2026): it resolves names,** looking up plain `unifi` before check-ins, both in factory state and while adopted by its previous controller. The original check, for the record: check the switch resolves names when informing (its factory default `http://unifi:8080/inform` suggests it does). If it doesn't, fall back to the IP and warn in Settings whenever the LAN address differs from the one the switches hold.
 - **Changing the port or name later:** the daemon first sends the new URL to every online switch, waits for each to check in on the new URL, then switches over. How the URL is sent to an adopted Flex Mini is to be confirmed in P2: Flex Direct puts `inform_url=` in `mgmt_cfg`; the general protocol also has a `set-adopt` command with a `uri` field. It listens on both old and new ports for 10 minutes. Switches that were offline need re-adopting, and the UI says which.
-- **Port:** Path A adoption only works on 8080, the port factory switches look for, so 8080 is the default and P0 checks it's free on the LAN side. If it isn't, another port can be used, but then every new switch needs the Path B handoff. **P0 (28 Dec 2026): it isn't free on GL firmware 4.11.2.** LuCI's `uhttpd` holds 8080 on all addresses. **Decision (28 Dec 2026):** on GL firmware a LAN-only firewall redirect sends 8080 to the daemon's own port. The daemon answers `/inform` and passes everything else through to LuCI at `127.0.0.1:8080` (`daemon -luci`), so GL's Advanced Settings button, which opens `http://<router>:8080/cgi-bin/luci/`, still works. GL's and LuCI's own settings aren't touched. The redirect must exist only while the daemon runs (M4), with automatic restart and a health check, because a frozen daemon would take LuCI on 8080 with it. Rejected: sending browsers to port 80 (LuCI's login page loads there, but its pages then fail with "No related RPC reply", because GL's web server has no `/ubus/`) or to 8443 (expired self-signed certificate). See `docs/findings/P0-mango2.md`.
+- **Port:** Path A adoption only works on 8080, the port factory switches look for, so 8080 is the default and P0 checks it's free on the LAN side. If it isn't, another port can be used, but then every new switch needs the Path B handoff. **P0 (28 Dec 2026): it isn't free on GL firmware 4.11.2.** LuCI's `uhttpd` holds 8080 on all addresses. **Decision (28 Dec 2026):** on GL firmware a LAN-only firewall redirect sends 8080 to the daemon's own port. The daemon answers `/inform` and passes everything else through to LuCI at `127.0.0.1:8080` (`daemon -luci`), so GL's Advanced Settings button, which opens `http://<router>:8080/cgi-bin/luci/`, still works. GL's and LuCI's own settings aren't touched. The redirect must exist only while the daemon runs (M4), with automatic restart and a health check, because a frozen daemon would take LuCI on 8080 with it. **As built (29 Dec 2026):** a watchdog script asks the daemon for `/unifi-unplugged/health` every 5 seconds and owns the redirect. The redirect is a small nftables table of its own (`ip unplugged`), limited to the LAN device and the router's own LAN address. A firewall reload or restart only replaces OpenWrt's `inet fw4` table, so it leaves this one alone; if something clears every table, the watchdog puts it back within 5 seconds. Rejected: a redirect in `/etc/config/firewall` (a saved setting that would outlive a crash), and one handed to the firewall through procd (removing it needs a whole firewall reload, and a frozen daemon would keep it). Rejected: sending browsers to port 80 (LuCI's login page loads there, but its pages then fail with "No related RPC reply", because GL's web server has no `/ubus/`) or to 8443 (expired self-signed certificate). See `docs/findings/P0-mango2.md`.
 
 #### 6.2.2 Which VLAN adoption happens on
 - A factory switch has no VLAN config, so it sits untagged in whatever VLAN the port it's plugged into gives it, and takes a DHCP lease there.
@@ -508,18 +509,18 @@ The mockups already show an Access/Trunk toggle, so it stays. Their choice of na
 ## 7. Networking and security
 - Bind the inform listener and TLS client to the configured switch-facing interface only (6.2.2). Never listen on WAN.
 - The factory switch accepts the public `ubnt`/`ubnt` credentials, so anything on that VLAN could adopt a factory switch first. That's inherent to the hardware.
-- The default OpenWrt `lan` zone input is ACCEPT, so no firewall rule should be needed. If one is, add it via **UCI firewall** only (works on fw3 and fw4), never raw iptables/nft.
+- The default OpenWrt `lan` zone input is ACCEPT, so no firewall rule should be needed. If one is, add it via **UCI firewall** only (works on fw3 and fw4), never raw iptables/nft. The one exception is the port 8080 redirect, which must come and go with the daemon (6.2.1, 29 Dec 2026). Both target platforms use nftables.
 - Inform is plain HTTP by design (payload encrypted per device). The admin UI is protected by LuCI auth and the rpcd ACL. The daemon has no separate web UI.
 - Never log keys. Redact `authkey` in the audit log and debug output.
 
 ## 8. GL.iNet compatibility layer
 Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selected at runtime by detecting GL firmware (e.g. presence of `/etc/glversion` or `gl-sdk4-*` packages; confirm in P0). Items:
-- **dnsmasq:** if the optional DNS path is used, write `/tmp/dnsmasq.d/unifi-unplugged.conf` (or the GL equivalent conf-dir) rather than editing `/etc/config/dhcp`, in case the GL UI rewrites it. (P1, 28 Dec 2026: a hand-added entry in `/etc/config/dhcp` survived a lease-time change in the GL UI.)
+- **dnsmasq:** the service writes the name to `/tmp/hosts/unifi-unplugged` and tells dnsmasq to read it again, rather than editing `/etc/config/dhcp`, in case the GL UI rewrites it. Not `/tmp/dnsmasq.d`, as planned before: OpenWrt 25.12 no longer reads that folder, while both releases read `/tmp/hosts` (29 Dec 2026, from their dnsmasq scripts). It is also how the entry used on the bench worked. (P1, 28 Dec 2026: a hand-added entry in `/etc/config/dhcp` survived a lease-time change in the GL UI.)
 - **Interface naming:** resolve the LAN device/bridge via `ubus call network.interface.lan status`, not hard-coded names.
 - **Ports in use:** pick the default inform port from P0 results.
 - **Firmware upgrades remove the plugin.** On GL firmware, user-installed packages are gone after a firmware upgrade even with "Keep settings"; only config survives. With no internet they can't be re-downloaded. So:
-  - the package keeps a copy of its own `.ipk` files in `/etc/unifi-unplugged/pkg/` (preserved by the keep list);
-  - `docs/quick-start.md` gives the one-line reinstall (`opkg install /etc/unifi-unplugged/pkg/*.ipk`);
+  - on install, the package copies the file it came from to `/etc/unifi-unplugged/pkg/` (preserved by the keep list). A package installed from an online feed has no such file, so there is no copy;
+  - `docs/quick-start.md` gives the one-line reinstall (`opkg install /etc/unifi-unplugged/pkg/*.ipk`). Removing the package on purpose deletes the copy;
   - while the plugin is missing the switches keep running their last config, and they're managed again as soon as it's reinstalled, because the keys survived;
   - optional experiment X3: a boot script in the keep list that reinstalls automatically.
 - **LuCI presence:** if LuCI isn't installed, the package still works headless via `unifi-unplugged cli`, with a post-install message pointing to GL admin → System → Advanced Settings.
@@ -649,7 +650,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 1. **M1 — foundations:** unifi-emu wired in as codec and test fleet; the controller answers a fake device's informs (404 while waiting). **Done 28 Dec 2026.**
 2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/findings/M2-real-adoption.md`).
 3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots. **Built 28 Dec 2026** and checked on the real switch (`docs/findings/M3-port-config.md`).
-4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, both SDKs built by a script; runs headless on the Mango 2.
+4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, both SDKs built by a script; runs headless on the Mango 2. **Built 29 Dec 2026,** not yet tried on the router (`docs/m4-scope.md`, step 7).
 5. **M5 — VLAN read-through (5.5.1–5.5.2)** and LuCI UI.
 6. **M6 — reset/recovery, multi-switch.**
 7. **M7 — firmware upgrades (6.4.1).**

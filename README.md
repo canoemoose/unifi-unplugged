@@ -2,30 +2,39 @@
 
 A lightweight controller for UniFi switches that runs on an OpenWrt router, for kits that work with no internet.
 
-**Status:** early development. The daemon can adopt a USW-Flex-Mini and set its ports, mirror and LED from the command line (milestones M1 to M3). There is no web page or package yet. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
+**Status:** early development. The daemon can adopt a USW-Flex-Mini and set its ports, mirror and LED from the command line, and installs as an OpenWrt package (milestones M1 to M4). The package has not been tried on a router yet, and there is no web page. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
 
 UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
 
 ## Build and test
 
-You need Go 1.27.4 or later (an older Go 1.21+ downloads it by itself). From `daemon/`:
+You need Go 1.27.4 or later (an older Go 1.21+ downloads it by itself). Once per PC, fetch the OpenWrt programs the tests use (a few MB, into `~/openwrt-sdk/host`, no password):
+
+```
+test/tools/get-tools.sh
+```
+
+Then, from `daemon/`:
 
 ```
 go test ./...
 ```
 
-That one command runs everything, including adoptions of fake switches. No hardware or network is needed. The `vlanprobe` socket test uses virtual cables; it skips itself where Linux user namespaces or the `ip` command are missing.
+That one command runs everything, including adoptions of fake switches. No hardware or network is needed. The settings are tested with the real `uci` of both OpenWrt releases, the service script with their real shell libraries, and the watchdog with real `nftables` in a private network. The `vlanprobe` socket test uses virtual cables; it skips itself where Linux user namespaces or the `ip` command are missing.
 
-Build for the Mango 2 (the result goes in `daemon/bin/`, which git ignores):
+Build the packages (the result goes in `dist/`, which git ignores):
 
 ```
-CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -ldflags="-s -w" -o bin/unifi-unplugged-mipsle ./cmd/unifi-unplugged
+openwrt/build.sh
 ```
+
+It needs the OpenWrt SDKs for 22.03.4 and 25.12, `ramips/mt7621`, in `~/openwrt-sdk`. Both packages hold the same program. The script also checks each package: files, modes, dependencies and size.
 
 ## Run
 
+`docs/quick-start.md` covers installing it. On the router:
+
 ```
-unifi-unplugged daemon -listen 192.168.8.1:8080
 unifi-unplugged cli status
 unifi-unplugged cli adopt <mac>
 unifi-unplugged cli forget <mac>
@@ -52,13 +61,30 @@ Edit `config.json` between the first two. It holds the whole config: `led`, five
 - The old config is kept as a snapshot each time, the last 10 per switch.
 - `forget` deletes the key, config and snapshots.
 
-The router must answer the name `unifi` with its own address. On GL.iNet firmware LuCI already uses port 8080, so listen on another port, redirect LAN traffic for 8080 to it, and add `-luci http://127.0.0.1:8080` so LuCI still works (spec 6.2.1). `daemon -h` lists the other settings.
+### Settings
+
+They are in `/etc/config/unplugged` (spec 5.4). The daemon writes that file, and drops any comments in it. You can also edit it: run `reload_config` afterwards, then `unifi-unplugged cli status` to see any problem. An edit goes to each switch at its next check-in. A mistake leaves that switch as it is. **An edit skips the "needs `-confirm`" check and takes no snapshot,** so prefer `config apply`.
+
+Keys, state and snapshots are in `/etc/unifi-unplugged/`.
+
+### What the service does
+
+- Listens on the LAN address only, found from `option interface`, and restarts if that address changes.
+- Makes the router answer the name `unifi`, through a file in RAM.
+- Uses port 8080. If LuCI has it, as on GL.iNet firmware, the daemon uses 8088, redirects LAN traffic for 8080 to it and passes LuCI's pages through (spec 6.2.1).
+- A watchdog checks the daemon every 5 seconds. If it stops answering, the redirect goes at once, so LuCI is back on 8080, and after 30 seconds the daemon is restarted.
+
+No saved router setting outside its own file is changed.
+
+`ubus call unplugged status` and the other methods are for the LuCI page (M5).
 
 `cmd/informlog` (logs what a switch sends), `cmd/handoff` (sends the port 22 message) and `cmd/vlanprobe` (sends VLAN-tagged test frames and reports what arrives) are bench tools. The daemon also has bench commands, off unless it is started with `-bench`. `docs/p2-scope.md` shows how to use them.
 
 ## Layout
 
 - `daemon/`: the controller, in Go
+- `openwrt/`: the package. `openwrt/name` holds the project's names and version
+- `test/tools/`: fetches the programs the tests use
 - `test/golden/`: scrubbed real packets used by the tests
 
 - `brief.md`: the current task for Claude Code
