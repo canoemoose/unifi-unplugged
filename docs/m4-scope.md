@@ -46,7 +46,7 @@
 - [x] 4. `rpc` command and access list.
 - [x] 5. Package Makefile and a build script for both SDKs (22.03.4 `.ipk`, 25.12 `.apk`). Same daemon binary in both.
 - [x] 6. README and quick-start notes.
-- [ ] 7. On the router, below.
+- [x] 7. On the router, below.
 
 ## Tests that must exist
 
@@ -73,8 +73,8 @@ Order that keeps the switch's key, with the files left on the bench in `/tmp/unp
 - [x] Kill it, then freeze it: LuCI on 8080 comes back both times.
 - [x] Change a firewall setting in the GL pages: is the redirect still there? (Spec 16.)
 - [x] Factory-reset the switch and adopt it, with the settings coming back.
-- [ ] Remove the package: nothing is left but keys and settings.
-- [ ] Memory after an hour, and installed size.
+- [x] Remove the package: nothing is left but keys and settings.
+- [x] Memory after an hour, and installed size.
 
 ## Assumptions
 

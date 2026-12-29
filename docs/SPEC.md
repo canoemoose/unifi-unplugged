@@ -83,7 +83,7 @@ These were raised and judged no worse than the plain unmanaged switches the kit 
 | Stock OpenWrt 25.12+ | 25.12 | `.apk` | `mipsel_24kc` initially, any later | Mango 2 not yet supported upstream (unmerged PR), so test on another MT7621 device or in a VM. fw4/nftables. |
 
 Resource budget on the Mango 2 (128MB RAM, 128MB NAND):
-- daemon RSS < 15MB (28 Dec 2026, M2 with one switch: 6.8MB);
+- daemon RSS < 15MB (29 Dec 2026, M4 with one switch, after an hour: 10.0MB, peak 11.5MB);
 - installed size < 10MB (29 Dec 2026, M4 package: 9.05MB uncompressed, so there is about 0.9MB left; the kept copy of the package is another 3.2MB);
 - flash writes only on config/state change (no periodic writes).
 
@@ -650,7 +650,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 1. **M1 — foundations:** unifi-emu wired in as codec and test fleet; the controller answers a fake device's informs (404 while waiting). **Done 28 Dec 2026.**
 2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/findings/M2-real-adoption.md`).
 3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots. **Built 28 Dec 2026** and checked on the real switch (`docs/findings/M3-port-config.md`).
-4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, both SDKs built by a script; runs headless on the Mango 2. **Built 29 Dec 2026** and installed on the Mango 2; checks in progress (`docs/findings/M4-package.md`).
+4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, both SDKs built by a script; runs headless on the Mango 2. **Built 29 Dec 2026** and checked on the Mango 2 the same day (`docs/findings/M4-package.md`).
 5. **M5 — VLAN read-through (5.5.1–5.5.2)** and LuCI UI.
 6. **M6 — reset/recovery, multi-switch.**
 7. **M7 — firmware upgrades (6.4.1).**
