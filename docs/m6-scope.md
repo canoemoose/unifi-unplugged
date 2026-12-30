@@ -13,7 +13,7 @@ Matt owns one Flex Mini and a few US-8-60W and US-8 (30 Dec 2026). So several Fl
 - [x] 3. **Memory per switch.** Done 30 Dec 2026, `docs/findings/M6-several-switches.md`: ten simulated switches peak 1.3 MB above one. Run the daemon with 1, 2, 5 and 10 simulated switches and pages open. The limit is 15 MB on the router; one switch peaked at 13.8 MB. Measure on the Mango 2, as the PC's figures differ. Reduce it if five switches do not fit.
 - [x] 4. **Several simulated Flex Minis.** Done 30 Dec 2026, in 0.5.0-28, with a chain of four: adopting many, links between them, the confirm dialog, "Revert" (5.3.4), the wrong-VLAN hint (6.2.2), copying settings.
 - [x] 5. **Recovery:** factory reset and Forget from the page, Reset all and Forget all in Settings. Simulated first, then on the real Flex Mini with Matt. Built 30 Dec 2026, in 0.5.0-35, and works on simulated switches. Factory reset works on the real Flex Mini too.
-- [ ] 6. On the router, with Matt.
+- [x] 6. On the router, with Matt. Tried by Matt step by step as each part was built, so there was no separate run-through (30 Dec 2026).
 
 ## Typed VLANs
 
@@ -33,6 +33,8 @@ For the US-8 step, not M6, but agreed here:
 - The phone keeps its rows for any number.
 
 ## After M6
+
+The plan for the US-8 is in `docs/usw-scope.md`.
 
 1. Bench session with a US-8-60W, to learn how it behaves, before building anything. **Never on the home network, above all after a factory reset.**
 2. The `usw` driver (spec 5.7).
