@@ -1,0 +1,25 @@
+# M6: several switches
+
+Several Flex Minis are simulated with `daemon/cmd/fakeswitch` on the PC, as there is only one real one.
+
+## Memory per switch, 30 Dec 2026
+
+Version 0.5.0-15, on the Mango 2. Four spare daemons ran from `/tmp` for 25 minutes, on ports 8201, 8202, 8205 and 8210, with 1, 2, 5 and 10 simulated switches. Each switch had 12 devices and checked in every 10 seconds. The switch list, one switch's page and its snapshots were asked for about every 3 seconds. The spare daemons and their files have been removed.
+
+After the first 10 minutes:
+
+| Switches | Total, average | Total, peak of the run | Working memory, average |
+|---|---|---|---|
+| 1 | 11.1 MB | 11.8 MB | 3.9 MB |
+| 2 | 11.7 MB | 12.2 MB | 4.5 MB |
+| 5 | 12.4 MB | 12.8 MB | 5.1 MB |
+| 10 | 12.6 MB | 13.0 MB | 5.5 MB |
+
+- Ten switches peak 1.3 MB above one.
+- About 7 MB of the total is the program file, which Linux can drop and read again from flash. Working memory is the part that cannot be dropped.
+- The spare daemons did not pass anything on to LuCI or read DHCP leases, and ran for a shorter time, so their totals are lower than the real one's. The real one, with one switch, peaked at 13.8 MB overnight (`M5-web-pages.md`). Adding the difference gives an **estimate** of 14.8 MB for five switches and 15.0 for ten, against the limit of 15.
+- The router had 24 MB free with all five daemons running, and has 54 MB free with one.
+
+## Changes on the Mango 2
+
+- Four simulated switches (`02:00:00:c8:00:00` to `:03:00`) check in to the real daemon, for Matt to adopt. A fifth, `02:00:00:c9:00:00`, checks in only every 30 seconds, so that its adoption is slow enough to watch. **To undo:** stop `fakeswitch` on the PC, then Forget each one on the page.

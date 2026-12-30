@@ -14,7 +14,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 | `docs/SPEC.md` | The design. Source of truth for scope and behaviour. |
 | `docs/mockups/` | Screen images of the planned web pages, plus their source under `source/`. |
 | `docs/findings/` | What hardware checks actually showed. One file per check. |
-| `daemon/` | Go module: the controller and three bench tools. |
+| `daemon/` | Go module: the controller and four bench tools. |
 | `openwrt/` | The package, its scripts and `build.sh`. `openwrt/name` holds the names and version. |
 | `luci/` | The web pages. `src/` is shared, `wrappers/` holds the part for GL's interface and the part for LuCI, `build.sh` joins them. |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |
