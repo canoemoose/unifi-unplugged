@@ -584,7 +584,7 @@ func (c *Controller) status(d *device) Status {
 		s.Adopted, s.MgmtPort = true, d.mgmtPort()
 		s.Ports = c.portStatus(d, nil)
 		for _, p := range s.Ports {
-			if k := p.Connected.Kind; k == Devices || k == Several {
+			if p.Connected.Kind == Devices {
 				s.Devices += p.Connected.Count
 			}
 		}

@@ -101,7 +101,7 @@ func (s *stage) rpc(method string, args map[string]any) []byte {
 
 func (s *stage) do(method string, args map[string]any) {
 	s.t.Helper()
-	if b := s.rpc(method, args); string(b) != "{}\n" {
+	if b := s.rpc(method, args); string(b) != "{\"ok\":true}\n" {
 		s.t.Fatalf("%s %v: %s", method, args, b)
 	}
 }

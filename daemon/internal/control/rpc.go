@@ -37,10 +37,14 @@ type rpcArgs struct {
 	Level    string          `json:"level"`
 }
 
-type done struct{}
+// done answers a command that worked. It must not be empty: GL's Lua turns an
+// empty reply into a list, and LuCI's web server leaves it out.
+type done struct {
+	OK bool `json:"ok"`
+}
 
 func act(do func(c *controller.Controller, a rpcArgs) error) func(*controller.Controller, rpcArgs) (any, error) {
-	return func(c *controller.Controller, a rpcArgs) (any, error) { return done{}, do(c, a) }
+	return func(c *controller.Controller, a rpcArgs) (any, error) { return done{true}, do(c, a) }
 }
 
 // Methods is everything the pages can do. Bench tests are not among them.

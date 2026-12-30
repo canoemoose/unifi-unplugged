@@ -86,10 +86,9 @@ const (
 	ToRouter Kind = "router"
 	ToSwitch Kind = "switch"
 	Devices  Kind = "devices"
-	Several  Kind = "count" // a trunk: devices of several networks, only counted
 )
 
-// Device is something seen on an access port. The name comes from the network,
+// Device is something seen on a port. The name comes from the network,
 // so it can be anything.
 type Device struct {
 	MAC  string `json:"mac"`
@@ -159,8 +158,6 @@ func (c *Controller) connected(d *device, p desired.Port, r portReport, known ma
 		return Connected{Kind: ToRouter, Name: cmp.Or(c.cfg.RouterName, "Router"), Count: 1}
 	case n == 0:
 		return Connected{Kind: Nothing}
-	case p.Mode == desired.Trunk:
-		return Connected{Kind: Several, Count: n}
 	}
 	out := Connected{Kind: Devices, Count: n}
 	for _, m := range r.MACTable {

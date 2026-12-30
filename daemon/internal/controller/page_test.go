@@ -485,8 +485,8 @@ func TestConnectedDevices(t *testing.T) {
 	if c.Kind != Devices || c.Count != 2 || !slices.Equal(c.Devices, want) {
 		t.Errorf("access: %+v", c)
 	}
-	if c := b.connected(mac1, 3); c.Kind != Several || c.Count != 300 || len(c.Devices) != 0 {
-		t.Errorf("trunk: %d, %+v", len(c.Devices), c.Kind)
+	if c := b.connected(mac1, 3); c.Kind != Devices || c.Count != 300 || len(c.Devices) != maxListed {
+		t.Errorf("trunk: %d of %d, %v", len(c.Devices), c.Count, c.Kind)
 	}
 	if c := b.connected(mac1, 4); c.Kind != Devices || c.Count != 300 || len(c.Devices) != maxListed {
 		t.Errorf("more than the cap: %d of %d", len(c.Devices), c.Count)
