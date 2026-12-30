@@ -41,9 +41,9 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 - **Tests:** Go's built-in runner. Run `go test ./...` in `daemon/`. They use the real `uci`, `nft` and OpenWrt shell libraries, which `test/tools/get-tools.sh` fetches once per PC. A missing tool fails the test; it never skips.
 - **Page tests:** Node's built-in runner (`node --test`), because it needs nothing installed but `jsdom`, the stand-in browser. Run `npm test` in `luci/` (`npm install` once first). They run the finished files in both wrappers.
 - **Saved replies:** the page tests read what the daemon really answers from `luci/test/replies/`. After a meant change to a reply, run `go test ./internal/control -update` in `daemon/`, then both sets of tests.
-- **A new RPC method** goes in `control.Methods`, `openwrt/daemon/files/acl.json`, `luci/files/gl-rpc.lua` and, if the page uses it, `luci/wrappers/luci.js`. A Go test compares them.
+- **A new RPC method** goes in `control.Methods`, `openwrt/daemon/files/acl.json`, `luci/files/gl-rpc.lua` and, if the page uses it, `luci/wrappers/luci.js`. If it carries a name that people type, also `luci/files/gl-validator.lua`. A Go test compares them.
 - **Page text from the network** is only ever added as text. `luci/src/dom.js` has no way to add HTML; keep it so.
-- **Web UI:** one shared page in plain JavaScript with two thin wrappers: GL's own interface on GL firmware, LuCI on plain OpenWrt (spec 5.3). No TypeScript, no build tools beyond joining files. No Lua, except GL's RPC file, which only passes calls on.
+- **Web UI:** one shared page in plain JavaScript with two thin wrappers: GL's own interface on GL firmware, LuCI on plain OpenWrt (spec 5.3). No TypeScript, no build tools beyond joining files. No Lua, except two files for GL: the RPC file, which only passes calls on, and its validator, which only lists the calls that may hold any text (Matt, 30 Dec 2026).
 - **No Python** anywhere in the build, tests or tooling. Use Go or shell.
 - **No Docker requirement.** The OpenWrt SDKs run directly in WSL or in CI.
 - **Diagrams** in Mermaid.

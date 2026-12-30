@@ -104,6 +104,10 @@ No saved router setting outside its own file is changed.
 - `docs/mockups/`: planned screens
 - `docs/findings/`: results of hardware checks
 
+## Backups
+
+A backup of the router includes the switches' settings, snapshots and management keys. Keep it somewhere safe: anyone with the keys could control the switches.
+
 ## Licence
 
 MIT. See `LICENSE`.

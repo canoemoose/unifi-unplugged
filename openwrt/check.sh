@@ -103,7 +103,8 @@ view=${view#./}
 	case "$page" in *.ipk)
 		echo "644 ./www/views/gl-sdk4-ui-$NAME.common.js.gz"
 		echo "644 ./usr/share/oui/menu.d/$NAME.json"
-		echo "644 ./usr/lib/oui-httpd/rpc/$NAME" ;;
+		echo "644 ./usr/lib/oui-httpd/rpc/$NAME"
+		echo "644 ./usr/share/gl-validator.d/$NAME.lua" ;;
 	esac
 } | files
 depends libc luci-base "$NAME"
@@ -112,7 +113,7 @@ grep -q "\"path\": \"$NAME/${view%.js}\"" "$d/data/usr/share/luci/menu.d/luci-ap
 case "$page" in *.ipk)
 	gzip -dc "$d/data/www/views/gl-sdk4-ui-$NAME.common.js.gz" | cmp - "$pages/gl/view.js" || fail "GL's page was changed on the way" ;;
 esac
-scripts "keep-package.sh /etc/$NAME/pkg luci-app-$NAME" luci-indexcache 'rpcd reload' 'nginx reload'
+scripts "keep-package.sh /etc/$NAME/pkg luci-app-$NAME" luci-indexcache 'rpcd reload' 'nginx.conf -s reload'
 
 size=$(du -cb "$t/$NAME/data" "$t/luci-app-$NAME/data" | tail -n 1 | cut -f 1)
 [ "$size" -lt 10000000 ] || fail "$size bytes installed in all: the limit is 10 MB"

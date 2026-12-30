@@ -6,7 +6,7 @@
 #
 # makes, in that folder:
 #   luci/  the view and menu file for LuCI
-#   gl/    the view, menu file and RPC file for GL's own interface
+#   gl/    the view, menu file, RPC file and its validator for GL's own interface
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -52,3 +52,4 @@ names "$here/files/luci-menu.json" >"$out/luci/menu.json"
 } >"$out/gl/view.js"
 names "$here/files/gl-menu.json" >"$out/gl/menu.json"
 names "$here/files/gl-rpc.lua" >"$out/gl/rpc.lua"
+cp "$here/files/gl-validator.lua" "$out/gl/validator.lua"

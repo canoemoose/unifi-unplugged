@@ -39,6 +39,15 @@ function throughLua(x) {
 	return x;
 }
 
+// What GL's web server lets through (its oui/rpc.lua): text with other signs in it
+// is refused, except in the calls that our validator file lists.
+const anyText = [...fs.readFileSync(`${out}/gl/validator.lua`, 'utf8').matchAll(/(\w+) = true/g)].map(m => m[1]);
+function glRefuses(method, x) {
+	if (anyText.includes(method))
+		return false;
+	return typeof x === 'string' ? !/^[A-Za-z0-9. \-_:#/]*$/.test(x) : !!x && typeof x === 'object' && Object.values(x).some(v => glRefuses(method, v));
+}
+
 const settle = async () => {
 	for (let i = 0; i < 12; i++)
 		await new Promise(r => setTimeout(r, 0));
@@ -79,6 +88,8 @@ async function open(kind, answers, o = {}) {
 		window.$request = async (what, params) => {
 			if (what !== 'call' || params[0] !== 'sid' || params[1] !== 'unifi-unplugged')
 				throw new Error('wrong call: ' + JSON.stringify([what, params]));
+			if (glRefuses(params[2], params[3]))
+				throw new Error('Invalid params');
 			return throughLua(await call(params[2], params[3]));
 		};
 		const component = window.eval(gl);
