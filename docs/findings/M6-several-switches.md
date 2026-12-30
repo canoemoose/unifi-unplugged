@@ -31,4 +31,20 @@ Simulated switches only: four in a chain, each away for 25 seconds when it reset
 
 - Factory reset of the first one, on the Mango 2: it was waiting for adoption within 48 seconds, with its name and settings kept. The three behind it went quiet for a while and came back by themselves.
 - Forget all (then called Release all, and keeping the config), with a separate daemon on the PC, as it would also have reset the real switch: all four were back in factory state after 42 seconds, and no keys were left.
-- **Still to find out:** whether a real Flex Mini obeys `{"_type":"setdefault"}`.
+
+### On the real Flex Mini, 30 Dec 2026
+
+Firmware 2.1.6.762, on the Mango 2 with 0.5.0-35. WAN unplugged. Factory reset was asked for once, then the switch was adopted again.
+
+| Time | What happened |
+|---|---|
+| 0 s | Factory reset asked for |
+| 2 s | `{"_type":"setdefault"}` sent, once |
+| 20-22 s | Back on the default key, waiting for adoption, reporting its fallback address 192.168.1.20. Its key was gone from the router |
+| 53 s | On its own key, with its usual address |
+| 65 s | In sync |
+
+- **A real Flex Mini obeys `setdefault`**, at the first attempt.
+- The config was the same before and after, but it was all defaults (five trunks, no names), so this does not show that changed settings come back. That was seen in M5, after a reset by the button, and on the simulated switches.
+- Nothing on the Mango 2 was changed but the switch's key.
+- Not tried on the real switch: Forget, Reset all and Forget all. They send the same command.

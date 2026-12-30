@@ -427,7 +427,7 @@ The switch then informs to that URL with the default key and adoption continues 
 
 ### 6.4 Other commands
 - `noop`: `{"_type":"noop","interval":10,"server_time_in_utc":"<ms>"}`. Interval 10s. **P2 (28 Dec 2026): the Flex Mini ignores shorter ones,** so it always checks in about every 10 seconds, plus once about 1.3 seconds after taking a config.
-- `setdefault`: factory reset. Snapshot, send `setdefault`, then the switch comes back as a factory device and waits. Once someone adopts it, its saved config goes out (6.2, 6.3). No separate restore step. As built (30 Dec 2026): it is sent up to 3 times while the switch still uses its own key, and never later than 2 minutes after the first. Once the switch is back on the default key, its key is dropped and only its settings stay. A switch waits for those behind it to be told first. Not yet tried on the real switch.
+- `setdefault`: factory reset. Snapshot, send `setdefault`, then the switch comes back as a factory device and waits. Once someone adopts it, its saved config goes out (6.2, 6.3). No separate restore step. As built (30 Dec 2026): it is sent up to 3 times while the switch still uses its own key, and never later than 2 minutes after the first. Once the switch is back on the default key, its key is dropped and only its settings stay. A switch waits for those behind it to be told first. The real Flex Mini obeyed it at the first attempt and was waiting for adoption 20 seconds later.
 - `reboot`: `{"_type":"reboot","reboot_type":"soft"}`. Works on the Flex Mini: the link drops for about 6 seconds and it checks in again after about 15 (M5 step 1, 29 Dec 2026).
 - `upgrade`: see 6.4.1.
 - locate: see 6.4.2.
