@@ -166,20 +166,20 @@ These cannot judge how it looks. **Matt checks that on the router.**
 
 Take a LuCI backup first. The bench rules in `CLAUDE.md` apply.
 
-- [ ] Install both packages offline. The switch stays managed and no reset is needed.
-- [ ] Laptop: every page in GL's interface, in its themes, without opening Advanced Settings or logging in twice.
-- [ ] The same pages in LuCI, light and dark.
-- [ ] A logged-out browser gets nothing from the GL RPC file.
+- [x] Install both packages offline. The switch stays managed and no reset is needed.
+- [x] Laptop: every page in GL's interface, in its themes, without opening Advanced Settings or logging in twice.
+- [x] The same pages in LuCI, light and dark.
+- [x] A logged-out browser gets nothing from the GL RPC file.
 - [ ] Phone, in GL's interface over the Mango 2's Wi-Fi: the row layout, the bar and the touch targets.
-- [ ] Give port 2 a VLAN by name, apply it, and see a device there get an address in that VLAN.
-- [ ] Rename a VLAN's network in OpenWrt, then delete it: the page follows without a restart, and the port is flagged.
+- [x] Give port 2 a VLAN by name, apply it, and see a device there get an address in that VLAN.
+- [x] Rename a VLAN's network in OpenWrt, then delete it: the page follows without a restart, and the port is flagged.
 - [ ] Make the untagged network something other than VLAN 1: Apply is refused, with a message that says what to fix. **This can cut the laptop off from the router,** so have a phone on the Wi-Fi as a second way in, and only do it if Matt is happy to.
-- [ ] Edit on the laptop and watch it appear on the phone.
-- [ ] Unplug the switch and apply: dropped after 30 seconds, nothing saved.
-- [ ] LED, Locate, Reboot, rename, a named snapshot, a restore.
+- [x] Edit on the laptop and watch it appear on the phone.
+- [x] Unplug the switch and apply: dropped after 30 seconds, nothing saved.
+- [ ] LED (recheck the slider), Locate, Reboot, rename, a named snapshot, a restore. All but the slider done.
 - [ ] Factory reset and adopt from the page, with the settings coming back.
 - [ ] Clock banner: set it, and earlier snapshot times are corrected.
-- [ ] Upgrade while a page is open: it asks for a reload.
+- [x] Upgrade while a page is open: it asks for a reload.
 - [ ] Memory after an hour with a page open (limit 15 MB), and installed size of both packages (limit 10 MB).
 
 ## As built, for step 10

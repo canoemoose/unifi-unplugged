@@ -61,6 +61,8 @@ A portable network kit has a GL.iNet Mango 2 as router and one or more USW-Flex-
 ### v2: other small UniFi switches
 More likely than adding APs. The candidates are the Flex, Ultra and Lite lines and the older Switch 8 / Switch 8 60W (US-8, US-8-60W). These run Ubiquiti's full switch firmware (Linux-based), not the Flex Mini's embedded one, so they need a second device driver (section 5.7). v1 must keep the device layer pluggable so that driver can be added without UI or config changes.
 
+The port cards suit five ports. More will need a denser view, such as a table with one row per port, or a drawn front panel to pick a port from (Matt, 29 Dec 2026). Any drawing must be our own.
+
 ### Out of scope (v1)
 - Restricted trunks (a chosen subset of tagged VLANs). Not supported by Flex Mini firmware. See the optional experiment X1.
 - STP. The Flex Mini forwards only, so topology must be a strict tree.
@@ -152,7 +154,8 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
    - The switch name is the page heading, click-to-edit.
    - **Locate**, LED, Reboot and Factory reset in the header.
    - A front-panel row of port cards, each editable in place: name as click-to-edit text, Access/Trunk toggle styled as a chip, VLAN dropdown on its own line (access ports only: a trunk has nothing to choose, 6.7), and a "⋯" menu holding only what the model supports (5.7): port enabled, isolate.
-   - Counters table with a Connected column (6.6); mirror config.
+   - "Connected devices": a full-width table of what is on each port, with its counters (6.6).
+   - Mirroring is one line under the port cards, and each port in it is labelled ("Copied to port 4", "Copy of port 2").
 3. **Firmware**: each switch's version with Upgrade; the pinned version; and the copies kept on this router for offline use (version, size, MD5), with "Keep a copy of the latest" (needs internet) and Upload. An upgrade shows **states, not a percentage** (sent → flashing, switch offline, with elapsed time → reports new version), because the switch is silent while it flashes.
 4. **Snapshots**: per switch, ordered by sequence; reason (before apply / before reset / before upgrade / manual, with a name); time with a "clock not set" marker where relevant. Those taken by hand do not count towards the 10 (5.6). **Restore loads the snapshot as staged changes** on the switch page, to be applied from the usual bar.
 5. **Settings**: router clock status and "Set from this device" (5.8); log level; backup note; the inform address (6.2.1), port and interface, shown but not editable until it is known how to tell an adopted switch (section 16, question 7); Release all switches (M6).
@@ -195,7 +198,7 @@ Below ~640px wide the switch page uses a different layout, not the desktop one s
 - ports become a list of compact rows (VLAN colour stripe, number, name, a one-line "ACCESS · show · VLAN 20" summary, a one-line connected summary such as "foh-laptop +2 more", link light and speed);
 - tapping a row expands it in place, one at a time, showing name, Access/Trunk toggle, VLAN, enabled/isolate, warnings, and that port's connected devices and counters;
 - **there's no counters table on phones.** Connected devices and counters live in each port's expanded row;
-- mirroring collapses to one row that opens its own small form;
+- mirroring collapses to one row, after the ports, that opens its own small form;
 - switch actions are Locate, LED and a "⋯" holding Reboot and Factory reset;
 - the unsaved-changes bar sticks to the bottom of the screen;
 - all touch targets are at least 44px.
@@ -479,7 +482,7 @@ Full-firmware switches report a `mac_table` per port and an `lldp_table`. **Only
   - **access port:** list devices as "hostname · IP". Show the first, then "+N more"; the full list on hover/tap.
   - **trunk to the router** (the uplink to the Mango 2): show only "Mango2 · ROUTER", never the devices behind it.
   - **trunk to another adopted switch:** show only that switch's name with a SWITCH tag, linking to its page. Never the devices behind it.
-  - **trunk to anything else:** show the device count.
+  - **trunk to anything else:** the same as an access port (29 Dec 2026). It was only a count, but every port starts as a trunk, so a laptop on a new switch had no name.
 - How a port is recognised as leading to the router or a switch: the router's own LAN MAC, or an adopted switch's MAC, in that port's MAC table; or `lldp_table` (an entry whose chassis ID is a known device's MAC). The old teardown's boot log shows the Flex Mini firmware logging an LLDP neighbour, so the data probably exists; whether it's in the inform is for P2.
 - The same detection gives the **management port** (5.3.4).
 - Refreshed with each inform; RAM only, never written to flash.
