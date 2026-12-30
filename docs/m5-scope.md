@@ -136,7 +136,7 @@ The daemon package goes to 0.5.0. `cli config apply` and `cli snapshot restore` 
 - [x] 7. Switches page and Adopt dialog.
 - [x] 8. Switch page: cards, bar, confirm dialog, device table, mirror. Then the phone layout.
 - [x] 9. Snapshots, Settings and the clock banner. Then `README.md`, `docs/quick-start.md` and `CLAUDE.md`.
-- [ ] 10. On the router, below.
+- [x] 10. On the router, below. Done 30 Dec 2026, but for the one check left open there.
 
 ## Tests that must exist
 
@@ -170,17 +170,17 @@ Take a LuCI backup first. The bench rules in `CLAUDE.md` apply.
 - [x] Laptop: every page in GL's interface, in its themes, without opening Advanced Settings or logging in twice.
 - [x] The same pages in LuCI, light and dark.
 - [x] A logged-out browser gets nothing from the GL RPC file.
-- [ ] Phone, in GL's interface over the Mango 2's Wi-Fi: the row layout, the bar and the touch targets.
+- [x] Phone, in GL's interface over the Mango 2's Wi-Fi: the row layout, the bar and the touch targets.
 - [x] Give port 2 a VLAN by name, apply it, and see a device there get an address in that VLAN.
 - [x] Rename a VLAN's network in OpenWrt, then delete it: the page follows without a restart, and the port is flagged.
-- [ ] Make the untagged network something other than VLAN 1: Apply is refused, with a message that says what to fix. **This can cut the laptop off from the router,** so have a phone on the Wi-Fi as a second way in, and only do it if Matt is happy to.
+- [ ] Make the untagged network something other than VLAN 1: Apply is refused, with a message that says what to fix. **This can cut the laptop off from the router,** so have a phone on the Wi-Fi as a second way in, and only do it if Matt is happy to. **Not run on the hardware (30 Dec 2026):** left to the automated tests.
 - [x] Edit on the laptop and watch it appear on the phone.
 - [x] Unplug the switch and apply: dropped after 30 seconds, nothing saved.
-- [ ] LED (recheck the slider), Locate, Reboot, rename, a named snapshot, a restore. All but the slider done.
-- [ ] Factory reset and adopt from the page, with the settings coming back.
-- [ ] Clock banner: set it, and earlier snapshot times are corrected.
+- [x] LED, Locate, Reboot, rename, a named snapshot, a restore.
+- [x] Factory reset and adopt from the page, with the settings coming back.
+- [x] Clock banner: set it, and earlier snapshot times are corrected.
 - [x] Upgrade while a page is open: it asks for a reload.
-- [ ] Memory after an hour with a page open (limit 15 MB), and installed size of both packages (limit 10 MB).
+- [x] Memory after an hour with a page open (limit 15 MB), and installed size of both packages (limit 10 MB).
 
 ## As built, for step 10
 

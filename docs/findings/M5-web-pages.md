@@ -75,3 +75,39 @@ Afterwards the cable was unplugged and WAN turned back on (`ifup wan`). Still in
 - A device took three lines in the table, because GL's styling gives every column the same width. In 0.5.0-9 it takes one.
 
 **A VLAN the router takes no part in,** only between switch ports, was raised by Matt. The page offers only VLANs that are on the router's LAN port. A network there with DHCP off should do the job, but that has not been tried, and the router would still have an address in it.
+
+## Factory reset, 30 Dec 2026
+
+Matt held the switch's button, then adopted it again from the page. Version 0.5.0-10, with VLAN 20 still missing from the router.
+
+- The switch was seen in its factory state and waited. Nothing adopted it until Matt pressed Adopt.
+- Adopt to in sync took 29 seconds, with the saved settings confirmed at the first attempt.
+- Every port matches the settings read before the reset, checked by Matt on the page and on the router. That includes port 2 on VLAN 20: a VLAN missing from the router does not hold back the rest.
+- The switch has a new key, so backups from before this no longer work for it.
+- The page let settings be changed while the switch was still being adopted (Matt). From 0.5.0-11 it is locked, with a line that says why, until the switch has its settings.
+
+## Power cut and clock, 30 Dec 2026
+
+- After Matt pulled the router's power, the daemon started by itself and the switch was in sync again within about 2 minutes, with nothing to adopt.
+- The clock was marked as not set, and was only 90 seconds behind: the router starts from its newest file's time, and an update had just been installed. The banner needs more than 2 minutes, so it rightly did not show.
+- For the banner test the router's clock was then put back 3 hours by hand (`date -s`).
+- The banner then showed. A snapshot taken before setting the clock was marked as taken with the clock not set, and its time was corrected once Matt set the clock from the banner.
+
+## Memory overnight, 30 Dec 2026
+
+Version 0.5.0-11, one switch. A script on the router made 35,876 requests in 8 hours: the switch list, a switch's page and its snapshots, about every 3 seconds. It called the daemon directly, not through the web server.
+
+- No request failed and the daemon did not restart.
+- Memory rose from 9.7 to about 12.5 MB in the first half hour, then stayed between 12.5 and 13.7 MB. The hourly averages from hour 2 to hour 8 were 12.9, 13.0, 13.1, 13.0, 12.9, 12.9 and 13.2 MB, so there is no sign of a leak. The peak was 13.8 MB, against a limit of 15.
+- Open files stayed at 7.
+- Nothing in `/etc/config` or `/etc/unifi-unplugged` was written.
+- Installed size of both packages: 9.49 MB, against a limit of 10.
+
+Not known: how much each extra switch adds. There is 1.2 MB to spare at the peak.
+
+## Adoption lock, and putting the bench back, 30 Dec 2026
+
+- Matt reset and adopted the switch once more with 0.5.0-11 and was happy with how the page behaved. Adopt to in sync took 30 seconds, and the same settings came back.
+- Afterwards ports 2 and 3 were made trunks again and the name "snake" removed, through the staged edits the page uses. VLAN 30 was then taken off the router's LAN port and removed, with the 5-minute undo running, which was not needed. The PC lost the router three times, for about 3 to 5 seconds each.
+- The router has no extra VLANs now, WAN is on with nothing plugged in, and the switch is in sync.
+- Not run on the hardware: the untagged network on something other than VLAN 1. It can cut the PC off, and the automated tests cover the refusal.
