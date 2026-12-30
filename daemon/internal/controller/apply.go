@@ -428,6 +428,9 @@ func (c *Controller) warnings(d *device) []string {
 	} else if !d.wipe.sent.IsZero() && !c.wiping(d) {
 		out = append(out, "factory reset sent, but switch is not back yet")
 	}
+	if u := d.upgrade; u != nil && u.step == UpgradeFailed {
+		out = append(out, "firmware "+u.release.Version+" not installed: "+u.err)
+	}
 	if d.wantErr != nil {
 		out = append(out, "saved config unusable, switch left as is: "+d.wantErr.Error())
 	}

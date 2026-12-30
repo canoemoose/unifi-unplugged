@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -647,6 +648,7 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 		t.Errorf("no daemon: %v", m)
 	}
 
+	image := flexminitest.PutFirmware(t, r.dir, "2.9.0.950", true)
 	var log bytes.Buffer
 	c := exec.Command(os.Args[0], "daemon", "-syslog", "-log-level", "debug", "-listen", r.addr, "-inform-url", r.url(),
 		"-state-dir", r.dir, "-config-dir", r.dir, "-socket", sock, "-leases", "", "-clock-file", filepath.Join(r.dir, "clock"))
@@ -725,6 +727,18 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 	ok("reboot", "{"+id+"}")
 	wait("reboot", func() bool { return f.Restarts == 1 })
 	ok("snapshot_save", "{"+id+`,"name":"Show day"}`)
+	if m := ok("firmware", ""); len(m["models"].([]any)) != 1 {
+		t.Errorf("firmware: %v", m)
+	}
+	wait("the restart to be seen", func() bool { return !strings.Contains(fmt.Sprint(r.rpc("status", "")), "rebooting") })
+	f.Uptime = 3600
+	wait("upgrade", func() bool { return call("upgrade", "{"+id+`,"version":"2.9.0.950"}`)["error"] == nil })
+	wait("the new version", func() bool { return strings.Contains(fmt.Sprint(r.rpc("status", "")), "firmware:2.9.0.950") })
+	ok("firmware_delete", `{"model":"USMINI","version":"2.9.0.950"}`)
+	for at := 0; at < len(image); at += 24000 {
+		end := min(at+24000, len(image))
+		ok("firmware_upload", fmt.Sprintf(`{"model":"USMINI","offset":%d,"data":%q,"last":%v}`, at, base64.RawURLEncoding.EncodeToString(image[at:end]), end == len(image)))
+	}
 	ok("snapshot_delete", "{"+id+`,"seq":3}`)
 	ok("stage", "{"+id+`,"edit":{"port":3,"enabled":false}}`)
 	ok("discard", "{"+id+"}")
@@ -738,7 +752,8 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 		t.Errorf("set_clock: %v", m)
 	}
 	for args, method := range map[string]string{"{" + id + `,"seq":99}`: "restore", "{" + id + `,"confirm":true}`: "revert", "{": "status",
-		"{" + id + `,"edit":{"port":2,"vlam":20}}`: "stage", `{"mac":"x"}`: "adopt", `{}`: "switch", `{"level":"loud"}`: "set_log_level"} {
+		"{" + id + `,"edit":{"port":2,"vlam":20}}`: "stage", `{"mac":"x"}`: "adopt", `{}`: "switch", `{"level":"loud"}`: "set_log_level",
+		`{"model":"USMINI","version":"1"}`: "firmware_get", `{"model":"USMINI","data":"!"}`: "firmware_upload", "[]": "firmware_check"} {
 		if m := call(method, args); m["error"] == nil {
 			t.Errorf("%s %s was accepted: %v", method, args, m)
 		}

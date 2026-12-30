@@ -143,6 +143,8 @@ func (c *Controller) adopted(mac string) (*device, error) {
 		return nil, ErrNotAdopted
 	case c.wiping(d):
 		return nil, ErrResetting
+	case c.upgrading(d):
+		return nil, ErrUpgrading
 	}
 	return d, nil
 }

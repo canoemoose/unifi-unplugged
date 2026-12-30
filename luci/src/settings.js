@@ -31,6 +31,7 @@ function drawSettings(A) {
 					} }), h('a', { class: 'upg-link', href: A.host.logLink }, 'View log'))],
 				['Version', s.version]])),
 		drawSaved(A, s.saved),
+		drawFirmware(A, A.data.firmware),
 		h('p', { class: 'upg-weak' }, 'An independent project, not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.')
 	];
 }

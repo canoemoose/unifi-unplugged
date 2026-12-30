@@ -3,9 +3,10 @@
 local ubus = require "oui.ubus"
 
 local methods = {
-	"status", "switch", "vlans", "settings", "snapshots",
+	"status", "switch", "vlans", "settings", "snapshots", "firmware",
 	"stage", "discard", "apply", "revert", "restore", "adopt", "forget", "rename", "led", "locate",
-	"reboot", "factory_reset", "reset_all", "forget_all", "snapshot_save", "snapshot_delete", "set_clock", "set_log_level"
+	"reboot", "factory_reset", "reset_all", "forget_all", "snapshot_save", "snapshot_delete", "set_clock", "set_log_level",
+	"upgrade", "firmware_check", "firmware_get", "firmware_delete", "firmware_upload"
 }
 
 local M = {}

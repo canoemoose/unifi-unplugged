@@ -5,7 +5,7 @@ function drawSwitch(A) {
 	var line = layoutNote(v.gl, v.vlans.layout), settling = !A.down && isSettling(s), locked = settling ? ' upg-locked' : '';
 	return [
 		crumbs(A, s.name),
-		settling && h('div', { key: 'settling' }, note('info', s.resetting ? 'Factory reset in progress: config locked' : 'Provisioning: config locked until complete')),
+		settling && h('div', { key: 'settling' }, note('info', s.resetting ? 'Factory reset in progress: config locked' : isUpgrading(s) ? upgradeText(s.upgrade) : 'Provisioning: config locked until complete')),
 		h('header', { class: 'upg-switch-top' + locked },
 			h('div', { class: 'upg-head' }, h('div', { class: 'upg-who' }, nameField(A, s, 'h2'), status(pill(s, A.down))), drawActions(A, s)),
 			h('div', { class: 'upg-under upg-weak' }, switchLine(s, A.down))),
@@ -26,9 +26,9 @@ function drawSwitch(A) {
 }
 
 function drawActions(A, s) {
-	var busy = s.rebooting || isSettling(s) || A.busy.reboot || A.busy.reset || A.busy['forget ' + s.mac] || A.down;
+	var busy = s.rebooting || isSettling(s) || A.busy.reboot || A.busy.reset || A.busy.upgrade || A.busy['forget ' + s.mac] || A.down;
 	var ask = function (kind) {
-		return function () { A.set({ menu: '', dialog: { kind: kind, mac: s.mac, name: s.name, offline: !s.online } }); };
+		return function () { A.set({ menu: '', dialog: { kind: kind, mac: s.mac, name: s.name, now: s.firmware, offline: !s.online } }); };
 	};
 	var snaps = function (kind) { return button('Snapshots', function () { A.go('snapshots/' + s.mac); }, { kind: kind }); };
 	return h('div', { class: 'upg-buttons' },
@@ -38,6 +38,7 @@ function drawActions(A, s) {
 		menu(A, 'actions', 'More actions', [
 			A.narrow && snaps('item'),
 			button(s.rebooting || A.busy.reboot ? 'Restarting...' : 'Reboot...', ask('reboot'), { kind: 'item', disabled: busy || !s.online }),
+			button('Firmware...', ask('install'), { kind: 'item', disabled: busy || !s.online }),
 			h('hr'),
 			button('Factory reset...', ask('reset'), { kind: 'item upg-wipe', disabled: busy || !s.online }),
 			button('Forget...', ask('forget'), { kind: 'item upg-wipe', disabled: busy })

@@ -17,6 +17,7 @@ import (
 	"unifi-unplugged/daemon/internal/clock"
 	"unifi-unplugged/daemon/internal/controller"
 	"unifi-unplugged/daemon/internal/desired"
+	"unifi-unplugged/daemon/internal/firmware"
 	"unifi-unplugged/daemon/internal/flexminitest"
 	"unifi-unplugged/daemon/internal/hosttools"
 	"unifi-unplugged/daemon/internal/names"
@@ -61,6 +62,7 @@ func newStage(t *testing.T, network string) *stage {
 	}
 	s.put("network", string(b))
 	s.put("leases", leases)
+	flexminitest.PutFirmware(t, s.dir, "2.9.0.950", true)
 	settings, err := desired.NewUCI(s.dir, "unplugged")
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +75,8 @@ func newStage(t *testing.T, network string) *stage {
 		InformURL: "http://unifi:8080/inform", RouterMAC: flexminitest.RouterMAC, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Now: func() time.Time { return s.now }, VLANs: vlans.NewReader(s.dir, "lan", ""),
 		Names: names.New(s.dir, filepath.Join(s.dir, "leases"), ""), Clock: noSync{}, RouterName: "GL-MG1300", GL: true, LogLevel: &slog.LevelVar{},
-		Setup: controller.Setup{Interface: "lan", Listen: "192.0.2.1:8088"}})
+		Firmware: firmware.New(s.dir, slog.New(slog.NewTextHandler(io.Discard, nil))),
+		Setup:    controller.Setup{Interface: "lan", Listen: "192.0.2.1:8088"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,6 +210,7 @@ func TestSavedReplies(t *testing.T) {
 	s.save("switch-offline", s.rpc("switch", mac(macC)))
 	s.save("snapshots", s.rpc("snapshots", mac(macA)))
 	s.save("settings", s.rpc("settings", nil))
+	s.save("firmware", s.rpc("firmware", nil))
 	s.save("not-adopted", s.rpc("switch", mac(macD)))
 
 	s.stageEdits(a, access(2, 30, "FOH"), map[string]any{"port": 5, "mode": "access", "vlan": 20}, map[string]any{"mirror": map[string]int{"source": 1, "dest": 3}})
@@ -245,6 +249,18 @@ func TestSavedReplies(t *testing.T) {
 	s.save("status-lost", s.rpc("status", nil))
 	s.save("switch-lost", s.rpc("switch", mac(macA)))
 
+	// An upgrade under way, then one that failed.
+	s = newStage(t, "gl-page-vlans")
+	a = s.adopt(macA, "Flex-A")
+	a.Fetch = func(string) ([]byte, error) { return nil, io.EOF }
+	s.do("upgrade", map[string]any{"mac": macA, "version": "2.9.0.950"})
+	s.checkIn(a)
+	s.save("switch-upgrading", s.rpc("switch", mac(macA)))
+	s.now = s.now.Add(3 * time.Minute)
+	a.Uptime += 180
+	s.checkIn(a)
+	s.save("switch-upgrade-failed", s.rpc("switch", mac(macA)))
+
 	// Two new switches on the wrong VLANs, one of them plugged into the router.
 	s = newStage(t, "gl-page-vlans")
 	a = s.adopt(macA, "Flex-A")
@@ -274,7 +290,7 @@ func TestSavedReplies(t *testing.T) {
 
 	// Nothing may be saved that no test here makes.
 	files, _ := filepath.Glob(filepath.Join(replies, "*.json"))
-	if len(files) != 21 {
-		t.Errorf("%d saved replies, want 21: %s", len(files), fmt.Sprint(files))
+	if len(files) != 24 {
+		t.Errorf("%d saved replies, want 24: %s", len(files), fmt.Sprint(files))
 	}
 }

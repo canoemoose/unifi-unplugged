@@ -90,7 +90,7 @@ files <<EOF
 777 ./usr/sbin/$ID
 644 ./usr/share/rpcd/acl.d/$NAME.json
 EOF
-depends libc nftables uci uclient-fetch
+depends ca-bundle libc nftables uci uclient-fetch
 cmp "$program" "$d/data/usr/sbin/$NAME" || fail "the program was changed on the way"
 scripts "keep-package.sh /etc/$NAME/pkg $NAME" 'rpcd reload' 'still adopted' "rm -rf /etc/$NAME/pkg\$" "rmdir /usr/lib/$NAME"
 

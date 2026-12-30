@@ -2,6 +2,7 @@ package control
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 
 	"unifi-unplugged/daemon/internal/app"
 	"unifi-unplugged/daemon/internal/controller"
+	"unifi-unplugged/daemon/internal/firmware"
 )
 
 // Method is one thing the web pages can ask for, through rpcd.
@@ -35,6 +37,11 @@ type rpcArgs struct {
 	On       bool            `json:"on"`
 	Time     int64           `json:"time"`
 	Level    string          `json:"level"`
+	Model    string          `json:"model"`
+	Version  string          `json:"version"`
+	Offset   int             `json:"offset"`
+	Data     string          `json:"data"`
+	Last     bool            `json:"last"`
 }
 
 // done answers a command that worked. It must not be empty: GL's Lua turns an
@@ -73,6 +80,13 @@ var Methods = map[string]Method{
 		s, err := c.SnapshotViews(a.MAC)
 		return map[string]any{"snapshots": s}, err
 	}},
+	"firmware": {call: func(c *controller.Controller, _ rpcArgs) (any, error) {
+		v, err := c.FirmwareView()
+		return struct {
+			Version string `json:"version"`
+			firmware.View
+		}{app.Version, v}, err
+	}},
 
 	"stage": {Args: map[string]any{"mac": "", "edit": map[string]any{}}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error {
 		var e controller.Edit
@@ -106,6 +120,23 @@ var Methods = map[string]Method{
 	"forget_all":      {Writes: true, call: act(func(c *controller.Controller, _ rpcArgs) error { return c.ResetAll(true) })},
 	"snapshot_save":   {Args: map[string]any{"mac": "", "name": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.SaveSnapshot(a.MAC, a.Name) })},
 	"snapshot_delete": {Args: map[string]any{"mac": "", "seq": 0}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.RemoveSnapshot(a.MAC, a.Seq) })},
+	"upgrade":         {Args: map[string]any{"mac": "", "version": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.Upgrade(a.MAC, a.Version) })},
+	"firmware_check":  {Writes: true, call: act(func(c *controller.Controller, _ rpcArgs) error { return c.CheckFirmware() })},
+	"firmware_get":    {Args: map[string]any{"model": "", "version": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.GetFirmware(a.Model, a.Version) })},
+	"firmware_delete": {Args: map[string]any{"model": "", "version": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.DeleteFirmware(a.Model, a.Version) })},
+	// The file comes in parts, as base64 in the form for URLs, with no padding:
+	// that has no sign that GL's web server refuses.
+	"firmware_upload": {Args: map[string]any{"model": "", "offset": 0, "data": "", "last": false}, Writes: true, call: func(c *controller.Controller, a rpcArgs) (any, error) {
+		b, err := base64.RawURLEncoding.DecodeString(a.Data)
+		if err != nil {
+			return nil, errors.New("cannot read the upload")
+		}
+		v, err := c.UploadFirmware(a.Model, a.Offset, b, a.Last)
+		return struct {
+			done
+			Version string `json:"version,omitempty"`
+		}{done{true}, v}, err
+	}},
 	// Seconds, not milliseconds: GL's Lua cannot pass on a bigger number.
 	"set_clock":     {Args: map[string]any{"time": 0}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.SetClock(time.Unix(a.Time, 0)) })},
 	"set_log_level": {Args: map[string]any{"level": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.SetLogLevel(a.Level) })},

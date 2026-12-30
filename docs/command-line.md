@@ -13,6 +13,7 @@ Run `unplugged` on the router, over SSH. It shares its state with the web interf
 | `unplugged <switch> port 2` | One port, with every device on it |
 | `unplugged vlans` | VLANs on the router |
 | `unplugged log [-f]` | Log, or follow it |
+| `unplugged firmware` | Firmware versions, and which are on the router |
 | `unplugged help` | All commands |
 
 ## Change config
@@ -58,9 +59,21 @@ unplugged FOH apply
 | `reboot` | Restart |
 | `reset` | Factory reset. Saved config is kept, and restored on re-adoption |
 | `forget` | Factory reset, and delete all saved config |
-| `unplugged all reset` \| `forget` | The same for every online switch |
+| `upgrade [version]` | Install firmware that is on the router, by default the newest there. Can also go back to an older version |
+| `unplugged all reset` \| `forget` | Factory reset or forget every online switch |
 
-`reboot`, `reset` and `forget` ask first, and so does `apply` if it could cut off another switch. For scripts, `-y` at the start or end answers yes. Without it, a script that gives no answer changes nothing. A command that fails exits with status 1.
+`reboot`, `reset`, `forget` and `upgrade` ask first, and so does `apply` if it could cut off another switch. For scripts, `-y` at the start or end answers yes. Without it, a script that gives no answer changes nothing. A command that fails exits with status 1.
+
+## Firmware on the router
+
+| Command | Action |
+|---|---|
+| `unplugged firmware check` | Look for new versions (needs internet) |
+| `unplugged firmware get [version]` | Download a version, by default the newest (needs internet) |
+| `unplugged firmware add <file>` | Take a version from a file, downloaded from [ui.com](https://www.ui.com/download/software/usw-flex-mini) |
+| `unplugged firmware delete <version>` | Delete |
+
+Only files with a checksum published by Ubiquiti are accepted. If a switch does not come back after an upgrade, see [recovery.md](recovery.md).
 
 ## Examples
 
@@ -134,6 +147,13 @@ unplugged FOH import /tmp/foh.json
 unplugged FOH apply
 ```
 
+**Go back to older firmware**, with no internet at the time:
+
+```
+unplugged firmware add /tmp/USMINI.multi_2.1.3.bin
+unplugged FOH upgrade 2.1.3
+```
+
 **Run from your own computer**, with no questions asked:
 
 ```
@@ -145,7 +165,7 @@ ssh root@192.168.8.1 unplugged -y FOH reboot
 | Path | Contents |
 |---|---|
 | `/etc/config/unplugged` | Config, in UCI format |
-| `/etc/unifi-unplugged/` | Management keys, state and snapshots |
+| `/etc/unifi-unplugged/` | Management keys, state, snapshots and firmware |
 
 After editing `/etc/config/unplugged` by hand, run `reload_config`, then check `unplugged` for errors. **An edit by hand goes out without a check for switches it could cut off, and without a snapshot.**
 

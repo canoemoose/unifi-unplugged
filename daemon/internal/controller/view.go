@@ -164,6 +164,7 @@ type View struct {
 	Staged   *Staged        `json:"staged,omitempty"`
 	Cautions []Line         `json:"cautions"` // about the staged config, or the saved one
 	VLANs    vlans.Table    `json:"vlans"`
+	Firmware []string       `json:"firmware"` // on the router for this model
 }
 
 // View returns one adopted switch, with the names of what is plugged in.
@@ -180,7 +181,10 @@ func (c *Controller) View(mac string) (View, error) {
 	}
 	t := c.vlans()
 	v := View{Run: c.run, GL: c.cfg.GL, Clock: c.clockInfo(), Switch: c.status(d), Config: d.current().Clone(), Cautions: c.cautions(d, d.staged(), t), VLANs: t}
-	v.Switch.Ports = c.portStatus(d, known)
+	v.Switch.Ports, v.Firmware = c.portStatus(d, known), []string{}
+	if c.cfg.Firmware != nil {
+		v.Firmware = c.cfg.Firmware.Kept(d.Model)
+	}
 	if d.edits != nil {
 		v.Staged = &Staged{Config: d.staged().Clone(), Changes: changes(d.current(), d.staged(), t), Moved: d.moved()}
 	}

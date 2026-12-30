@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"unifi-unplugged/daemon/internal/desired"
+	"unifi-unplugged/daemon/internal/firmware"
 	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/store"
 	"unifi-unplugged/daemon/internal/vlans"
@@ -81,6 +82,7 @@ type Config struct {
 	LogLevel   *slog.LevelVar
 	Setup      Setup
 	GL         bool // on GL.iNet firmware
+	Firmware   *firmware.Library
 }
 
 type device struct {
@@ -115,6 +117,7 @@ type device struct {
 	links      []linkChange
 	wipe       wipeState
 	wipeNote   string // why the last one failed
+	upgrade    *upgradeState
 
 	bench benchState
 }
@@ -221,7 +224,7 @@ func (c *Controller) startAdoption(d *device) error {
 		d.inSync, d.failed, d.sends = false, false, 0
 		d.bench, d.locate, d.ports = benchState{}, locateState{}, nil
 		d.reboot, d.neighbours, d.uptime = rebootState{}, nil, -1
-		d.wipe, d.wipeNote = wipeState{}, ""
+		d.wipe, d.wipeNote, d.upgrade = wipeState{}, "", nil
 	})
 	if err == nil {
 		d.edits = nil
@@ -339,6 +342,7 @@ func (c *Controller) onDefaultKey(d *device, b informBody, x informExtras) map[s
 	if !d.stored && !d.reset && d.Model == "" {
 		c.cfg.Log.Info("factory switch checked in", "mac", d.MAC, "model", b.Model, "firmware", b.Version, "ip", b.IP)
 	}
+	c.upgradeReport(d, b.Version, x.Uptime)
 	if d.stored && !d.wipe.sent.IsZero() {
 		d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
 		c.wiped(d)
@@ -366,12 +370,16 @@ func (c *Controller) onDefaultKey(d *device, b informBody, x informExtras) map[s
 
 func (c *Controller) onOwnKey(d *device, b informBody, x informExtras, key string) map[string]any {
 	d.reset = false
+	c.upgradeReport(d, b.Version, x.Uptime)
 	c.readUptime(d, x.Uptime)
 	c.readPorts(d, x)
 	c.locateReport(d, x.Locating)
 	if d.Adopted {
 		c.takePending(d)
 		if m := c.wipeReply(d); m != nil {
+			return m
+		}
+		if m := c.upgradeReply(d); m != nil {
 			return m
 		}
 	}
@@ -492,6 +500,9 @@ func (c *Controller) Forget(mac string, force bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	d := c.devices[mac]
+	if d != nil && c.upgrading(d) {
+		return ErrUpgrading // it may be offline for that reason
+	}
 	if d != nil && d.stored && !d.reset && (!force || d.Adopted && c.reachable(d)) {
 		if d, err = c.ready(mac); err != nil {
 			return err
@@ -584,6 +595,8 @@ type Status struct {
 	Rebooting  bool `json:"rebooting,omitempty"`
 	// Resetting is set from when a factory reset is asked for until it is back.
 	Resetting bool `json:"resetting,omitempty"`
+	// Upgrade is the last firmware upgrade since the daemon started.
+	Upgrade *Upgrade `json:"upgrade,omitempty"`
 	// LocatePending is set until the switch has started or stopped flashing.
 	LocatePending bool `json:"locate_pending,omitempty"`
 	Staged        int  `json:"staged"` // how many changes are not applied
@@ -612,9 +625,10 @@ func (c *Controller) Status() []Status {
 func (c *Controller) status(d *device) Status {
 	c.dropLate(d)
 	c.checkWipe(d)
+	c.checkUpgrade(d)
 	s := Status{MAC: d.MAC, Model: d.Model, Firmware: d.Firmware, IP: d.LastIP, Online: c.online(d), SecondsAgo: -1,
 		Locating: d.locate.locating, Change: d.change, Warnings: c.warnings(d),
-		Name: d.title(), LED: d.current().LED, Uptime: -1, Rebooting: c.rebooting(d), Resetting: c.wiping(d), LocatePending: c.locatePending(d)}
+		Name: d.title(), LED: d.current().LED, Uptime: -1, Rebooting: c.rebooting(d), Resetting: c.wiping(d), LocatePending: c.locatePending(d), Upgrade: d.upgrade.view()}
 	if d.seen {
 		s.SecondsAgo = int(c.cfg.Now().Sub(d.lastSeen).Seconds())
 	}

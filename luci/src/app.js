@@ -11,7 +11,7 @@ var NEEDS = {
 	switches: function () { return { status: {} }; },
 	switch: function (page) { return { switch: { mac: page.mac } }; },
 	snapshots: function (page) { return page.mac ? { status: {}, snapshots: { mac: page.mac } } : { status: {} }; },
-	settings: function () { return { settings: {} }; }
+	settings: function () { return { settings: {}, firmware: {} }; }
 };
 
 // mount starts the page inside an element and returns a function that ends it.
@@ -31,7 +31,7 @@ function mount(box, host) {
 		notice: null, busy: {}, draft: {}, dialog: null, menu: '', row: 0, list: {}, edit: '', editWidth: 0, refocus: '', matched: false,
 		showChanges: false, mirror: null, narrow: false, noClock: false
 	};
-	var ended = false, timer = 0, turn = 0, at = 0, run = '', hadStaged = {}, seen = {}, greenOver = 0;
+	var ended = false, timer = 0, turn = 0, at = 0, run = '', hadStaged = {}, seen = {}, upgrading = {}, greenOver = 0;
 	var queue = Promise.resolve();
 
 	// ---- drawing ----
@@ -74,6 +74,8 @@ function mount(box, host) {
 			return tidy(method, null);
 		});
 	}
+
+	A.ask = ask;
 
 	A.refresh = function () {
 		var mine = ++turn, needs = NEEDS[A.page.name](A.page), names = Object.keys(needs);
@@ -135,6 +137,13 @@ function mount(box, host) {
 		run = r.run || run;
 		all.forEach(function (s) {
 			hadStaged[s.mac] = s.staged > 0;
+			if (isUpgrading(s))
+				upgrading[s.mac] = true;
+			else if (upgrading[s.mac]) {
+				delete upgrading[s.mac];
+				if (s.upgrade && s.upgrade.step === 'done')
+					A.notice = { kind: 'good', text: '\u2713 Switch ' + s.name + ' on firmware ' + s.upgrade.version };
+			}
 			if (isSending(s)) {
 				seen[s.mac] = true;
 				greenOver = 0;
@@ -153,6 +162,9 @@ function mount(box, host) {
 		if (A.down || !A.data)
 			return false;
 		if (A.data.settings && A.data.settings.saved.list.some(function (s) { return s.result === 'waiting' || s.state === 'resetting'; }))
+			return true;
+		var f = A.data.firmware;
+		if (f && (f.checking || f.models.some(function (m) { return m.releases.some(function (r) { return r.downloading; }); })))
 			return true;
 		var d = A.data, all = d.status ? d.status.switches : d.switch ? [d.switch.switch] : [];
 		return all.some(function (s) { return inProgress(s) || seen[s.mac]; });
@@ -414,6 +426,14 @@ var DIALOGS = {
 				d.waiting ? h('p', null, 'Deletes saved config and snapshots. Cannot be undone.') :
 				[h('p', null, 'Factory resets switch, and deletes saved config and snapshots. Drops all ports for about 30 s. Cannot be undone.'), h('p', null, OPEN)],
 			go: function () { A.act('forget ' + d.mac, 'forget', { mac: d.mac, force: !!d.offline }, { done: function () { if (!d.stay) A.go(''); } }); }
+		};
+	},
+	install: drawInstall,
+	delete_firmware: function (A, d) {
+		return {
+			title: 'Delete firmware ' + d.version + ' from router?', yes: 'Delete', danger: true,
+			body: h('p', null, 'Switches keep their firmware. Can be downloaded again.'),
+			go: function () { A.act('fw ' + d.version, 'firmware_delete', { model: d.model, version: d.version }); }
 		};
 	},
 	adopt: drawAdopt,

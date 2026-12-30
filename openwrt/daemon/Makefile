@@ -21,7 +21,7 @@ define Package/$(PKG_NAME)
   SECTION:=net
   CATEGORY:=Network
   TITLE:=Lightweight controller for UniFi switches
-  DEPENDS:=+uci +nftables +uclient-fetch
+  DEPENDS:=+uci +nftables +uclient-fetch +ca-bundle
 endef
 
 define Package/$(PKG_NAME)/description

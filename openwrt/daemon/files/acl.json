@@ -3,13 +3,14 @@
 		"description": "Manage UniFi switches with @NAME@",
 		"read": {
 			"ubus": {
-				"@ID@": [ "status", "switch", "vlans", "settings", "snapshots" ]
+				"@ID@": [ "status", "switch", "vlans", "settings", "snapshots", "firmware" ]
 			}
 		},
 		"write": {
 			"ubus": {
 				"@ID@": [ "stage", "discard", "apply", "revert", "restore", "adopt", "forget", "rename", "led", "locate",
-					"reboot", "factory_reset", "reset_all", "forget_all", "snapshot_save", "snapshot_delete", "set_clock", "set_log_level" ]
+					"reboot", "factory_reset", "reset_all", "forget_all", "snapshot_save", "snapshot_delete", "set_clock", "set_log_level",
+					"upgrade", "firmware_check", "firmware_get", "firmware_delete", "firmware_upload" ]
 			}
 		}
 	}

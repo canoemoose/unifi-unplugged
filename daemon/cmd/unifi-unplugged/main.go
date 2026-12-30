@@ -24,6 +24,7 @@ import (
 	"unifi-unplugged/daemon/internal/controller"
 	"unifi-unplugged/daemon/internal/desired"
 	"unifi-unplugged/daemon/internal/fallback"
+	"unifi-unplugged/daemon/internal/firmware"
 	"unifi-unplugged/daemon/internal/flexmini"
 	"unifi-unplugged/daemon/internal/informdir"
 	"unifi-unplugged/daemon/internal/luciproxy"
@@ -121,12 +122,14 @@ func daemon(ctx context.Context, args []string) error {
 	}
 	host, _ := os.Hostname()
 	_, notGL := os.Stat("/etc/glversion")
+	images := firmware.New(*stateDir, log)
 	c, err := controller.New(controller.Config{
 		Store: st, Desired: settings, Snapshots: snapshot.NewFile(*stateDir),
 		InformURL: *informURL, RouterMAC: router, Log: log, OnInform: onInform,
 		VLANs: vlans.NewReader(*configDir, *iface, *uplink), Names: names.New(*configDir, *leases, *arp),
 		Clock: clock.New(*clockFile), RTC: clock.HasRTC(), RouterName: host, LogLevel: level, GL: notGL == nil,
-		Setup: controller.Setup{Interface: *iface, Listen: *listen},
+		Setup:    controller.Setup{Interface: *iface, Listen: *listen},
+		Firmware: images,
 	})
 	if err != nil {
 		return err
@@ -140,7 +143,7 @@ func daemon(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	handler = withHealth(handler, c)
+	handler = withFirmware(withHealth(handler, c), c)
 	il, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err
@@ -214,6 +217,16 @@ func withHealth(next http.Handler, c *controller.Controller) http.Handler {
 		}
 		c.Healthy()
 		fmt.Fprintln(w, "ok")
+	})
+}
+
+// withFirmware gives a switch that is being upgraded its file, on the port that
+// it already knows.
+func withFirmware(next http.Handler, c *controller.Controller) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !c.ServeFirmware(w, r) {
+			next.ServeHTTP(w, r)
+		}
 	})
 }
 

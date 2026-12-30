@@ -31,6 +31,11 @@ const cliHelp = `usage: %[1]s [-y] [command]
   %[1]s log [-f]                 show log
   %[1]s log level <level>        error, warn, info or debug
   %[1]s all reset | forget       every online switch
+  %[1]s firmware                 list firmware versions
+  %[1]s firmware check           look for new versions (needs internet)
+  %[1]s firmware get [version]   download to router (needs internet)
+  %[1]s firmware add <file>      take from file
+  %[1]s firmware delete <version>
 
   %[1]s <switch>                 show ports and connected devices
   %[1]s <switch> port <n> <setting>...
@@ -50,6 +55,7 @@ These act at once:
   %[1]s <switch> export
   %[1]s <switch> revert          undo change that cut off another switch
   %[1]s <switch> reboot | reset | forget
+  %[1]s <switch> upgrade [version]   install firmware that is on router
 
 <switch> is a name, a MAC address or the end of one (4 digits or more).
 -y answers yes to questions, for scripts.
@@ -105,6 +111,8 @@ func cliOn(socket string, args []string) error {
 		return showLog(rest)
 	case name == "log" && len(rest) == 2 && rest[0] == "level":
 		return c.Call("set_log_level", fields{"level": rest[1]}, nil)
+	case name == "firmware":
+		return c.firmware(rest)
 	case name == "all" && (is("reset") || is("forget")):
 		return c.all(rest[0])
 	case name == "reload" && is(): // for the service script
@@ -218,6 +226,8 @@ func (c *session) about(s controller.SavedSwitch, args []string) error {
 			return err
 		}
 		return do("factory_reset", nil, "resetting, back in about 30 s")
+	case what == "upgrade" && len(rest) < 2:
+		return c.upgrade(append(rest, "")[0])
 	case what == "forget" && is():
 		return c.forget(s, do)
 	}
@@ -322,6 +332,8 @@ func stateText(s controller.Status) string {
 		return "other controller"
 	case s.Resetting:
 		return "resetting"
+	case s.Upgrade != nil && s.Upgrade.Step != controller.UpgradeDone && s.Upgrade.Step != controller.UpgradeFailed:
+		return "upgrading"
 	case !s.Online:
 		return "offline"
 	case s.Rebooting:

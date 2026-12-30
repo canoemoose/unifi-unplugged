@@ -34,7 +34,7 @@ function list(x) {
 	return Array.isArray(x) ? x : [];
 }
 
-var READS = ['status', 'switch', 'settings', 'snapshots'];
+var READS = ['status', 'switch', 'settings', 'snapshots', 'firmware'];
 
 // An empty reply becomes [] in GL's Lua and 0 in LuCI, so from a command both mean
 // that it worked. Missing parts must not stop the page either, so every reply is put in
@@ -54,6 +54,7 @@ function tidy(method, r) {
 	} else if (method === 'switch') {
 		tidySwitch(r.switch);
 		r.cautions = list(r.cautions);
+		r.firmware = list(r.firmware);
 		r.vlans.networks = list(r.vlans.networks);
 		r.vlans.problems = list(r.vlans.problems);
 		if (r.staged)
@@ -61,6 +62,9 @@ function tidy(method, r) {
 	} else if (method === 'snapshots') {
 		r.snapshots = list(r.snapshots);
 		r.snapshots.forEach(function (s) { s.changes = list(s.changes); });
+	} else if (method === 'firmware') {
+		r.models = list(r.models);
+		r.models.forEach(function (m) { m.releases = list(m.releases); });
 	} else if (method === 'settings') {
 		r.vlans.networks = list(r.vlans.networks);
 		r.vlans.problems = list(r.vlans.problems);
@@ -228,6 +232,8 @@ function pill(s, down) {
 		return { kind: 'bad', text: 'Other controller' };
 	if (s.resetting)
 		return { kind: 'busy', text: 'Resetting...' };
+	if (isUpgrading(s))
+		return { kind: 'busy', text: 'Upgrading...' };
 	if (!s.online)
 		return { kind: 'off', text: 'Offline' };
 	if (s.rebooting)
@@ -263,7 +269,7 @@ function switchLine(s, down) {
 
 // Something is under way, so ask more often.
 function inProgress(s) {
-	return !!(s.rebooting || s.resetting || s.locate_pending || s.led_pending || s.change === 'waiting' || s.change === 'sent' ||
+	return !!(s.rebooting || s.resetting || isUpgrading(s) || s.locate_pending || s.led_pending || s.change === 'waiting' || s.change === 'sent' ||
 		s.online && (s.state === 'adopting' || s.state === 'provisioning' || s.state === 'sending'));
 }
 
@@ -306,7 +312,7 @@ function changedPorts(view) {
 // A switch that is being adopted, or is getting its saved settings again. One
 // that is offline can be edited, to apply later.
 function isSettling(s) {
-	return s.resetting || s.online && !s.led_pending && !isSending(s) && ['adopting', 'provisioning', 'sending'].indexOf(s.state) >= 0;
+	return s.resetting || isUpgrading(s) || s.online && !s.led_pending && !isSending(s) && ['adopting', 'provisioning', 'sending'].indexOf(s.state) >= 0;
 }
 
 function isSending(s) {
@@ -427,4 +433,16 @@ function clockText(state) {
 // The daemon says which confirmation is needed. This is the way back.
 function confirmText(error) {
 	return sentence(String(error).replace(/^confirmation needed: /, ''));
+}
+
+function isUpgrading(s) {
+	return !!s.upgrade && ['waiting', 'sent', 'fetched'].indexOf(s.upgrade.step) >= 0;
+}
+
+function upgradeText(u) {
+	return 'Installing firmware ' + u.version + ': ' + {
+		waiting: 'sending at next check-in',
+		sent: 'waiting for switch to fetch file',
+		fetched: 'file fetched, waiting for restart'
+	}[u.step] + '. Do not power off.';
 }

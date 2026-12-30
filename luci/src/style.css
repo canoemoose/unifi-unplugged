@@ -386,6 +386,12 @@
 	overflow-wrap: anywhere;
 }
 .upg td small, .upg-nowrap { white-space: nowrap; }
+/* A file field with the look of a button. The field itself still takes the focus. */
+.upg .upg-file { position: relative; display: inline-flex; flex-direction: row; cursor: pointer; }
+.upg .upg-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.upg .upg-file:focus-within { outline: 2px solid var(--u-main); outline-offset: 1px; }
+.upg .upg-off { opacity: .5; }
+.upg .upg-model { margin: 12px 0 4px; }
 /* The buttons end where those in the card's title do. */
 .upg .upg-saved td { vertical-align: middle; }
 .upg .upg-saved td:nth-child(2) { width: 25%; }

@@ -79,6 +79,11 @@ func WriteJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
+	return WriteFile(path, append(b, '\n'))
+}
+
+// WriteFile does the same for anything.
+func WriteFile(path string, b []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -88,7 +93,7 @@ func WriteJSON(path string, v any) error {
 		return err
 	}
 	defer os.Remove(t.Name()) // does nothing once renamed
-	_, err = t.Write(append(b, '\n'))
+	_, err = t.Write(b)
 	if err == nil {
 		err = t.Sync()
 	}

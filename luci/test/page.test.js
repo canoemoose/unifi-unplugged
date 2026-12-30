@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { MAC, reply, settle, open, both, files } = require('./harness');
 
 const A = 'switch/' + MAC.a;
-const answers = (o = {}) => ({ status: reply('status'), switch: reply('switch'), snapshots: reply('snapshots'), settings: reply('settings'), ...o });
+const answers = (o = {}) => ({ status: reply('status'), switch: reply('switch'), snapshots: reply('snapshots'), settings: reply('settings'), firmware: reply('firmware'), ...o });
 // later is an answer that the test holds back until it says go.
 const later = () => {
 	let go;
@@ -24,7 +24,7 @@ both(test, 'every page draws from every saved reply', async kind => {
 			assert.ok(!/undefined|NaN|\[object/.test(p.text()), p.text());
 			p.end();
 		}
-		for (const s of ['', '-new', '-offline', '-staged', '-sending', '-failed', '-blocked', '-mixed', '-unknown', '-long']) {
+		for (const s of ['', '-new', '-offline', '-staged', '-sending', '-failed', '-blocked', '-upgrading', '-upgrade-failed', '-mixed', '-unknown', '-long']) {
 			const p = await open(kind, answers({ switch: reply('switch' + s) }), { width, path: A });
 			assert.match(p.text(), /Port mirroring/, s);
 			if (width === 390)
@@ -773,8 +773,100 @@ both(test, 'switches in settings', async kind => {
 	assert.ok(p.button('Reset all...').disabled && p.button('Forget all...').disabled);
 	s.saved.list = [{ mac: MAC.a, name: 'Flex-A', state: 'saved' }, { mac: MAC.b, name: 'Flex-B', state: 'resetting' }, { mac: MAC.c, name: 'x', state: 'offline' }];
 	await p.refresh();
-	assert.deepEqual(p.all('.upg-pill').map(x => x.textContent), ['Config saved', 'Resetting...', 'Offline']);
+	assert.deepEqual(p.all('.upg-pill').slice(0, 3).map(x => x.textContent), ['Config saved', 'Resetting...', 'Offline']);
 	assert.ok(p.button('Forget switch Flex-B').disabled && !p.button('Forget switch x').disabled);
 	assert.ok(p.button('Reset all...').disabled && !p.button('Forget all...').disabled);
+	p.end();
+});
+
+// ---- firmware ----
+
+both(test, 'firmware in Settings', async kind => {
+	const p = await open(kind, answers(), { path: 'settings' });
+	assert.match(p.text(), /2\.9\.0\.950.*On router/);
+	assert.ok(!p.text().includes('1.6.3.574'), 'old ones are folded away');
+	await p.press('Show all 11');
+	assert.ok(p.text().includes('1.6.3.574'));
+	await p.press('Download firmware 2.1.3.755');
+	assert.deepEqual(p.sent('firmware_get'), [{ model: 'USMINI', version: '2.1.3.755' }]);
+	await p.press('Check for new versions');
+	assert.equal(p.sent('firmware_check').length, 1);
+	await p.press('Delete firmware 2.9.0.950');
+	assert.equal(p.sent('firmware_delete').length, 0, 'it asks first');
+	await p.press('Delete', p.one('dialog'));
+	assert.deepEqual(p.sent('firmware_delete'), [{ model: 'USMINI', version: '2.9.0.950' }]);
+
+	p.answers.firmware.checking = true;
+	p.answers.firmware.failed = 'no answer from Ubiquiti server';
+	await p.refresh();
+	assert.ok(p.button('Checking...').disabled && p.button('Download firmware 2.1.3.755').disabled);
+	assert.match(p.text(), /No answer from Ubiquiti server/);
+	p.end();
+});
+
+both(test, 'a firmware file is sent in parts', async kind => {
+	const p = await open(kind, answers({ firmware_upload: a => a.last ? { ok: true, version: '2.1.6.762' } : { ok: true } }), { path: 'settings' });
+	p.answers.firmware.models[0].upload_size = 60000;
+	await p.refresh();
+	const bytes = Buffer.alloc(200000, 0).map((_, i) => i * 7 % 256); // every byte there is
+	const f = p.one('input[type=file]');
+	Object.defineProperty(f, 'files', { value: [new p.window.File([bytes], 'fw.bin')] });
+	f.dispatchEvent(new p.window.Event('change', { bubbles: true }));
+	for (let i = 0; i < 100 && !p.text().includes('on router \u00d7') && !/✓/.test(p.text()); i++)
+		await settle();
+	const parts = p.sent('firmware_upload');
+	assert.deepEqual(parts.map(x => [x.model, x.offset, x.last]), [['USMINI', 0, false], ['USMINI', 24576, false], ['USMINI', 49152, true]]);
+	assert.ok(Buffer.concat(parts.map(x => Buffer.from(x.data, 'base64url'))).equals(bytes.subarray(0, 60000)), 'only as much as an image can be');
+	assert.match(p.text(), /✓ Firmware 2\.1\.6\.762 on router/);
+
+	p.answers.firmware_upload = { error: 'not a known firmware file for this model' };
+	f.dispatchEvent(new p.window.Event('change', { bubbles: true }));
+	for (let i = 0; i < 100 && !/Not a known/.test(p.text()); i++)
+		await settle();
+	assert.match(p.text(), /Not a known firmware file/);
+	assert.ok(!p.one('input[type=file]').disabled);
+	p.end();
+});
+
+both(test, 'installing firmware', async kind => {
+	const p = await open(kind, answers(), { path: A });
+	await p.press('More actions');
+	await p.press('Firmware...');
+	assert.match(p.text(p.one('dialog')), /Current2\.1\.6\.762.*all ports drop/);
+	await p.press('Install');
+	assert.deepEqual(p.sent('upgrade'), [{ mac: MAC.a, version: '2.9.0.950' }]);
+
+	p.answers.switch = reply('switch-upgrading');
+	await p.refresh();
+	assert.match(p.text(), /Installing firmware 2\.9\.0\.950: waiting for switch to fetch file\. Do not power off\..*Upgrading\.\.\./);
+	assert.ok(p.button('LED').disabled && p.button('TRUNK', p.all('.upg-port')[1]).disabled);
+	p.answers.switch.switch.online = false; // while it restarts
+	await p.refresh();
+	assert.match(p.text(), /Upgrading\.\.\./);
+
+	p.answers.switch = reply('switch-upgrading');
+	Object.assign(p.answers.switch.switch, { firmware: '2.9.0.950' }).upgrade.step = 'done';
+	await p.refresh();
+	assert.match(p.text(), /✓ Switch Flex-A on firmware 2\.9\.0\.950/);
+	await p.press('Close');
+	await p.refresh();
+	assert.ok(!/✓ Switch/.test(p.text()), 'it is said once');
+
+	p.answers.switch = reply('switch-upgrade-failed');
+	await p.refresh();
+	assert.match(p.text(), /Firmware 2\.9\.0\.950 not installed: switch did not fetch the file/);
+	assert.ok(!p.button('TRUNK', p.all('.upg-port')[1]).disabled);
+	p.end();
+});
+
+both(test, 'no firmware to install', async kind => {
+	const p = await open(kind, answers(), { path: A });
+	p.answers.switch.firmware = [];
+	await p.refresh();
+	await p.press('More actions');
+	await p.press('Firmware...');
+	await p.press('Open Settings');
+	assert.match(p.text(), /Router clock/);
+	assert.equal(p.sent('upgrade').length, 0);
 	p.end();
 });

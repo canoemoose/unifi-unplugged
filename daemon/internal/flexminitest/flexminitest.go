@@ -6,8 +6,11 @@ package flexminitest
 
 import (
 	"bytes"
+	"crypto/md5"
 	"crypto/tls"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -59,8 +62,15 @@ type Switch struct {
 	Restarts int
 	// Resets counts the factory resets it was told to do.
 	Resets int
-	ports  [Ports]Port
-	short  bool // the next inform has no port_table
+	// Version is its firmware. An upgrade changes it, and restarts the switch.
+	Version string
+	// Fetch gets the file of an upgrade; nil means over HTTP. That the real
+	// switch upgrades like this has not been seen yet.
+	Fetch func(url string) ([]byte, error)
+	// BadFlash makes it fetch the file and restart as it was.
+	BadFlash bool
+	ports    [Ports]Port
+	short    bool // the next inform has no port_table
 }
 
 // RouterMAC is the router's address, as seen on the Uplink port.
@@ -84,7 +94,7 @@ func New(t testing.TB, mac string) *Switch {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &Switch{MAC: hw, t: t, Uplink: 1}
+	f := &Switch{MAC: hw, t: t, Uplink: 1, Version: "2.1.6.762"}
 	f.Reset()
 	return f
 }
@@ -154,6 +164,7 @@ func (f *Switch) Packet() []byte {
 	if !f.s.Adopted() {
 		m["cfgversion"] = f.lastCfg
 	}
+	m["version"] = f.Version
 	m["uptime"] = strconv.Itoa(f.Uptime) // text, like the real one
 	delete(m, "port_table")
 	if f.short {
@@ -194,6 +205,9 @@ func (f *Switch) Receive(reply []byte) string {
 		Type      string `json:"_type"`
 		SystemCfg string `json:"system_cfg"`
 		MgmtCfg   string `json:"mgmt_cfg"`
+		Version   string `json:"version"`
+		MD5       string `json:"md5sum"`
+		URL       string `json:"url"`
 	}
 	if err := json.Unmarshal(p.Payload, &r); err != nil {
 		f.t.Errorf("bad reply JSON: %v", err)
@@ -216,6 +230,10 @@ func (f *Switch) Receive(reply []byte) string {
 		f.Uptime, f.Restarts = 0, f.Restarts+1
 		return r.Type
 	}
+	if r.Type == "upgrade" {
+		f.install(r.URL, r.MD5, r.Version)
+		return r.Type
+	}
 	if r.Type == "setparam" {
 		f.short = true
 	}
@@ -231,6 +249,36 @@ func (f *Switch) Receive(reply []byte) string {
 		f.s.Apply(time.Now(), p.Payload)
 	}
 	return r.Type
+}
+
+// install fetches a file and restarts with it, unless it is not the right one.
+func (f *Switch) install(url, md5sum, version string) {
+	fetch := f.Fetch
+	if fetch == nil {
+		fetch = func(url string) ([]byte, error) {
+			resp, err := http.Get(url)
+			if err != nil {
+				return nil, err
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				return nil, errors.New(resp.Status)
+			}
+			return io.ReadAll(resp.Body)
+		}
+	}
+	b, err := fetch(url)
+	if err != nil {
+		return // it stays as it is, and says nothing
+	}
+	if sum := md5.Sum(b); hex.EncodeToString(sum[:]) != md5sum {
+		f.t.Errorf("the switch got a file with the wrong checksum from %s", url)
+		return
+	}
+	f.Uptime, f.Restarts = 0, f.Restarts+1
+	if !f.BadFlash {
+		f.Version = version
+	}
 }
 
 // Post sends one inform over HTTP and returns the status and reply type.

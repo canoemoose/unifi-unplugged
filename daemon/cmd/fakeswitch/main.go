@@ -9,10 +9,14 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"sync/atomic"
@@ -34,18 +38,21 @@ func (b bench) Errorf(f string, a ...any) { log.Print(b.mac, ": ", fmt.Sprintf(f
 func (b bench) Fatal(a ...any)            { log.Fatal(b.mac, ": ", fmt.Sprint(a...)) }
 
 func main() {
-	url := flag.String("url", "", "inform URL of the daemon")
+	address := flag.String("url", "", "inform URL of the daemon")
 	n := flag.Int("n", 1, "how many switches, up to 50")
 	group := flag.Int("group", 0, "0 to 255: a number for this set, so that two sets have different MACs")
 	devices := flag.Int("devices", 4, "devices on each of ports 2 to 4, up to 200")
 	chain := flag.Bool("chain", false, "plug each switch into port 5 of the one before, not all into the router; a wrong setting there cuts off those behind it")
 	every := flag.Duration("every", 10*time.Second, "time between check-ins")
 	flag.Parse()
-	if *url == "" || *n < 1 || *n > 50 || *group < 0 || *group > 255 || *devices < 0 || *devices > 200 || *every < time.Second || flag.NArg() > 0 {
+	if *address == "" || *n < 1 || *n > 50 || *group < 0 || *group > 255 || *devices < 0 || *devices > 200 || *every < time.Second || flag.NArg() > 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
 	all := fleet(*n, *group, *devices, *chain)
+	for _, f := range all {
+		f.Fetch = fetcher(*address)
+	}
 	away := make([]atomic.Bool, len(all))
 	for i, f := range all {
 		fmt.Println(f.MAC)
@@ -56,7 +63,7 @@ func main() {
 				if *chain && !reaches(all[:i], away[:i]) {
 					continue
 				}
-				if _, reply := f.Post(*url); reply == "setdefault" {
+				if _, reply := f.Post(*address); reply == "setdefault" || reply == "upgrade" {
 					// It takes this long to start again, and passes nothing on.
 					away[i].Store(true)
 					time.Sleep(25 * time.Second)
@@ -69,6 +76,33 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
+}
+
+// fetcher gets the file of an upgrade from the daemon's address: the name that
+// switches are given only works behind the router.
+func fetcher(inform string) func(string) ([]byte, error) {
+	return func(address string) ([]byte, error) {
+		file, err := url.Parse(address)
+		if err != nil {
+			return nil, err
+		}
+		daemon, err := url.Parse(inform)
+		if err != nil {
+			return nil, err
+		}
+		file.Host = daemon.Host
+		resp, err := http.Get(file.String())
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err == nil && resp.StatusCode != http.StatusOK {
+			err = errors.New(resp.Status)
+		}
+		log.Printf("fetched %s: %d bytes, %v", file, len(b), err)
+		return b, err
+	}
 }
 
 // reaches reports whether the links through these switches of a chain, the first

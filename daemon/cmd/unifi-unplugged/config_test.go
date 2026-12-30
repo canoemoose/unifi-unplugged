@@ -243,6 +243,45 @@ func TestCommandLineAsksBeforeCuttingOff(t *testing.T) {
 	r.waitFor(mac2, controller.Waiting)
 }
 
+func TestCommandLineFirmware(t *testing.T) {
+	r := newRig(t)
+	flexminitest.PutFirmware(t, r.dir, "2.0.1.500", true)
+	image := flexminitest.PutFirmware(t, r.dir, "2.9.0.950", false)
+	// This one is said to be on this PC, where nothing answers.
+	flexminitest.PutFirmware(t, r.dir, "2.9.1.951", false)
+	facts := filepath.Join(r.dir, "firmware/USMINI/2.9.1.951.json")
+	b, _ := os.ReadFile(facts)
+	put(t, facts, strings.Replace(string(b), "fw-download.ubnt.com", "127.0.0.1:1", 1), 0o600)
+	r.start()
+	f := flexminitest.New(t, mac1)
+	f.Uptime = 3600
+	r.plugIn(f)
+	r.adopt(mac1)
+	r.waitFor(mac1, controller.InSync)
+
+	r.refused("not on router", "5310", "upgrade", "2.9.0")
+	file := filepath.Join(t.TempDir(), "fw.bin")
+	put(t, file, string(image)+strings.Repeat("more", 1e6), 0o600)
+	contains(t, r.says("firmware", "add", file), "firmware 2.9.0.950 on router")
+	contains(t, r.says("firmware"), "2.9.0.950  2026-12-01  yes", "2.1.3.755  2025-05-21  -")
+	r.refused("no answer from Ubiquiti server", "firmware", "get", "2.9.1")
+	contains(t, r.says("firmware"), "2.9.1.951")
+	put(t, file, "holiday photo", 0o600)
+	r.refused("not a known firmware file", "firmware", "add", file)
+
+	answer(t, "n\n")
+	r.refused("cancelled", "5310", "upgrade")
+	contains(t, r.says("-y", "5310", "upgrade"), "done, switch on 2.9.0.950") // the newest there is
+	contains(t, r.says("5310"), "firmware 2.9.0.950")
+	r.refused("just started", "-y", "5310", "upgrade", "2.0.1")
+	contains(t, r.says("firmware", "delete", "2.0.1"), "2.0.1.500 deleted")
+	for _, a := range [][]string{{"firmware", "x"}, {"firmware", "delete"}, {"firmware", "delete", "2.0"}, {"firmware", "delete", "2.0.1"}, {"firmware", "add"}, {"5310", "upgrade", "2.0.1"}} {
+		if out, err := r.output(a...); err == nil {
+			t.Errorf("%q was accepted: %s", a, out)
+		}
+	}
+}
+
 func TestCommandLineRefusesNonsense(t *testing.T) {
 	r := newRig(t)
 	r.start()
@@ -271,9 +310,12 @@ func TestCommandLineRefusesNonsense(t *testing.T) {
 // switches: each must work, and leave what the next one needs.
 func TestDocumentedExamples(t *testing.T) {
 	r := newRig(t)
+	image := flexminitest.PutFirmware(t, r.dir, "2.1.3.999", false) // newer than the real 2.1.3
 	r.start()
 	for _, mac := range []string{mac1, mac2, "00:00:5e:00:53:12"} {
-		r.plugIn(flexminitest.New(t, mac))
+		f := flexminitest.New(t, mac)
+		f.Uptime = 3600
+		r.plugIn(f)
 	}
 	r.until("three switches", func() bool { return strings.Count(r.says("list"), "waiting") == 3 })
 	page, err := os.ReadFile("../../../docs/command-line.md")
@@ -286,6 +328,7 @@ func TestDocumentedExamples(t *testing.T) {
 	}
 	_, help, _ := strings.Cut(usage().Error(), "examples:")
 	ran, files := 0, t.TempDir()
+	put(t, filepath.Join(files, "USMINI.multi_2.1.3.bin"), string(image), 0o600)
 	ready := func(name string) func() bool {
 		return func() bool {
 			out, err := r.output(name)

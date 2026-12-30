@@ -46,6 +46,9 @@
       }
     ]
   },
+  "firmware": [
+    "2.9.0.950"
+  ],
   "gl": true,
   "run": "0a1b2c3d",
   "switch": {

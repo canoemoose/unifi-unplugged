@@ -28,7 +28,7 @@ shared() {
 	echo "var CSS ="
 	sed 's/^[[:space:]]*//; s/\\/\\\\/g; s/"/\\"/g; s/.*/"&\\n" +/' "$here/src/style.css"
 	echo "'';"
-	for f in logic dom app switches switch snapshots settings; do
+	for f in logic dom app switches switch snapshots firmware settings; do
 		cat "$here/src/$f.js"
 	done
 	echo "return { mount: mount };"

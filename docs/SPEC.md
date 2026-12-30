@@ -53,7 +53,7 @@ A portable network kit has a GL.iNet Mango 2 as router and one or more USW-Flex-
 - Web pages in the router's own interface: GL's on GL firmware, LuCI on plain OpenWrt (5.3, decided 29 Dec 2026).
 - Packages for GL.iNet firmware 4.x (OpenWrt 22.03, `.ipk`) **and** stock OpenWrt 25.12+ (`.apk`).
 - **VLANs defined once, in OpenWrt.** The plugin reads the router's VLAN networks rather than keeping its own list (section 5.5).
-- **Switch firmware upgrades**: straight from Ubiquiti when online, or from a copy kept on the router when offline (section 6.4.1).
+- **Switch firmware upgrades** from a copy kept on the router (section 6.4.1).
 
 ### Later (v1.x)
 - "Add VLAN" helper that creates the router side (VLAN device, interface, DHCP, firewall zone) through UCI (section 5.5.3).
@@ -149,14 +149,14 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 - **VLAN colours** are assigned deterministically from the VLAN ID out of a fixed palette of 8 (the uplink's native VLAN is always grey), so a VLAN has the same colour on every page and every router. Colour is never the only cue: the name and ID are always shown.
 
 #### 5.3.1 Pages
-1. **Switches**: a card per switch with a mini front panel coloured by VLAN, status, firmware (flagged if not the pinned version), device count and check-in age; a name you can edit in place; **Locate**; Open; Upgrade (if not pinned); Forget (offline only). A "Waiting for adoption" panel lists factory switches with Adopt.
+1. **Switches**: a card per switch with a mini front panel coloured by VLAN, status, firmware, device count and check-in age; a name you can edit in place; **Locate**; Open; Forget (offline only). A "Waiting for adoption" panel lists factory switches with Adopt.
 2. **Switch detail**:
    - The switch name is the page heading, click-to-edit.
    - **Locate**, LED and Snapshots in the header, and a "⋯" with Reboot, Factory reset and Forget (Matt, 30 Dec 2026).
    - A front-panel row of port cards, each editable in place: name as click-to-edit text, Access/Trunk toggle styled as a chip, VLAN dropdown on its own line (access ports only: a trunk has nothing to choose, 6.7), and a "⋯" menu holding only what the model supports (5.7): port enabled, isolate.
    - "Connected devices": a full-width table of what is on each port, with its counters (6.6).
    - Mirroring is one line under the port cards, and each port in it is labelled ("Copied to port 4", "Copy of port 2").
-3. **Firmware**: each switch's version with Upgrade; the pinned version; and the copies kept on this router for offline use (version, size, MD5), with "Keep a copy of the latest" (needs internet) and Upload. An upgrade shows **states, not a percentage** (sent → flashing, switch offline, with elapsed time → reports new version), because the switch is silent while it flashes.
+3. **Firmware** (built 30 Dec 2026 as a card in Settings, and "Firmware..." in the menu of a switch): the versions known, which of them are on the router, Download, Upload and Delete. An upgrade shows states, not a percentage.
 4. **Snapshots**: per switch, ordered by sequence; reason (before apply / before reset / before upgrade / manual, with a name); time with a "clock not set" marker where relevant. Those taken by hand do not count towards the 10 (5.6). **Restore loads the snapshot as staged changes** on the switch page, to be applied from the usual bar.
 5. **Settings**: router clock status and "Set from this device" (5.8); log level; backup note; the inform address (6.2.1), port and interface, shown but not editable until it is known how to tell an adopted switch (section 16, question 7); the saved switches, with Forget for each, Reset all and Forget all (M6). **Cut down on 30 Dec 2026 (Matt):** three cards, for the router's VLANs, its clock, and the controller (inform URL, listening address, log level with a link to the log, version). The backup note is in the README instead. Having no other VLANs is not a banner any more: the Ports card says it, with a link to add some.
 6. **Adopt dialog** (from the Switches page): name (defaults to model plus the last 4 of the MAC); starting config (every port a trunk, as from the factory / copy from another switch). A switch with saved settings gets those back, and the dialog says so.
@@ -215,7 +215,6 @@ config main 'main'
 	option inform_port '8080'
 	option interface 'lan'
 	option uplink_device ''          # empty = device of 'interface'
-	option firmware_pin ''           # e.g. 'USW-Flex-Mini=2.1.6.762'
 	option log_level 'info'
 
 config switch
@@ -433,32 +432,28 @@ The switch then informs to that URL with the default key and adoption continues 
 - locate: see 6.4.2.
 
 #### 6.4.1 Firmware upgrades
-The switch updates itself: the controller sends `{"_type":"upgrade","version":…,"md5sum":…,"url":…}` and the switch downloads, flashes and reboots on its own. That form is confirmed for full-firmware switches; confirm it on the Flex Mini in P2.
+Rewritten on 30 Dec 2026 to match what was built (M7). Tested on simulated switches only so far: see `docs/findings/M7-firmware.md`.
 
-There are two sources for that URL:
+The switch updates itself: the controller sends `{"_type":"upgrade","version":…,"md5sum":…,"url":…}` once, and the switch downloads, flashes and restarts on its own. That form is confirmed for full-firmware switches, **not yet for the Flex Mini**.
 
-1. **Pass-through (default when online).** The daemon asks Ubiquiti's firmware API for the right image for the model and hands that URL straight to the switch, as the official controller does. Nothing is stored or served by the router. Needs the switch to reach Ubiquiti's servers through the router at that moment.
-2. **A copy kept on the router (for offline use).** Per version, the user can choose "Keep a copy on this router". The router downloads the same file once while online (or the user uploads it), stores it in `/etc/unifi-unplugged/firmware/<model>/<version>.bin` with `meta.json` (version, md5, size, source URL), and the daemon serves it on the inform port at `/fw/<model>/<version>.bin`. This is the only way to upgrade or downgrade with no internet, and it's what makes pinning dependable.
+**The file always comes from a copy on the router** (Matt, 30 Dec 2026). It is kept in `/etc/unifi-unplugged/firmware/<model>/<version>.bin` with its facts in a `.json` beside it, and served on the inform port at `/fw/<model>/<version>.bin` only while an upgrade that uses it is under way. Handing the switch Ubiquiti's own link was planned as the default when online, and is not built: the copy works with and without internet.
+
+- A copy gets there by download (someone presses a button, and the router needs internet) or by upload from a browser or the command line.
+- **Only known images are accepted.** The SHA-256 must be one that Ubiquiti published. The releases known when a version of this project was made are listed in the program, so uploads can be checked offline; "Check for new versions" adds later ones.
+- The file on Ubiquiti's download page is about 2.7 MB and begins with the Flex Mini's own image of about 500 kB. An upload of either works, and only the image is kept.
+- **The project never ships Ubiquiti firmware.** Images only go from Ubiquiti's servers to the user's own router and switch.
+- Nothing contacts Ubiquiti unless someone presses a button. The request holds only the model.
 
 Rules:
-- With internet and no stored copy: pass-through.
-- With a stored copy of the wanted version: use it, online or not (it's the known-good file).
-- With no internet and no stored copy: Upgrade is disabled, with a note saying why.
-- **The project never ships Ubiquiti firmware.** Images aren't in the repo or the packages; they only ever go from Ubiquiti's servers to the user's own router or switch.
-- Flex Mini images: the file on Ubiquiti's download page is 2,747,888 bytes, but only the first 512,084 bytes are the Flex Mini's own firmware (loader, application and an RSA signature); the rest is an add-on for a different chip. That's Flex Direct's analysis, and it matches a forum report that the switch needs the ~500KB image from the firmware API. Pass-through and "keep a copy" both use the API. A larger manual upload gets a warning that must be acknowledged; whether the switch accepts the big file is a P2 test.
-- The application is RSA-signed and the switch verifies it, so only Ubiquiti's own images can be installed. That's a safety property here: a bad file should be refused, not flashed.
-
-Safety:
 - one switch at a time;
-- snapshot first;
-- refuse unless the switch has been up for over 60s and informing normally;
-- show states, not progress (5.3.1);
-- mark success only when the reported firmware version matches;
-- on failure or timeout (10 min), alert with a link to the recovery procedure (the switch's HTTP recovery mode that fetches `fwupdate.bin` from 192.168.1.99) in `/docs/recovery.md`.
+- the switch must be online, in sync, and up for over 60 s;
+- a snapshot first, if there is saved config;
+- its config is locked meanwhile, and nothing else is sent to it;
+- older versions can be installed, and so can the current one again;
+- success only when the switch reports the new version, and for the same version also a restart;
+- failure when it does not check in within 30 s, does not fetch the file within 3 min, restarts on the old version, or is not done within 10 min. If it comes back on the new version later, that counts as success. `docs/recovery.md` has the next steps.
 
-**Pinning:** `firmware_pin`, globally per model. Switches on a different version are flagged, with a one-click "upgrade/downgrade to pinned". Pinning a version offers to keep a copy of it.
-
-**To confirm in P2:** that the Flex Mini honours `upgrade` in this form, and that it will download over plain HTTP from the router (Ubiquiti's own URLs are HTTPS).
+**Pinning** (`firmware_pin`, flagging switches on another version) is not built.
 
 #### 6.4.2 Locate
 Flashes the switch's LED so it can be found in a rack or under a desk, like UniFi's Locate.
@@ -597,7 +592,7 @@ No simulator is written from scratch.
    - Daisy-chain a second Flex Mini via a trunk on port 5; both managed.
    - Mirror session works.
    - Add a VLAN in LuCI: it appears in the plugin's port pickers without restarting anything. Rename it: the new name shows and nothing else changes. Delete it: affected ports are flagged.
-   - Firmware: with WAN, upgrade by pass-through with nothing stored; with no WAN, upgrade from a kept copy; with neither, Upgrade is disabled; version confirmed after reboot.
+   - Firmware: with WAN, download a version to the router; with no WAN, upload one; upgrade from the copy with no WAN; version confirmed after restart (6.4.1).
    - GL firmware upgrade with "keep settings": the plugin is gone, keys and config survive; reinstall from `/etc/unifi-unplugged/pkg/` with no internet, and the switches are managed again without re-adoption.
    - **Tagged leak:** on a port set to Access, send frames tagged for another VLAN; they must not reach other ports (or the result is documented, 6.7).
    - **Address change:** change the router's LAN IP; the switches keep checking in (6.2.1). Change the inform port from Settings; online switches follow.

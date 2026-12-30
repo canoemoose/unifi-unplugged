@@ -76,5 +76,5 @@ The hardware wins. Write what was seen in `docs/findings/`, then make a small, d
 
 - No loop detection, no spare-router failover, no alerting, no automatic rollback (spec section 2).
 - VLANs are defined in OpenWrt only; the plugin reads them. A port may also use a number typed by hand that the router does not have (spec 5.5, Matt, 30 Dec 2026).
-- Firmware: pass the URL to the switch by default; keep a copy on the router only for offline use (spec 6.4.1).
+- Firmware: always from a copy on the router, and only images whose checksum Ubiquiti published (spec 6.4.1, Matt, 30 Dec 2026).
 - Licence: MIT.

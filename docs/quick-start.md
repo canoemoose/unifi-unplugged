@@ -91,3 +91,12 @@ opkg remove luci-app-unifi-unplugged unifi-unplugged
 ```
 
 This leaves the settings (`/etc/config/unplugged`) and the keys (`/etc/unifi-unplugged/`), so installing it again picks up where it was. **Deleting the keys means factory-resetting every switch.** A router backup contains the keys too, so treat it as a secret.
+
+## Switch firmware
+
+Experimental: tested with simulated switches only.
+
+1. In **Settings**, **Firmware**, download a version while the router has internet, or upload the file from [ui.com](https://www.ui.com/download/software/usw-flex-mini). It stays on the router.
+2. Open the switch, then **⋯**, **Firmware...**, and choose the version. All its ports drop while it restarts. Do not power it off meanwhile.
+
+If the switch does not come back, see [recovery.md](recovery.md).

@@ -1,0 +1,298 @@
+package controller
+
+import (
+	"bytes"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"unifi-unplugged/daemon/internal/firmware"
+	"unifi-unplugged/daemon/internal/snapshot"
+)
+
+const (
+	// fetchWithin is how long a switch may take to come for its file.
+	fetchWithin = 3 * time.Minute
+	// upgradeFor is how long the whole upgrade may take (spec 6.4.1).
+	upgradeFor = 10 * time.Minute
+	// settledFor is how long a switch must have been up before an upgrade.
+	settledFor = 60
+
+	firmwarePath = "/fw/"
+)
+
+var (
+	ErrUpgrading   = errors.New("firmware upgrade in progress")
+	ErrOtherFirst  = errors.New("another switch is being upgraded. One at a time.")
+	ErrJustStarted = errors.New("switch has just started. Retry in 1 min.")
+	ErrNotSettled  = errors.New("switch has not confirmed its config yet")
+	ErrInUse       = errors.New("firmware in use by an upgrade")
+	errNoFirmware  = errors.New("firmware upgrades not available here")
+)
+
+// Step is how far an upgrade has got.
+type Step string
+
+const (
+	UpgradeWaiting Step = "waiting" // for the next check-in
+	UpgradeSent    Step = "sent"    // told, but it has not fetched the file
+	UpgradeFetched Step = "fetched" // it has the file, and should restart
+	UpgradeDone    Step = "done"
+	UpgradeFailed  Step = "failed"
+)
+
+// Upgrade is an upgrade as shown to the user. Going back to an older version
+// counts as one too.
+type Upgrade struct {
+	Version string `json:"version"`
+	From    string `json:"from"`
+	Step    Step   `json:"step"`
+	Error   string `json:"error,omitempty"`
+}
+
+// upgradeState is not saved. If the daemon restarts, the switch carries on by
+// itself, or cannot fetch its file and stays as it is.
+type upgradeState struct {
+	release firmware.Release
+	image   []byte // until it is over
+	from    string
+	step    Step
+	err     string
+	by      time.Time
+	sent    time.Time
+	uptime  int // when it was sent
+	served  int // bytes
+}
+
+func (u *upgradeState) view() *Upgrade {
+	if u == nil {
+		return nil
+	}
+	return &Upgrade{u.release.Version, u.from, u.step, u.err}
+}
+
+func (u *upgradeState) active() bool {
+	return u != nil && (u.step == UpgradeWaiting || u.step == UpgradeSent || u.step == UpgradeFetched)
+}
+
+// upgrading reports whether one is under way. Call with mu held.
+func (c *Controller) upgrading(d *device) bool {
+	c.checkUpgrade(d)
+	return d.upgrade.active()
+}
+
+func (c *Controller) anyUpgrading() bool {
+	for _, d := range c.devices {
+		if c.upgrading(d) {
+			return true
+		}
+	}
+	return false
+}
+
+// Upgrade installs a version that is on the router, at the next check-in. It
+// may be older than the one the switch has, or the same.
+func (c *Controller) Upgrade(mac, version string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d, err := c.ready(mac)
+	if err != nil {
+		return err
+	}
+	c.dropLate(d)
+	up := d.uptime + int(c.cfg.Now().Sub(d.uptimeAt).Seconds())
+	switch {
+	case c.cfg.Firmware == nil:
+		return errNoFirmware
+	case d.pending != nil:
+		return ErrBusy
+	case c.anyUpgrading():
+		return ErrOtherFirst
+	case d.uptime >= 0 && up < settledFor || c.rebooting(d):
+		return ErrJustStarted
+	case !d.inSync:
+		return ErrNotSettled
+	}
+	if err := d.supported(); err != nil {
+		return err
+	}
+	r, b, err := c.cfg.Firmware.Read(d.Model, version)
+	if err != nil {
+		return err
+	}
+	d.upgrade = &upgradeState{release: r, image: b, from: d.Firmware, step: UpgradeWaiting, by: c.cfg.Now().Add(applyWithin)}
+	c.cfg.Log.Info("firmware upgrade waiting for the next check-in", "mac", d.MAC, "version", version)
+	return nil
+}
+
+func (c *Controller) upgradeEnded(d *device, why string) {
+	u := d.upgrade
+	u.step, u.err, u.image = UpgradeDone, why, nil
+	if why != "" {
+		u.step = UpgradeFailed
+		c.cfg.Log.Warn("firmware upgrade failed", "mac", d.MAC, "version", u.release.Version, "why", why)
+		return
+	}
+	c.cfg.Log.Info("firmware upgraded", "mac", d.MAC, "from", u.from, "version", u.release.Version)
+}
+
+// checkUpgrade gives up on one that takes too long. Call with mu held.
+func (c *Controller) checkUpgrade(d *device) {
+	u, now := d.upgrade, c.cfg.Now()
+	switch {
+	case !u.active():
+	case u.step == UpgradeWaiting:
+		if now.After(u.by) {
+			c.upgradeEnded(d, "no check-in from switch")
+		}
+	case u.step == UpgradeSent && now.Sub(u.sent) >= fetchWithin && u.served == 0:
+		c.upgradeEnded(d, "switch did not fetch the file")
+	case now.Sub(u.sent) < upgradeFor:
+	case c.reachable(d):
+		c.upgradeEnded(d, "switch still on "+u.from)
+	default:
+		c.upgradeEnded(d, "switch has not come back")
+	}
+}
+
+// upgradeReport takes in the version at a check-in. Call it before the uptime
+// is taken in, and with mu held.
+func (c *Controller) upgradeReport(d *device, version string, up *seconds) {
+	c.checkUpgrade(d)
+	u := d.upgrade
+	if u == nil || u.sent.IsZero() || u.step == UpgradeDone {
+		return
+	}
+	// As in readUptime: a restart may be too quick to be seen as offline.
+	restarted := up != nil && *up >= 0 && u.uptime >= 0 && int(*up) < u.uptime+int(c.cfg.Now().Sub(u.sent).Seconds())-5
+	switch {
+	case version == u.release.Version && (version != u.from || restarted && u.active()):
+		c.upgradeEnded(d, "") // even if we had given up on it
+	case u.active() && restarted:
+		c.upgradeEnded(d, "switch restarted on "+version)
+	}
+}
+
+// upgradeReply is what to answer during an upgrade: the command, once, and then
+// nothing that could disturb the switch. Call with mu held.
+func (c *Controller) upgradeReply(d *device) map[string]any {
+	u := d.upgrade
+	if !c.upgrading(d) {
+		return nil
+	}
+	if u.step != UpgradeWaiting {
+		return map[string]any{"_type": "noop", "interval": int(noopInterval.Seconds())}
+	}
+	if d.want != nil && d.wantErr == nil {
+		if err := c.cfg.Snapshots.Add(d.MAC, snapshot.Note{Reason: "before firmware upgrade", ClockUnset: !c.clockSet()}, d.current()); err != nil {
+			c.upgradeEnded(d, "snapshot not saved: "+err.Error())
+			return nil
+		}
+	}
+	u.step, u.sent, u.uptime = UpgradeSent, c.cfg.Now(), d.uptime
+	c.cfg.Log.Info("sending the firmware upgrade", "mac", d.MAC, "from", u.from, "version", u.release.Version)
+	return map[string]any{
+		"_type":   "upgrade",
+		"version": u.release.Version,
+		"md5sum":  u.release.MD5,
+		"url":     strings.TrimSuffix(c.cfg.InformURL, "/inform") + u.path(d.Model),
+	}
+}
+
+func (u *upgradeState) path(model string) string {
+	return firmwarePath + model + "/" + u.release.Version + ".bin"
+}
+
+// ServeFirmware answers a request for the file of an upgrade that is under way.
+// It reports false for any other.
+func (c *Controller) ServeFirmware(w http.ResponseWriter, r *http.Request) bool {
+	if !strings.HasPrefix(r.URL.Path, firmwarePath) || r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	c.mu.Lock()
+	var d *device
+	var u *upgradeState
+	var image []byte
+	for _, o := range c.devices {
+		if c.upgrading(o) && o.upgrade.step != UpgradeWaiting && o.upgrade.path(o.Model) == r.URL.Path {
+			d, u, image = o, o.upgrade, o.upgrade.image
+		}
+	}
+	c.mu.Unlock()
+	if u == nil {
+		return false
+	}
+	c.cfg.Log.Info("the switch is fetching its firmware", "mac", d.MAC, "from", r.RemoteAddr, "agent", r.UserAgent())
+	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(fetchWithin)) // it writes to flash as it reads
+	w.Header().Set("Content-Type", "application/octet-stream")
+	count := &countingWriter{ResponseWriter: w}
+	http.ServeContent(count, r, "", time.Time{}, bytes.NewReader(image))
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	u.served += count.n
+	if u.step == UpgradeSent && u.served >= u.release.Size {
+		u.step = UpgradeFetched
+		c.cfg.Log.Info("the switch has fetched its firmware", "mac", d.MAC)
+	}
+	return true
+}
+
+type countingWriter struct {
+	http.ResponseWriter
+	n int
+}
+
+func (w *countingWriter) Write(b []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(b)
+	w.n += n
+	return n, err
+}
+
+// FirmwareView lists the versions there are.
+func (c *Controller) FirmwareView() (firmware.View, error) {
+	if c.cfg.Firmware == nil {
+		return firmware.View{}, errNoFirmware
+	}
+	return c.cfg.Firmware.View(), nil
+}
+
+// CheckFirmware asks Ubiquiti for new versions.
+func (c *Controller) CheckFirmware() error {
+	if c.cfg.Firmware == nil {
+		return errNoFirmware
+	}
+	return c.cfg.Firmware.Check()
+}
+
+// GetFirmware downloads a version to the router.
+func (c *Controller) GetFirmware(model, version string) error {
+	if c.cfg.Firmware == nil {
+		return errNoFirmware
+	}
+	return c.cfg.Firmware.Download(model, version)
+}
+
+// UploadFirmware takes part of a file. The last one gives the version.
+func (c *Controller) UploadFirmware(model string, offset int, part []byte, last bool) (string, error) {
+	if c.cfg.Firmware == nil {
+		return "", errNoFirmware
+	}
+	return c.cfg.Firmware.Upload(model, offset, part, last)
+}
+
+// DeleteFirmware takes a version off the router.
+func (c *Controller) DeleteFirmware(model, version string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.cfg.Firmware == nil {
+		return errNoFirmware
+	}
+	for _, d := range c.devices {
+		if c.upgrading(d) && d.Model == model && d.upgrade.release.Version == version {
+			return ErrInUse
+		}
+	}
+	return c.cfg.Firmware.Delete(model, version)
+}

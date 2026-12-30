@@ -203,7 +203,7 @@ func (c *Controller) saved() []SavedSwitch {
 		switch {
 		case d.reset:
 			state[d.MAC] = savedConfig
-		case c.reachable(d) || c.wiping(d):
+		case c.reachable(d) || c.wiping(d) || c.upgrading(d):
 			state[d.MAC] = savedOnline
 		default:
 			state[d.MAC] = savedOffline
@@ -257,6 +257,9 @@ func (c *Controller) ResetAll(forget bool) error {
 	r := &allState{at: c.cfg.Now(), forget: forget, result: map[string]string{}, names: map[string]string{}}
 	var online []*device
 	some := false
+	if c.anyUpgrading() {
+		return ErrUpgrading
+	}
 	for _, s := range c.saved() {
 		d := c.devices[s.MAC]
 		switch {
