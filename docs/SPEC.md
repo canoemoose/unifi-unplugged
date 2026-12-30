@@ -655,14 +655,14 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 **No capture against the official UniFi controller is planned.** What it was for is now documented by unifi-emu and dragoman or covered by P1 and P2. It comes back only if P1 shows neither adoption path works, or P2 leaves the tagged-VLAN question unclear; then run the Network Application in Docker, adopt the switch from the first packet (including any port-22 traffic), and compare "Allow All" with "Block All" on one port.
 
 ## 14. Milestones
-(v2 multi-model work comes after M9 and needs its own test switch; see 5.7.)
+**Order changed on 30 Dec 2026:** Matt owns one Flex Mini and several US-8 and US-8-60W, so the full-firmware driver (5.7, until now v2) comes straight after M6, and firmware upgrades after that.
 
 1. **M1 — foundations:** unifi-emu wired in as codec and test fleet; the controller answers a fake device's informs (404 while waiting). **Done 28 Dec 2026.**
 2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/findings/M2-real-adoption.md`).
 3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots. **Built 28 Dec 2026** and checked on the real switch (`docs/findings/M3-port-config.md`).
 4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, both SDKs built by a script; runs headless on the Mango 2. **Built 29 Dec 2026** and checked on the Mango 2 the same day (`docs/findings/M4-package.md`).
 5. **M5 — VLAN read-through (5.5.1–5.5.2)** and the web pages, in GL's interface and in LuCI (`docs/m5-scope.md`).
-6. **M6 — reset/recovery, multi-switch.**
+6. **M6 — reset/recovery, several Flex Minis (simulated)**, typed VLANs and a wording pass (`docs/m6-scope.md`). Then the `usw` driver, starting with a bench check of a US-8-60W, and several real switches together.
 7. **M7 — firmware upgrades (6.4.1).**
 8. **M8 — hardware test plan pass on GL firmware;** stock 25.12 pass on stand-in hardware.
 9. **M9 (v1.x) — "Add VLAN" helper (5.5.3).**
