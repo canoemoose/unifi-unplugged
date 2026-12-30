@@ -268,7 +268,8 @@
 	color: var(--u-weak);
 	font-size: 11px;
 }
-.upg-tag-on { border-color: rgba(0, 0, 0, .2); background: var(--u-main); color: var(--u-main-text); font-weight: 600; }
+/* Mirroring has no colour of its own: the theme's blue is nearly that of VLAN 10. */
+.upg-tag-on { border-color: var(--u-text); background: var(--u-text); color: var(--u-card); font-weight: 600; }
 .upg-label { display: flex; justify-content: space-between; gap: 6px; line-height: 20px; }
 /* These two keep the cards the same height, whatever a port is set to, and leave
    a line for a short message. */
@@ -313,7 +314,7 @@
 	background: var(--u-card);
 	overflow-wrap: anywhere;
 }
-.upg-port.upg-copy, .upg-row.upg-copy { border-color: var(--u-main); box-shadow: 0 0 0 1px var(--u-main); }
+.upg-port.upg-copy, .upg-row.upg-copy { border-color: var(--u-text); box-shadow: 0 0 0 1px var(--u-text); }
 .upg-port.upg-changed, .upg-row.upg-changed { border-color: var(--u-warn); box-shadow: 0 0 0 1px var(--u-warn); }
 .upg-port-top { display: flex; align-items: center; gap: 6px; height: 32px; color: var(--u-weak); font-size: 12px; }
 .upg-light { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
