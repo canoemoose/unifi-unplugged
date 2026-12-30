@@ -5,6 +5,7 @@ function drawSwitch(A) {
 	var line = layoutNote(v.gl, v.vlans.layout);
 	return [
 		crumbs(A, s.name),
+		!A.down && isSettling(s) && h('div', { key: 'settling' }, note('info', 'The switch is still getting its settings. You can change them once it has finished.')),
 		h('header', null,
 			nameField(A, s, 'h2'), status(pill(s, A.down)),
 			h('span', { class: 'upg-weak upg-grow' }, switchLine(s, A.down)),
@@ -27,7 +28,7 @@ function drawSwitch(A) {
 function drawActions(A, s) {
 	var reboot = button(s.rebooting || A.busy.reboot ? 'Restarting...' : 'Reboot...', function () {
 		A.set({ menu: '', dialog: { kind: 'reboot', mac: s.mac, name: s.name } });
-	}, { disabled: s.rebooting || A.busy.reboot || !s.online || A.down });
+	}, { disabled: s.rebooting || A.busy.reboot || !s.online || isSettling(s) || A.down });
 	var snaps = button('Snapshots', function () { A.go('snapshots/' + s.mac); });
 	return h('div', { class: 'upg-buttons' },
 		locateButton(A, s),
@@ -40,7 +41,7 @@ function ledSwitch(A, s) {
 	var on = 'led' in A.draft ? A.draft.led : s.led;
 	return h('button', {
 		type: 'button', class: 'upg-btn upg-switch', role: 'switch', 'aria-checked': String(!!on), title: 'The light on the front of the switch',
-		disabled: !!(A.busy.led || s.led_pending || !s.online || A.down),
+		disabled: !!(A.busy.led || s.led_pending || !s.online || isSettling(s) || A.down),
 		onclick: function () {
 			A.draft.led = !on;
 			A.act('led', 'led', { mac: s.mac, on: !on });
@@ -199,7 +200,7 @@ function drawTable(A, s) {
 // A copy needs both ports, so a first choice waits here until the other is made.
 function drawMirror(A, v) {
 	var c = edited(v), saved = c.mirror || { source: 0, dest: 0 }, m = A.mirror || saved;
-	var lock = isSending(v.switch) || v.vlans.problems.some(function (p) { return p.blocks; }) || A.busy.mirror || !!A.down;
+	var lock = isSending(v.switch) || isSettling(v.switch) || v.vlans.problems.some(function (p) { return p.blocks; }) || A.busy.mirror || !!A.down;
 	var pick = function (source, dest) {
 		if (source === dest)
 			dest = 0;
@@ -243,5 +244,5 @@ function drawBar(A, v) {
 			b.changes.length > 0 && button(A.showChanges ? 'Hide \u25be' : 'Show \u25b4', function () { A.set({ showChanges: !A.showChanges }); },
 				{ kind: 'plain', expanded: String(A.showChanges), label: A.showChanges ? 'Hide the changes' : 'Show the changes' }),
 			b.discard && button('Discard', function () { A.act('discard', 'discard', { mac: mac }); }, { disabled: A.busy.discard || A.down }),
-			b.apply && button(b.apply, function () { A.act('apply', 'apply', { mac: mac, confirm: false }); }, { kind: 'primary', disabled: A.busy.discard || A.down })));
+			b.apply && button(b.apply, function () { A.act('apply', 'apply', { mac: mac, confirm: false }); }, { kind: 'primary', disabled: A.busy.discard || isSettling(v.switch) || A.down })));
 }

@@ -404,6 +404,25 @@ both(test, 'typing a VLAN number when the router\'s are not known', async kind =
 	p.end();
 });
 
+both(test, 'nothing can be changed while a switch is being adopted', async kind => {
+	const s = reply('switch');
+	s.switch.state = 'provisioning';
+	const a = answers({ switch: s });
+	const p = await open(kind, a, { path: A });
+	assert.match(p.text(), /still getting its settings/);
+	for (const name of ['Name of port 2', 'Copy from'])
+		assert.ok(p.all('[aria-label="' + name + '"]').every(x => x.disabled), name);
+	for (const name of ['ACCESS', 'TRUNK', 'Reboot...', 'LED', 'Locate']) {
+		const b = p.all('button').filter(x => x.textContent.trim() === name);
+		assert.ok(b.length && b.every(x => x.disabled), name);
+	}
+	s.switch.state = 'in sync';
+	await p.refresh();
+	assert.doesNotMatch(p.text(), /still getting its settings/);
+	assert.ok(!p.button('Reboot...').disabled);
+	p.end();
+});
+
 both(test, 'mirroring', async kind => {
 	const p = await open(kind, answers(), { path: A });
 	await p.pick(p.field('Copy from'), 2);

@@ -301,13 +301,19 @@ function changedPorts(view) {
 	return out;
 }
 
+// A switch that is being adopted, or is getting its saved settings again. One
+// that is offline can be edited, to apply later.
+function isSettling(s) {
+	return s.online && !s.led_pending && !isSending(s) && ['adopting', 'provisioning', 'sending'].indexOf(s.state) >= 0;
+}
+
 function isSending(s) {
 	return s.change === 'waiting' || s.change === 'sent';
 }
 
 // Which controls can be used, and why not. The daemon refuses the same things.
 function portLock(view, port) {
-	if (isSending(view.switch))
+	if (isSending(view.switch) || isSettling(view.switch))
 		return { name: true, all: true, why: '' };
 	if (port === view.switch.mgmt_port)
 		return { name: false, all: true, why: 'Management port: its mode and VLAN follow the router\u2019s LAN port.' };

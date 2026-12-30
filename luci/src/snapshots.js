@@ -32,7 +32,7 @@ function drawSnapshot(A, s, x) {
 		h('td', null, h('div', { class: 'upg-buttons' },
 			x.name && button('Delete...', function () { A.set({ dialog: { kind: 'remove', mac: s.mac, seq: x.seq, name: x.name } }); }, { disabled: busy || A.down }),
 			!x.damaged && button('Restore...', function () { A.set({ dialog: { kind: 'restore', mac: s.mac, seq: x.seq, staged: s.staged, name: reasonText(x), switch: s.name } }); },
-				{ disabled: busy || A.down }))));
+				{ disabled: busy || isSettling(s) || A.down }))));
 }
 
 function drawTakeSnapshot(A, d) {

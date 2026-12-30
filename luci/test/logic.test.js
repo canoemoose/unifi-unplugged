@@ -161,6 +161,9 @@ test('locked ports', () => {
 	same([L.portLock(view('blocked'), 2).all, L.portLock(view('blocked'), 2).name], [true, false]);
 	assert.equal(L.portLock(view('mixed'), 2).all, false);
 	assert.equal(L.portLock(view('sending'), 2).name, true);
+	for (const [change, want] of [[{ state: 'adopting' }, true], [{ state: 'provisioning' }, true], [{ state: 'sending' }, true], [{ state: 'in sync' }, false], [{ state: 'failed' }, false],
+		[{ state: 'provisioning', online: false }, false], [{ state: 'sending', led_pending: true }, false]])
+		assert.equal(L.portLock({ ...v, switch: { ...v.switch, change: '', ...change } }, 2).name, want, JSON.stringify(change));
 	assert.ok(L.typeVLAN(view('unknown').vlans) && !L.typeVLAN(view('mixed').vlans));
 });
 

@@ -92,7 +92,7 @@ function locateButton(A, s) {
 	var key = 'locate ' + s.mac, busy = A.busy[key];
 	return button(locateLabel(s, busy), function () {
 		A.act(key, 'locate', { mac: s.mac, on: !s.locating });
-	}, { disabled: busy || s.locate_pending || !s.online || A.down, title: 'Flashes the light on the switch for 2 minutes', pressed: String(!!s.locating) });
+	}, { disabled: busy || s.locate_pending || !s.online || isSettling(s) || A.down, title: 'Flashes the light on the switch for 2 minutes', pressed: String(!!s.locating) });
 }
 
 function drawAdopt(A, d) {
