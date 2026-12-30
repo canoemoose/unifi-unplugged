@@ -5,7 +5,7 @@ function drawSwitch(A) {
 	var line = layoutNote(v.gl, v.vlans.layout), settling = !A.down && isSettling(s), locked = settling ? ' upg-locked' : '';
 	return [
 		crumbs(A, s.name),
-		settling && h('div', { key: 'settling' }, note('info', 'Provisioning: config locked until complete')),
+		settling && h('div', { key: 'settling' }, note('info', s.resetting ? 'Factory reset in progress: config locked' : 'Provisioning: config locked until complete')),
 		h('header', { class: 'upg-switch-top' + locked },
 			h('div', { class: 'upg-head' }, h('div', { class: 'upg-who' }, nameField(A, s, 'h2'), status(pill(s, A.down))), drawActions(A, s)),
 			h('div', { class: 'upg-under upg-weak' }, switchLine(s, A.down))),
@@ -26,14 +26,22 @@ function drawSwitch(A) {
 }
 
 function drawActions(A, s) {
-	var reboot = button(s.rebooting || A.busy.reboot ? 'Restarting...' : 'Reboot...', function () {
-		A.set({ menu: '', dialog: { kind: 'reboot', mac: s.mac, name: s.name } });
-	}, { disabled: s.rebooting || A.busy.reboot || !s.online || isSettling(s) || A.down });
-	var snaps = button('Snapshots', function () { A.go('snapshots/' + s.mac); });
+	var busy = s.rebooting || isSettling(s) || A.busy.reboot || A.busy.reset || A.busy['forget ' + s.mac] || A.down;
+	var ask = function (kind) {
+		return function () { A.set({ menu: '', dialog: { kind: kind, mac: s.mac, name: s.name, offline: !s.online } }); };
+	};
+	var snaps = function (kind) { return button('Snapshots', function () { A.go('snapshots/' + s.mac); }, { kind: kind }); };
 	return h('div', { class: 'upg-buttons' },
 		locateButton(A, s),
 		ledSwitch(A, s),
-		A.narrow ? menu(A, 'actions', 'More actions', [reboot, snaps]) : [reboot, snaps]);
+		!A.narrow && snaps(),
+		menu(A, 'actions', 'More actions', [
+			A.narrow && snaps('item'),
+			button(s.rebooting || A.busy.reboot ? 'Restarting...' : 'Reboot...', ask('reboot'), { kind: 'item', disabled: busy || !s.online }),
+			h('hr'),
+			button('Factory reset...', ask('reset'), { kind: 'item upg-wipe', disabled: busy || !s.online }),
+			button('Forget...', ask('forget'), { kind: 'item upg-wipe', disabled: busy })
+		], '', 'upg-list'));
 }
 
 // The LED is a setting and not something to do, so it looks like one.
@@ -49,12 +57,13 @@ function ledSwitch(A, s) {
 	}, ledLabel(s, A.busy.led), h('i', { class: 'upg-track' + (on ? ' upg-track-on' : '') }));
 }
 
-// menu is a "..." button that opens a small box.
-function menu(A, name, label, kids) {
+// menu is a "..." button that opens a small box. It has a border where it stands
+// beside other buttons, and none in the corner of a port's card.
+function menu(A, name, label, kids, kind, look) {
 	var open = A.menu === name;
 	return h('span', { class: 'upg-menu' },
-		button('\u22ef', function () { A.set({ menu: open ? '' : name }); }, { kind: 'plain', label: label, expanded: String(open) }),
-		open && h('div', { class: 'upg-pop' }, kids));
+		button('\u22ef', function () { A.set({ menu: open ? '' : name }); }, { kind: kind, label: label, expanded: String(open) }),
+		open && h('div', { class: 'upg-pop ' + (look || '') }, kids));
 }
 
 // ---- the parts of a port, used by the cards and the phone's rows ----
@@ -147,7 +156,7 @@ function drawPort(A, v, p) {
 	var copy = mirrorNote(edited(v).mirror, p.port);
 	return h('div', { key: p.port, class: 'upg-port' + (copy ? ' upg-copy' : '') + (changed ? ' upg-changed' : '') },
 		h('div', { class: 'upg-port-top' }, h('span', { class: 'upg-grow' }, 'PORT ' + p.port), light(live),
-			p.port !== v.switch.mgmt_port && menu(A, 'port ' + p.port, 'More for port ' + p.port, portSwitches(A, p, lock))),
+			p.port !== v.switch.mgmt_port && menu(A, 'port ' + p.port, 'More for port ' + p.port, portSwitches(A, p, lock), 'plain')),
 		h('div', { class: 'upg-stripe', style: 'background:' + portColour(p, v.vlans.networks) }),
 		portNameField(A, p, lock), modeButtons(A, p, lock), h('div', { class: 'upg-port-vlan' }, vlanField(A, v, p, lock)),
 		h('div', { class: 'upg-port-foot' }, !p.enabled && h('span', { class: 'upg-tag' }, 'Off'), p.isolated && h('span', { class: 'upg-tag' }, 'Isolated'), copy && h('span', { class: 'upg-tag upg-tag-on' }, copy),

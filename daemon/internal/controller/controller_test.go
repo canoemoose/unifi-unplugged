@@ -297,11 +297,11 @@ func TestForget(t *testing.T) {
 	}
 	b.Adopt(mac1)
 	b.adoptFully(f)
-	if err := b.Forget(mac1, false); !errors.Is(err, ErrOnline) {
-		t.Errorf("forgetting an online switch: %v", err)
-	}
 	b.now = b.now.Add(onlineFor)
-	if err := b.Forget(mac1, false); err != nil {
+	if err := b.Forget(mac1, false); !errors.Is(err, ErrOffline) {
+		t.Errorf("forgetting an offline switch without force: %v", err)
+	}
+	if err := b.Forget(mac1, true); err != nil {
 		t.Fatal(err)
 	}
 	if len(b.st.saved) != 0 {

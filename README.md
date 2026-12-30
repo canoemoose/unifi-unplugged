@@ -69,7 +69,7 @@ Edit `config.json` between the first two. It holds the whole config: `led`, five
 - `apply` waits and says whether the switch confirmed it. If the switch does not check in within 30 seconds, the change is dropped and nothing is saved. There is no automatic undo.
 - The port that leads to the router must stay a trunk that is on, not isolated and not receiving a mirror. A change that could cut off another adopted switch needs `-confirm`.
 - The old config is kept as a snapshot each time, the last 10 per switch.
-- `forget` deletes the key, config and snapshots.
+- `forget` resets the switch to factory state, then deletes its key, config and snapshots. For one that is offline, `forget -force` deletes them without the reset; it then needs its button pressed before it can be adopted again.
 
 ### Settings
 

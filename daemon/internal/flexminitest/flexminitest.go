@@ -57,8 +57,10 @@ type Switch struct {
 	Uptime int
 	// Restarts counts the reboots.
 	Restarts int
-	ports    [Ports]Port
-	short    bool // the next inform has no port_table
+	// Resets counts the factory resets it was told to do.
+	Resets int
+	ports  [Ports]Port
+	short  bool // the next inform has no port_table
 }
 
 // RouterMAC is the router's address, as seen on the Uplink port.
@@ -91,6 +93,10 @@ func New(t testing.TB, mac string) *Switch {
 func (f *Switch) Reset() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.reset()
+}
+
+func (f *Switch) reset() {
 	f.s = inform.NewSession(inform.Descriptor{
 		MAC: f.MAC.String(), Model: "USMINI", ModelDisplay: "USMINI", Type: "usw",
 		Version: "2.1.6.762", IP: "192.0.2.141", Hostname: "USW-Flex-Mini",
@@ -199,6 +205,13 @@ func (f *Switch) Receive(reply []byte) string {
 		f.MgmtCfg = r.MgmtCfg
 	}
 	f.Reply = string(p.Payload)
+	if r.Type == "setdefault" {
+		if !f.KeepCfg {
+			f.Uptime, f.Resets = 0, f.Resets+1
+			f.reset()
+		}
+		return r.Type
+	}
 	if r.Type == "reboot" {
 		f.Uptime, f.Restarts = 0, f.Restarts+1
 		return r.Type

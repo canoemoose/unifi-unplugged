@@ -30,7 +30,7 @@ For Matt to edit. The reader is a technician who knows VLANs, trunks and DHCP. R
 | The same as another switch | Copy from another switch |
 | This router gives the switch a key of its own. It takes about 30 seconds. | Takes about 30 s |
 | This deletes its settings, its snapshots and the key that manages it. | Deletes saved config, snapshots and management key |
-| The switch itself keeps working with its last settings. To manage it again it needs a factory reset. | Switch keeps running current config. Factory reset needed before re-adoption. |
+| The switch itself keeps working with its last settings. To manage it again it needs a factory reset. | Offline only (Forget resets one that is online): Switch offline: keeps running current config. Factory reset by button needed before re-adoption. |
 
 ## A switch's page
 

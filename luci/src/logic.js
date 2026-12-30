@@ -226,6 +226,8 @@ function pill(s, down) {
 		return { kind: 'off', text: 'Unknown' };
 	if (s.state === 'other key')
 		return { kind: 'bad', text: 'Other controller' };
+	if (s.resetting)
+		return { kind: 'busy', text: 'Resetting...' };
 	if (!s.online)
 		return { kind: 'off', text: 'Offline' };
 	if (s.rebooting)
@@ -261,7 +263,7 @@ function switchLine(s, down) {
 
 // Something is under way, so ask more often.
 function inProgress(s) {
-	return !!(s.rebooting || s.locate_pending || s.led_pending || s.change === 'waiting' || s.change === 'sent' ||
+	return !!(s.rebooting || s.resetting || s.locate_pending || s.led_pending || s.change === 'waiting' || s.change === 'sent' ||
 		s.online && (s.state === 'adopting' || s.state === 'provisioning' || s.state === 'sending'));
 }
 
@@ -304,7 +306,7 @@ function changedPorts(view) {
 // A switch that is being adopted, or is getting its saved settings again. One
 // that is offline can be edited, to apply later.
 function isSettling(s) {
-	return s.online && !s.led_pending && !isSending(s) && ['adopting', 'provisioning', 'sending'].indexOf(s.state) >= 0;
+	return s.resetting || s.online && !s.led_pending && !isSending(s) && ['adopting', 'provisioning', 'sending'].indexOf(s.state) >= 0;
 }
 
 function isSending(s) {

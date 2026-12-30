@@ -424,6 +424,11 @@ func (c *Controller) warnings(d *device) []string {
 	if d.changeNote != "" {
 		out = append(out, d.changeNote)
 	}
+	if d.wipeNote != "" {
+		out = append(out, d.wipeNote)
+	} else if !d.wipe.sent.IsZero() && !c.wiping(d) {
+		out = append(out, "factory reset sent, but switch is not back yet")
+	}
 	if d.wantErr != nil {
 		out = append(out, "saved config unusable, switch left as is: "+d.wantErr.Error())
 	}

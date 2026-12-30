@@ -101,6 +101,9 @@ var Methods = map[string]Method{
 	"led":             {Args: map[string]any{"mac": "", "on": false}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.SetLED(a.MAC, a.On) })},
 	"locate":          {Args: map[string]any{"mac": "", "on": false}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.Locate(a.MAC, a.On) })},
 	"reboot":          {Args: map[string]any{"mac": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.Reboot(a.MAC) })},
+	"factory_reset":   {Args: map[string]any{"mac": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.FactoryReset(a.MAC) })},
+	"reset_all":       {Writes: true, call: act(func(c *controller.Controller, _ rpcArgs) error { return c.ResetAll(false) })},
+	"forget_all":      {Writes: true, call: act(func(c *controller.Controller, _ rpcArgs) error { return c.ResetAll(true) })},
 	"snapshot_save":   {Args: map[string]any{"mac": "", "name": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.SaveSnapshot(a.MAC, a.Name) })},
 	"snapshot_delete": {Args: map[string]any{"mac": "", "seq": 0}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.RemoveSnapshot(a.MAC, a.Seq) })},
 	// Seconds, not milliseconds: GL's Lua cannot pass on a bigger number.

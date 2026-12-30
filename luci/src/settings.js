@@ -30,6 +30,7 @@ function drawSettings(A) {
 						A.act('level', 'set_log_level', { level: x });
 					} }), h('a', { class: 'upg-link', href: A.host.logLink }, 'View log'))],
 				['Version', s.version]])),
+		drawSaved(A, s.saved),
 		h('p', { class: 'upg-weak' }, 'An independent project, not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.')
 	];
 }
@@ -38,4 +39,39 @@ function facts(rows) {
 	return h('table', { class: 'upg-facts' }, h('tbody', null, rows.map(function (r) {
 		return h('tr', { key: r[0] }, h('th', null, r[0]), h('td', null, r[1] || '-'));
 	})));
+}
+
+// Every switch that the router has something of, there or not.
+function drawSaved(A, v) {
+	var running = v.list.some(function (s) { return s.result === 'waiting'; }) || A.busy.reset_all || A.busy.forget_all;
+	var all = function (text, kind, states) {
+		var some = v.list.some(function (s) { return states.indexOf(s.state) >= 0; });
+		return button(text, function () { A.set({ dialog: { kind: kind, list: v.list } }); }, { disabled: !some || running || A.down });
+	};
+	return h('section', { key: 'saved', class: 'upg-card' },
+		h('div', { class: 'upg-title' }, h('h3', null, 'Switches'), h('span', { class: 'upg-grow' }),
+			all('Reset all...', 'reset_all', ['online']), all('Forget all...', 'forget_all', ['online', 'saved'])),
+		!v.list.length && h('p', { class: 'upg-weak' }, 'No saved switches'),
+		v.list.length > 0 && h('table', { class: 'upg-saved' }, h('tbody', null, v.list.map(function (s) {
+			return h('tr', { key: s.mac }, h('td', null, s.name, h('div', { class: 'upg-weak' }, s.mac)),
+				h('td', null, status(savedPill(s, v.forgetting, A.down))),
+				h('td', null, s.state !== 'none' && button('Forget...', function () {
+					A.set({ dialog: { kind: 'forget', mac: s.mac, name: s.name, offline: s.state === 'offline', waiting: s.state === 'saved', stay: true } });
+				}, { label: 'Forget switch ' + s.name, disabled: running || s.state === 'resetting' || A.busy['forget ' + s.mac] || A.down })));
+		}))));
+}
+
+function savedPill(s, forgetting, down) {
+	if (down)
+		return { kind: 'off', text: 'Unknown' };
+	if (s.result === 'waiting' || s.state === 'resetting')
+		return { kind: 'busy', text: 'Resetting...' };
+	if (s.result === 'failed')
+		return { kind: 'bad', text: 'Reset not confirmed' };
+	return {
+		online: { kind: 'good', text: 'Online' },
+		offline: { kind: 'off', text: s.result === 'skipped' ? 'Offline, skipped' : 'Offline' },
+		saved: { kind: 'off', text: 'Config saved' },
+		none: { kind: 'off', text: forgetting ? 'Forgotten' : 'Factory default' }
+	}[s.state];
 }

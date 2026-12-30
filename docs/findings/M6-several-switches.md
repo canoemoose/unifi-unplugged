@@ -24,3 +24,11 @@ After the first 10 minutes:
 
 - Four simulated switches (`02:00:00:c8:00:00` to `:03:00`) check in to the real daemon, for Matt to adopt. A fifth, `02:00:00:c9:00:00`, checks in only every 30 seconds, so that its adoption is slow enough to watch; it has been removed again. **To undo:** stop `fakeswitch` on the PC, then Forget each one on the page.
 - 30 Dec 2026, for the wrong-VLAN hint: a VLAN 20 "show" (10.20.0.1/24, DHCP on) was added through GL's calls, the LAN port set to carry it, and a made-up line for `02:00:04:c8:01:00` (a simulated device) put in `/tmp/dhcp.leases`. **Undone the same day:** every file in `/etc/config` matched the copy from before, but for the daemon's own, which was not compared.
+
+## Factory reset and Forget all, 30 Dec 2026
+
+Simulated switches only: four in a chain, each away for 25 seconds when it resets.
+
+- Factory reset of the first one, on the Mango 2: it was waiting for adoption within 48 seconds, with its name and settings kept. The three behind it went quiet for a while and came back by themselves.
+- Forget all (then called Release all, and keeping the config), with a separate daemon on the PC, as it would also have reset the real switch: all four were back in factory state after 42 seconds, and no keys were left.
+- **Still to find out:** whether a real Flex Mini obeys `{"_type":"setdefault"}`.

@@ -9,6 +9,26 @@
   "interface": "lan",
   "listen": "192.0.2.1:8088",
   "log_level": "info",
+  "saved": {
+    "forgetting": false,
+    "list": [
+      {
+        "mac": "00:00:5e:00:53:10",
+        "name": "Flex-A",
+        "state": "online"
+      },
+      {
+        "mac": "00:00:5e:00:53:11",
+        "name": "Flex-B",
+        "state": "online"
+      },
+      {
+        "mac": "00:00:5e:00:53:12",
+        "name": "USW-Flex-Mini 5312",
+        "state": "offline"
+      }
+    ]
+  },
   "version": "dev",
   "vlans": {
     "layout": "gl",

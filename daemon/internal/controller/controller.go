@@ -57,7 +57,6 @@ var (
 	ErrModel     = errors.New("model not supported")
 	ErrAdopted   = errors.New("already adopted")
 	ErrOtherKey  = errors.New("managed by another controller. Factory reset first.")
-	ErrOnline    = errors.New("switch is online, and would need factory reset before re-adoption")
 	ErrNoRecords = errors.New("not adopted here, nothing to forget")
 )
 
@@ -115,6 +114,8 @@ type device struct {
 	reboot     rebootState
 	edits      *stagedEdits
 	links      []linkChange
+	wipe       wipeState
+	wipeNote   string // why the last one failed
 
 	bench benchState
 }
@@ -129,6 +130,7 @@ type Controller struct {
 
 	mu          sync.Mutex
 	clockWasSet bool
+	all         *allState
 	devices     map[string]*device
 }
 
@@ -220,6 +222,7 @@ func (c *Controller) startAdoption(d *device) error {
 		d.inSync, d.failed, d.sends = false, false, 0
 		d.bench, d.locate, d.ports = benchState{}, locateState{}, nil
 		d.reboot, d.neighbours, d.uptime = rebootState{}, nil, -1
+		d.wipe, d.wipeNote = wipeState{}, ""
 	})
 	if err == nil {
 		d.edits = nil
@@ -337,6 +340,10 @@ func (c *Controller) onDefaultKey(d *device, b informBody, x informExtras) map[s
 	if !d.stored && !d.reset && d.Model == "" {
 		c.cfg.Log.Info("factory switch checked in", "mac", d.MAC, "model", b.Model, "firmware", b.Version, "ip", b.IP)
 	}
+	if d.stored && !d.wipe.sent.IsZero() {
+		d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
+		c.wiped(d)
+	}
 	if d.stored && d.Adopted && !d.reset {
 		c.cfg.Log.Info("adopted switch is back in factory state", "mac", d.MAC)
 		d.reset, d.inSync = true, false
@@ -365,6 +372,9 @@ func (c *Controller) onOwnKey(d *device, b informBody, x informExtras, key strin
 	c.locateReport(d, x.Locating)
 	if d.Adopted {
 		c.takePending(d)
+		if m := c.wipeReply(d); m != nil {
+			return m
+		}
 	}
 
 	hash, build := "", d.canBuild()
@@ -470,9 +480,10 @@ func (c *Controller) canAdopt(mac string) (*device, error) {
 	return d, nil
 }
 
-// Forget drops a switch: its key, config and snapshots. The switch keeps its last config but
-// cannot be managed again until it is factory-reset, so one that is still
-// online is refused unless force is set.
+// Forget resets a switch to factory state and drops its key, config and
+// snapshots, as UniFi's own Forget does. One that is offline cannot be reset:
+// with force, everything is dropped at once all the same, and then it cannot be
+// managed again until its button is pressed.
 func (c *Controller) Forget(mac string, force bool) error {
 	mac, err := normMAC(mac)
 	if err != nil {
@@ -481,24 +492,48 @@ func (c *Controller) Forget(mac string, force bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	d := c.devices[mac]
-	if d == nil || !d.stored {
+	if d != nil && d.stored && !d.reset && (!force || d.Adopted && c.reachable(d)) {
+		if d, err = c.ready(mac); err != nil {
+			return err
+		}
+		c.dropLate(d)
+		if d.pending != nil {
+			c.drop(d, "switch being forgotten")
+		}
+		c.startWipe(d, applyWithin, true)
+		return nil
+	}
+	if !slices.ContainsFunc(c.saved(), func(s SavedSwitch) bool { return s.MAC == mac }) {
 		return ErrNoRecords
 	}
-	if c.online(d) && !d.reset && !force {
-		return ErrOnline
-	}
+	return c.forgetNow(mac)
+}
+
+// forgetNow drops everything about a switch without telling it. Call with mu
+// held.
+func (c *Controller) forgetNow(mac string) error {
 	// The record goes last, so that if this stops half way the switch is still
 	// listed and can be forgotten again, with no old settings left behind.
+	if err := c.deleteSaved(mac); err != nil {
+		return err
+	}
+	if d := c.devices[mac]; d != nil {
+		d.want, d.wantErr, d.pending, d.edits, d.name = nil, nil, nil, nil, ""
+		delete(c.devices, mac)
+		if err := c.save(); err != nil {
+			c.devices[mac] = d
+			return fmt.Errorf("saving devices: %w", err)
+		}
+	}
+	c.cfg.Log.Info("forgot switch", "mac", mac)
+	return nil
+}
+
+// deleteSaved deletes the settings and snapshots of a switch.
+func (c *Controller) deleteSaved(mac string) error {
 	if err := errors.Join(c.cfg.Snapshots.Delete(mac), c.cfg.Desired.Delete(mac)); err != nil {
 		return fmt.Errorf("deleting config: %w", err)
 	}
-	d.want, d.wantErr, d.pending, d.edits, d.name = nil, nil, nil, nil, ""
-	delete(c.devices, mac)
-	if err := c.save(); err != nil {
-		c.devices[mac] = d
-		return fmt.Errorf("saving devices: %w", err)
-	}
-	c.cfg.Log.Info("forgot switch", "mac", mac)
 	return nil
 }
 
@@ -547,6 +582,8 @@ type Status struct {
 	LEDPending bool `json:"led_pending,omitempty"`
 	Uptime     int  `json:"uptime"` // seconds, or -1
 	Rebooting  bool `json:"rebooting,omitempty"`
+	// Resetting is set from when a factory reset is asked for until it is back.
+	Resetting bool `json:"resetting,omitempty"`
 	// LocatePending is set until the switch has started or stopped flashing.
 	LocatePending bool `json:"locate_pending,omitempty"`
 	Staged        int  `json:"staged"` // how many changes are not applied
@@ -574,9 +611,10 @@ func (c *Controller) Status() []Status {
 // status describes one switch. Call with mu held.
 func (c *Controller) status(d *device) Status {
 	c.dropLate(d)
+	c.checkWipe(d)
 	s := Status{MAC: d.MAC, Model: d.Model, Firmware: d.Firmware, IP: d.LastIP, Online: c.online(d), SecondsAgo: -1,
 		Locating: d.locate.locating, Change: d.change, Warnings: c.warnings(d),
-		Name: d.title(), LED: d.current().LED, Uptime: -1, Rebooting: c.rebooting(d), LocatePending: c.locatePending(d)}
+		Name: d.title(), LED: d.current().LED, Uptime: -1, Rebooting: c.rebooting(d), Resetting: c.wiping(d), LocatePending: c.locatePending(d)}
 	if d.seen {
 		s.SecondsAgo = int(c.cfg.Now().Sub(d.lastSeen).Seconds())
 	}

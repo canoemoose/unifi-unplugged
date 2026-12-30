@@ -20,6 +20,9 @@ type Store interface {
 	// Name returns what a switch is called, or nothing.
 	Name(mac string) (string, error)
 	SaveName(mac, name string) error
+	// Saved returns the name, which may be empty, of every switch that has
+	// anything saved, by MAC.
+	Saved() (map[string]string, error)
 	// SaveMain changes one setting of the daemon itself.
 	SaveMain(option, value string) error
 	// Changed reports whether someone else has edited the settings since they
@@ -150,6 +153,27 @@ func (u *UCI) Name(mac string) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+// Saved lists the switches in the file, whether or not their settings are
+// usable.
+func (u *UCI) Saved() (map[string]string, error) {
+	all, _, err := u.file.Read()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, s := range all {
+		m, err := net.ParseMAC(strings.TrimSpace(s.Get("mac")))
+		if s.Type != "switch" || err != nil {
+			continue
+		}
+		out[m.String()] = ""
+		if n := s.Get("name"); CheckName(n) == nil {
+			out[m.String()] = n
+		}
+	}
+	return out, nil
 }
 
 // SaveName names a switch, which may have no config yet. An empty name removes

@@ -696,6 +696,12 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 	id := `"mac":"` + mac1 + `","ubus_rpc_session":"00000000"` // rpcd adds the session
 	ok("adopt", "{"+id+"}")
 	wait("in sync", func() bool { return state() == controller.InSync })
+	for _, reset := range []string{"factory_reset", "reset_all", "forget_all"} {
+		ok(reset, "{"+id+"}")
+		wait(reset, func() bool { return state() == controller.Waiting })
+		ok("adopt", "{"+id+"}")
+		wait("in sync again", func() bool { return state() == controller.InSync })
+	}
 	if m := ok("switch", "{"+id+"}"); m["staged"] != nil || m["config"] == nil || m["vlans"] == nil {
 		t.Errorf("switch: %v", m)
 	}
@@ -731,7 +737,7 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 	if m := call("set_clock", `{"time":1}`); m["error"] == nil {
 		t.Errorf("set_clock: %v", m)
 	}
-	for args, method := range map[string]string{"{" + id + "}": "forget", "{" + id + `,"seq":99}`: "restore", "{" + id + `,"confirm":true}`: "revert", "{": "status",
+	for args, method := range map[string]string{"{" + id + `,"seq":99}`: "restore", "{" + id + `,"confirm":true}`: "revert", "{": "status",
 		"{" + id + `,"edit":{"port":2,"vlam":20}}`: "stage", `{"mac":"x"}`: "adopt", `{}`: "switch", `{"level":"loud"}`: "set_log_level"} {
 		if m := call(method, args); m["error"] == nil {
 			t.Errorf("%s %s was accepted: %v", method, args, m)
@@ -744,11 +750,12 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 		}
 	}
 
-	unplug()
 	key := f.Key()
 	config, _ := os.ReadFile(filepath.Join(r.dir, app.ID))
 	snap, _ := os.ReadFile(filepath.Join(r.dir, "snapshots/00005e005310/1.json"))
-	ok("forget", "{"+id+`,"force":true}`)
+	ok("forget", "{"+id+"}")
+	wait("forgotten", func() bool { return state() == controller.Waiting })
+	unplug()
 	c.Process.Signal(syscall.SIGTERM)
 	if err := c.Wait(); err != nil {
 		t.Error(err)

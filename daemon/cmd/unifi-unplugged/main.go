@@ -337,7 +337,7 @@ func cli(args []string) error {
 		return benchCLI(c, rest)
 	case cmd == "forget":
 		ff := flag.NewFlagSet("forget", flag.ContinueOnError)
-		force := ff.Bool("force", false, "forget it even though it is online")
+		force := ff.Bool("force", false, "forget it even though it is offline, so cannot be reset")
 		if err := ff.Parse(rest); err != nil {
 			return err
 		}
@@ -347,7 +347,7 @@ func cli(args []string) error {
 		if err := c.Forget(ff.Arg(0), *force); err != nil {
 			return err
 		}
-		fmt.Println("forgotten: factory-reset the switch before adopting it again")
+		fmt.Println("forgetting: a switch that is online is reset first, see status")
 		return nil
 	}
 	return usage()

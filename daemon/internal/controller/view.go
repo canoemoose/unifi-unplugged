@@ -239,13 +239,14 @@ type SettingsView struct {
 	LogLevel string      `json:"log_level"`
 	Clock    ClockInfo   `json:"clock"`
 	VLANs    vlans.Table `json:"vlans"`
+	Saved    SavedView   `json:"saved"`
 }
 
 // Settings returns what the settings page shows.
 func (c *Controller) Settings() SettingsView {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	v := SettingsView{Setup: c.cfg.Setup, GL: c.cfg.GL, LogLevel: "info", Clock: c.clockInfo(), VLANs: c.vlans()}
+	v := SettingsView{Setup: c.cfg.Setup, GL: c.cfg.GL, LogLevel: "info", Clock: c.clockInfo(), VLANs: c.vlans(), Saved: c.savedView()}
 	v.InformURL = c.cfg.InformURL
 	if c.cfg.LogLevel != nil {
 		v.LogLevel = strings.ToLower(c.cfg.LogLevel.Level().String())

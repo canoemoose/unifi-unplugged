@@ -128,9 +128,13 @@ func TestEndToEndConfig(t *testing.T) {
 		r.until("locate "+on, func() bool { return f.Locating() == (on == "on") })
 	}
 
-	unplug()
-	if err := r.cli("forget", "-force", mac1); err != nil {
+	if err := r.cli("forget", mac1); err != nil {
 		t.Fatal(err)
+	}
+	r.waitFor(mac1, controller.Waiting)
+	unplug()
+	if f.Resets != 1 {
+		t.Error("the switch was not reset")
 	}
 	filepath.WalkDir(r.dir, func(p string, _ os.DirEntry, _ error) error {
 		if strings.Contains(p, "00005e005310") {

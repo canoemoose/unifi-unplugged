@@ -597,9 +597,8 @@ func TestForgottenSwitchStartsAfresh(t *testing.T) {
 	if len(b.files()) != 2 {
 		t.Fatalf("%d files, want a config and a snapshot", len(b.files()))
 	}
-	if err := b.Forget(mac1, true); err != nil {
-		t.Fatal(err)
-	}
+	b.tick(31 * time.Second) // offline, so that it is dropped at once
+	b.ok(b.Forget(mac1, true))
 	if left := b.files(); len(left) != 1 || strings.Contains(left[filepath.Join(b.dir, settingsFile)], mac1) || len(b.st.saved) != 0 {
 		t.Errorf("something is left: %v", left)
 	}

@@ -228,7 +228,7 @@ both(test, 'the cards', async kind => {
 	assert.equal(p.button('Forget...', on), undefined, 'a switch that is online can be forgotten');
 	await p.press('Forget...', off);
 	await p.press('Forget', p.one('dialog'));
-	assert.deepEqual(p.sent('forget'), [{ mac: MAC.c }]);
+	assert.deepEqual(p.sent('forget'), [{ mac: MAC.c, force: true }]);
 	await p.press('Locate', on);
 	assert.deepEqual(p.sent('locate'), [{ mac: MAC.a, on: true }]);
 	await p.press('Open', on);
@@ -378,7 +378,9 @@ both(test, 'failed, offline and blocked', async kind => {
 	p = await open(kind, answers({ switch: v }), { path: A });
 	assert.match(p.text(p.one('.upg-bar')), /Switch offline/);
 	assert.equal(p.button('Apply'), undefined);
-	assert.ok(['Locate', 'LED', 'Reboot...'].every(b => p.button(b).disabled));
+	await p.press('More actions');
+	assert.ok(['Locate', 'LED', 'Reboot...', 'Factory reset...'].every(b => p.button(b).disabled));
+	assert.ok(!p.button('Forget...').disabled, 'one that is offline cannot be forgotten');
 	await p.press('Discard');
 	assert.deepEqual(p.sent('discard'), [{ mac: MAC.a }]);
 	p.end();
@@ -386,6 +388,7 @@ both(test, 'failed, offline and blocked', async kind => {
 	p = await open(kind, answers({ switch: reply('switch-blocked') }), { path: A });
 	assert.match(p.text(), /Set VLAN 1 as untagged\. Port config locked/);
 	assert.ok(p.field('VLAN of port 2').disabled && p.field('Copy from').disabled);
+	await p.press('More actions');
 	assert.ok(['Locate', 'LED', 'Reboot...'].every(b => !p.button(b).disabled) && !p.named('Name of port 2').disabled);
 	p.end();
 });
@@ -453,7 +456,8 @@ both(test, 'nothing can be changed while a switch is being adopted', async kind 
 	assert.equal(p.all('.upg-locked').length, 2, 'the header and the ports do not look locked');
 	for (const name of ['Name of port 2', 'Copy from'])
 		assert.ok(p.all('[aria-label="' + name + '"]').every(x => x.disabled), name);
-	for (const name of ['ACCESS', 'TRUNK', 'Reboot...', 'LED', 'Locate']) {
+	await p.press('More actions');
+	for (const name of ['ACCESS', 'TRUNK', 'Reboot...', 'Factory reset...', 'Forget...', 'LED', 'Locate']) {
 		const b = p.all('button').filter(x => x.textContent.trim() === name);
 		assert.ok(b.length && b.every(x => x.disabled), name);
 	}
@@ -506,6 +510,7 @@ both(test, 'LED, Locate and Reboot show that they are busy', async kind => {
 	assert.deepEqual(p.sent('led'), [{ mac: MAC.a, on: false }]);
 	Object.assign(p.answers.switch.switch, { led_pending: false, led: false, rebooting: true, locate_pending: true });
 	await p.refresh();
+	await p.press('More actions');
 	assert.ok(p.button('LED').getAttribute('aria-checked') === 'false' && p.button('Restarting...').disabled && p.button('Starting...').disabled);
 	p.end();
 });
@@ -709,5 +714,67 @@ both(test, 'a new switch on the wrong VLAN', async kind => {
 	assert.match(notes[1], /VLAN 30.*00:00:5e:00:53:15/);
 	await p.press('Open switch Flex-A');
 	assert.match(p.text(), /Port mirroring/);
+	p.end();
+});
+
+both(test, 'factory reset', async kind => {
+	for (const width of [1200, 390]) {
+		const p = await open(kind, answers({ factory_reset: { ok: true } }), { path: A, width });
+		await p.press('More actions');
+		await p.press('Factory reset...');
+		assert.match(p.text(p.one('dialog')), /Factory reset switch Flex-A\?.*restored on re-adoption/);
+		assert.equal(p.sent('factory_reset').length, 0);
+		await p.press('Factory reset', p.one('dialog'));
+		assert.deepEqual(p.sent('factory_reset'), [{ mac: MAC.a }]);
+		assert.ok(p.card(MAC.b), 'it goes back to the list');
+		p.end();
+	}
+	const s = reply('switch');
+	s.switch.resetting = true;
+	const p = await open(kind, answers({ switch: s }), { path: A });
+	assert.match(p.text(), /Factory reset in progress.*Resetting/);
+	await p.press('More actions');
+	assert.ok(p.button('Reboot...').disabled);
+	p.end();
+});
+
+both(test, 'forget a switch from its page', async kind => {
+	const p = await open(kind, answers({ forget: { ok: true } }), { path: A });
+	await p.press('More actions');
+	await p.press('Forget...');
+	assert.match(p.text(p.one('dialog')), /Forget switch Flex-A\?.*Factory resets switch, and deletes saved config/);
+	await p.press('Forget', p.one('dialog'));
+	assert.deepEqual(p.sent('forget'), [{ mac: MAC.a, force: false }]);
+	assert.ok(p.card(MAC.b), 'it goes back to the list');
+	p.end();
+});
+
+both(test, 'switches in settings', async kind => {
+	const s = reply('settings');
+	const p = await open(kind, answers({ settings: s, reset_all: { ok: true }, forget_all: { ok: true }, forget: { ok: true } }), { path: 'settings' });
+	for (const [text, yes, method, says] of [['Reset all...', 'Reset all', 'reset_all', /Saved config kept/], ['Forget all...', 'Forget all', 'forget_all', /Deletes saved config/]]) {
+		await p.press(text);
+		assert.match(p.text(p.one('dialog')), /Factory resets 2 online switches/);
+		assert.match(p.text(p.one('dialog')), says);
+		assert.match(p.text(p.one('dialog')), /Offline, skipped: USW-Flex-Mini 5312/);
+		await p.press(yes, p.one('dialog'));
+		assert.equal(p.sent(method).length, 1);
+	}
+	await p.press('Forget switch USW-Flex-Mini 5312');
+	assert.match(p.text(p.one('dialog')), /Switch offline/);
+	await p.press('Forget', p.one('dialog'));
+	assert.deepEqual(p.sent('forget'), [{ mac: MAC.c, force: true }]);
+	assert.ok(p.button('Reset all...'), 'it stays in settings');
+
+	s.saved.forgetting = true;
+	s.saved.list = [{ mac: MAC.a, name: 'Flex-A', state: 'none', result: 'done' }, { mac: MAC.b, name: 'Flex-B', state: 'online', result: 'waiting' }, { mac: MAC.c, name: 'x', state: 'offline', result: 'failed' }];
+	await p.refresh();
+	assert.match(p.text(), /Flex-A.*Forgotten.*Flex-B.*Resetting.*x.*not confirmed/);
+	assert.ok(p.button('Reset all...').disabled && p.button('Forget all...').disabled);
+	s.saved.list = [{ mac: MAC.a, name: 'Flex-A', state: 'saved' }, { mac: MAC.b, name: 'Flex-B', state: 'resetting' }, { mac: MAC.c, name: 'x', state: 'offline' }];
+	await p.refresh();
+	assert.deepEqual(p.all('.upg-pill').map(x => x.textContent), ['Config saved', 'Resetting...', 'Offline']);
+	assert.ok(p.button('Forget switch Flex-B').disabled && !p.button('Forget switch x').disabled);
+	assert.ok(p.button('Reset all...').disabled && !p.button('Forget all...').disabled);
 	p.end();
 });

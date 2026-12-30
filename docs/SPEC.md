@@ -152,13 +152,13 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 1. **Switches**: a card per switch with a mini front panel coloured by VLAN, status, firmware (flagged if not the pinned version), device count and check-in age; a name you can edit in place; **Locate**; Open; Upgrade (if not pinned); Forget (offline only). A "Waiting for adoption" panel lists factory switches with Adopt.
 2. **Switch detail**:
    - The switch name is the page heading, click-to-edit.
-   - **Locate**, LED, Reboot and Factory reset in the header.
+   - **Locate**, LED and Snapshots in the header, and a "⋯" with Reboot, Factory reset and Forget (Matt, 30 Dec 2026).
    - A front-panel row of port cards, each editable in place: name as click-to-edit text, Access/Trunk toggle styled as a chip, VLAN dropdown on its own line (access ports only: a trunk has nothing to choose, 6.7), and a "⋯" menu holding only what the model supports (5.7): port enabled, isolate.
    - "Connected devices": a full-width table of what is on each port, with its counters (6.6).
    - Mirroring is one line under the port cards, and each port in it is labelled ("Copied to port 4", "Copy of port 2").
 3. **Firmware**: each switch's version with Upgrade; the pinned version; and the copies kept on this router for offline use (version, size, MD5), with "Keep a copy of the latest" (needs internet) and Upload. An upgrade shows **states, not a percentage** (sent → flashing, switch offline, with elapsed time → reports new version), because the switch is silent while it flashes.
 4. **Snapshots**: per switch, ordered by sequence; reason (before apply / before reset / before upgrade / manual, with a name); time with a "clock not set" marker where relevant. Those taken by hand do not count towards the 10 (5.6). **Restore loads the snapshot as staged changes** on the switch page, to be applied from the usual bar.
-5. **Settings**: router clock status and "Set from this device" (5.8); log level; backup note; the inform address (6.2.1), port and interface, shown but not editable until it is known how to tell an adopted switch (section 16, question 7); Release all switches (M6). **Cut down on 30 Dec 2026 (Matt):** three cards, for the router's VLANs, its clock, and the controller (inform URL, listening address, log level with a link to the log, version). The backup note is in the README instead. Having no other VLANs is not a banner any more: the Ports card says it, with a link to add some.
+5. **Settings**: router clock status and "Set from this device" (5.8); log level; backup note; the inform address (6.2.1), port and interface, shown but not editable until it is known how to tell an adopted switch (section 16, question 7); the saved switches, with Forget for each, Reset all and Forget all (M6). **Cut down on 30 Dec 2026 (Matt):** three cards, for the router's VLANs, its clock, and the controller (inform URL, listening address, log level with a link to the log, version). The backup note is in the README instead. Having no other VLANs is not a banner any more: the Ports card says it, with a link to add some.
 6. **Adopt dialog** (from the Switches page): name (defaults to model plus the last 4 of the MAC); starting config (every port a trunk, as from the factory / copy from another switch). A switch with saved settings gets those back, and the dialog says so.
 
 There's no separate Networks page: VLANs come from OpenWrt (5.5).
@@ -170,7 +170,7 @@ There's no separate Networks page: VLANs come from OpenWrt (5.5).
 | Switch name | **Immediate**, on Enter/blur, with a brief "✓ Saved" (Esc cancels). Stored on the router only (UCI); never pushed to the switch, so it can't affect its config. |
 | LED on/off | **Immediate.** One setting, harmless. It takes no snapshot (29 Dec 2026). |
 | Locate | **Immediate**, temporary, never stored (6.4.2). |
-| Reboot (back in about 15 seconds, so shown by the uptime starting again, not by going offline (M5 step 1, 29 Dec 2026)), Factory reset, Forget, Upgrade, Release all | **Immediate, after a confirm dialog.** |
+| Reboot (back in about 15 seconds, so shown by the uptime starting again, not by going offline (M5 step 1, 29 Dec 2026)), Factory reset, Forget, Upgrade, Reset all, Forget all | **Immediate, after a confirm dialog.** |
 
 #### 5.3.3 Apply flow
 No separate review screen. This bar belongs to the package and is separate from LuCI's own "Unsaved Changes" indicator, which it never uses (5.4.1).
@@ -199,7 +199,7 @@ Below ~640px wide the switch page uses a different layout, not the desktop one s
 - tapping a row expands it in place, one at a time, showing name, Access/Trunk toggle, VLAN, enabled/isolate, warnings, and that port's connected devices and counters;
 - **there's no counters table on phones.** Connected devices and counters live in each port's expanded row;
 - mirroring collapses to one row, after the ports, that opens its own small form;
-- switch actions are Locate, LED and a "⋯" holding Reboot and Factory reset;
+- switch actions are Locate, LED and a "⋯" holding Snapshots, Reboot, Factory reset and Forget;
 - the unsaved-changes bar sticks to the bottom of the screen;
 - all touch targets are at least 44px.
 
@@ -427,7 +427,7 @@ The switch then informs to that URL with the default key and adoption continues 
 
 ### 6.4 Other commands
 - `noop`: `{"_type":"noop","interval":10,"server_time_in_utc":"<ms>"}`. Interval 10s. **P2 (28 Dec 2026): the Flex Mini ignores shorter ones,** so it always checks in about every 10 seconds, plus once about 1.3 seconds after taking a config.
-- `setdefault`: factory reset. Snapshot, send `setdefault`, then the switch comes back as a factory device and waits. Once someone adopts it, its saved config goes out (6.2, 6.3). No separate restore step.
+- `setdefault`: factory reset. Snapshot, send `setdefault`, then the switch comes back as a factory device and waits. Once someone adopts it, its saved config goes out (6.2, 6.3). No separate restore step. As built (30 Dec 2026): it is sent up to 3 times while the switch still uses its own key, and never later than 2 minutes after the first. Once the switch is back on the default key, its key is dropped and only its settings stay. A switch waits for those behind it to be told first. Not yet tried on the real switch.
 - `reboot`: `{"_type":"reboot","reboot_type":"soft"}`. Works on the Flex Mini: the link drops for about 6 seconds and it checks in again after about 15 (M5 step 1, 29 Dec 2026).
 - `upgrade`: see 6.4.1.
 - locate: see 6.4.2.
@@ -555,7 +555,8 @@ Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selecte
 - Post-install: enable the service, `rpcd` reload, LuCI cache clear (`rm -f /tmp/luci-indexcache*`).
 - **Uninstall:**
   - Removing the package leaves switches adopted to a controller that no longer exists; they keep their last config but can't be managed until factory-reset.
-  - The Settings page has **Release all switches**: it sends `setdefault` to each online switch and confirms each one returned to factory state.
+  - **Forget** (Matt, 30 Dec 2026) does what UniFi's own Forget does: it factory-resets the switch, then deletes its key, config and snapshots. An offline switch cannot be reset, so only what the router holds is deleted, and the switch then needs its button pressed.
+  - The Settings page lists every switch the router has something saved for, there or not, with **Forget** for each, **Reset all** (config kept) and **Forget all** (nothing kept). Both send `setdefault` to each online switch and confirm each one returned to factory state. Offline ones are skipped and named.
   - The package's pre-remove script prints a warning if any switch is still adopted, but doesn't block removal.
 - **Crew quick-start:** `docs/quick-start.md`, also as a one-page printable PDF for the kit lid. It covers:
   - plug in the router, then the switches;
@@ -609,7 +610,7 @@ No simulator is written from scratch.
    - Check-in ages and timeouts still behave.
    - The clock banner appears; "Set from this device" fixes it, and snapshot times taken earlier in the boot are corrected.
 7. **Spare router:** take a LuCI backup, restore it onto a second Mango 2 and swap it in. The switches check in and stay managed, with no reset.
-8. **Uninstall:** "Release all switches" leaves each switch at factory defaults; removing the package without it shows the warning.
+8. **Uninstall:** "Forget all" leaves each switch at factory defaults; removing the package without it shows the warning.
 
 ## 12. Router-side notes
 1. The Mango 2 has one LAN port. A trunk to the Flex Mini needs VLANs on that port, with one OpenWrt interface (and DHCP) per VLAN. In v1 this is set up in LuCI by hand and read by the plugin (5.5). From v1.x the helper (5.5.3) can create it.

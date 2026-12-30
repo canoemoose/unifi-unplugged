@@ -40,7 +40,7 @@ function drawWaiting(A, s) {
 			other && h('div', { class: 'upg-weak' }, 'Managed by another controller. Factory reset to adopt.'),
 			s.has_saved && h('div', { class: 'upg-weak' }, 'Factory default. Saved config restored on adoption.')),
 		h('div', { class: 'upg-buttons' },
-			s.has_saved && button('Forget...', function () { A.set({ dialog: { kind: 'forget', mac: s.mac, name: s.name } }); }),
+			s.has_saved && button('Forget...', function () { A.set({ dialog: { kind: 'forget', mac: s.mac, name: s.name, waiting: true } }); }),
 			!other && button(busy ? 'Adopting...' : 'Adopt...', function () {
 				A.set({ dialog: { kind: 'adopt', mac: s.mac, name: '', copy: '' } });
 			}, { kind: 'primary', disabled: busy || !s.online || A.down })));
@@ -58,7 +58,7 @@ function drawCard(A, s, networks) {
 		h('div', { class: 'upg-buttons' },
 			button('Open', function () { A.go('switch/' + s.mac); }, { kind: 'primary' }),
 			locateButton(A, s),
-			!s.online && button('Forget...', function () { A.set({ dialog: { kind: 'forget', mac: s.mac, name: s.name } }); }, { disabled: A.busy['forget ' + s.mac] })));
+			!s.online && button('Forget...', function () { A.set({ dialog: { kind: 'forget', mac: s.mac, name: s.name, offline: true } }); }, { disabled: A.busy['forget ' + s.mac] })));
 }
 
 function tile(p, networks) {

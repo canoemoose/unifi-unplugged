@@ -15,6 +15,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -45,14 +46,22 @@ func main() {
 		os.Exit(2)
 	}
 	all := fleet(*n, *group, *devices, *chain)
+	away := make([]atomic.Bool, len(all))
 	for i, f := range all {
 		fmt.Println(f.MAC)
 		go func() {
 			time.Sleep(*every * time.Duration(i) / time.Duration(*n)) // not all at once
 			for start := time.Now(); ; time.Sleep(*every) {
 				f.Uptime = int(time.Since(start).Seconds())
-				if !*chain || reaches(all, i) {
-					f.Post(*url)
+				if *chain && !reaches(all[:i], away[:i]) {
+					continue
+				}
+				if _, reply := f.Post(*url); reply == "setdefault" {
+					// It takes this long to start again, and passes nothing on.
+					away[i].Store(true)
+					time.Sleep(25 * time.Second)
+					away[i].Store(false)
+					start = time.Now()
 				}
 			}
 		}()
@@ -62,11 +71,12 @@ func main() {
 	<-stop
 }
 
-// reaches reports whether the links from the router to switch i of a chain
-// work: port 5 of each before it must be on, and pass untagged traffic.
-func reaches(all []*flexminitest.Switch, i int) bool {
-	for _, f := range all[:i] {
-		if p := f.Port(5); p.Off || p.MirrorOf != 0 || p.PVID > 1 {
+// reaches reports whether the links through these switches of a chain, the first
+// at the router, all work: each must be running, with its port 5 on and passing
+// untagged traffic.
+func reaches(before []*flexminitest.Switch, away []atomic.Bool) bool {
+	for i, f := range before {
+		if p := f.Port(5); away[i].Load() || p.Off || p.MirrorOf != 0 || p.PVID > 1 {
 			return false
 		}
 	}

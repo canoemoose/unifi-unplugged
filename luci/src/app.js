@@ -152,6 +152,8 @@ function mount(box, host) {
 	function soon() {
 		if (A.down || !A.data)
 			return false;
+		if (A.data.settings && A.data.settings.saved.list.some(function (s) { return s.result === 'waiting' || s.state === 'resetting'; }))
+			return true;
 		var d = A.data, all = d.status ? d.status.switches : d.switch ? [d.switch.switch] : [];
 		return all.some(function (s) { return inProgress(s) || seen[s.mac]; });
 	}
@@ -361,6 +363,21 @@ function drawDialog(A) {
 	}, { kind: parts.danger ? 'danger' : 'primary', disabled: parts.wait })));
 }
 
+var OPEN = 'Any UniFi controller on network can then adopt it.';
+
+function allDialog(A, d, method, title, yes, text) {
+	var online = d.list.filter(function (s) { return s.state === 'online'; }).length;
+	var offline = d.list.filter(function (s) { return s.state === 'offline'; }).map(function (s) { return s.name; });
+	return {
+		title: title, yes: yes, danger: true,
+		body: [online > 0 && h('p', null, 'Factory resets ' + plural(online, 'online switch', 'online switches') + '. Drops all ports for about 30 s.'),
+			h('p', null, text),
+			offline.length > 0 && h('p', null, 'Offline, skipped: ' + offline.join(', ')),
+			online > 0 && h('p', null, OPEN)],
+		go: function () { A.act(method, method, {}); }
+	};
+}
+
 var DIALOGS = {
 	confirm: function (A, d) {
 		return {
@@ -376,12 +393,27 @@ var DIALOGS = {
 			go: function () { A.act('reboot', 'reboot', { mac: d.mac }); }
 		};
 	},
+	reset: function (A, d) {
+		return {
+			title: 'Factory reset switch ' + d.name + '?', yes: 'Factory reset', danger: true,
+			body: [h('p', null, 'Drops all ports for about 30 s. Saved config kept, restored on re-adoption.'), h('p', null, OPEN)],
+			go: function () { A.act('reset', 'factory_reset', { mac: d.mac }, { done: function () { A.go(''); } }); }
+		};
+	},
+	reset_all: function (A, d) {
+		return allDialog(A, d, 'reset_all', 'Factory reset all switches?', 'Reset all', 'Saved config kept, restored on re-adoption.');
+	},
+	forget_all: function (A, d) {
+		return allDialog(A, d, 'forget_all', 'Forget all switches?', 'Forget all', 'Deletes saved config and snapshots. Cannot be undone.');
+	},
 	forget: function (A, d) {
 		return {
 			title: 'Forget switch ' + d.name + '?', yes: 'Forget', danger: true,
-			body: [h('p', null, 'Deletes saved config, snapshots and management key'),
-				h('p', null, 'Switch keeps running current config. Factory reset needed before re-adoption.')],
-			go: function () { A.act('forget ' + d.mac, 'forget', { mac: d.mac }); }
+			body: d.offline ? [h('p', null, 'Deletes saved config, snapshots and management key. Cannot be undone.'),
+				h('p', null, 'Switch offline: keeps running current config. Factory reset by button needed before re-adoption.')] :
+				d.waiting ? h('p', null, 'Deletes saved config and snapshots. Cannot be undone.') :
+				[h('p', null, 'Factory resets switch, and deletes saved config and snapshots. Drops all ports for about 30 s. Cannot be undone.'), h('p', null, OPEN)],
+			go: function () { A.act('forget ' + d.mac, 'forget', { mac: d.mac, force: !!d.offline }, { done: function () { if (!d.stay) A.go(''); } }); }
 		};
 	},
 	adopt: drawAdopt,
