@@ -5,7 +5,7 @@ function drawSwitch(A) {
 	var line = layoutNote(v.gl, v.vlans.layout);
 	return [
 		crumbs(A, s.name),
-		!A.down && isSettling(s) && h('div', { key: 'settling' }, note('info', 'The switch is still getting its settings. You can change them once it has finished.')),
+		!A.down && isSettling(s) && h('div', { key: 'settling' }, note('info', 'Provisioning: config locked until complete')),
 		h('header', null,
 			nameField(A, s, 'h2'), status(pill(s, A.down)),
 			h('span', { class: 'upg-weak upg-grow' }, switchLine(s, A.down)),
@@ -14,7 +14,7 @@ function drawSwitch(A) {
 		otherWarnings(v).map(function (w, i) { return h('div', { key: 'w' + i }, note('edit', sentence(w))); }),
 		h('section', { key: 'ports', class: 'upg-card' },
 			h('div', { class: 'upg-title' }, h('h3', null, 'Ports'), legend(networks), h('span', { class: 'upg-grow' }),
-				h('span', { class: 'upg-weak' }, 'VLANs come from ',
+				h('span', { class: 'upg-weak' }, 'VLANs: ',
 					place.link ? h('a', { class: 'upg-link', href: A.host.vlanLink }, place.text) : place.text)),
 			line && h('p', { class: 'upg-weak' }, line),
 			A.narrow ? h('div', { key: 'rows', class: 'upg-rows' }, edited(v).ports.map(function (p) { return drawRow(A, v, p); }), drawMirrorRow(A, v)) :
@@ -40,7 +40,7 @@ function drawActions(A, s) {
 function ledSwitch(A, s) {
 	var on = 'led' in A.draft ? A.draft.led : s.led;
 	return h('button', {
-		type: 'button', class: 'upg-btn upg-switch', role: 'switch', 'aria-checked': String(!!on), title: 'The light on the front of the switch',
+		type: 'button', class: 'upg-btn upg-switch', role: 'switch', 'aria-checked': String(!!on),
 		disabled: !!(A.busy.led || s.led_pending || !s.online || isSettling(s) || A.down),
 		onclick: function () {
 			A.draft.led = !on;
@@ -99,7 +99,7 @@ function vlanField(A, v, p, lock) {
 			if (parseVLAN(text))
 				save(parseVLAN(text));
 			else
-				A.set({ notice: { kind: 'bad', text: 'A VLAN is a number from 1 to 4094.' } });
+				A.set({ notice: { kind: 'bad', text: 'VLAN ID must be 1 to 4094' } });
 		} }) :
 		choice({ label: 'VLAN of port ' + p.port, value: value, disabled: off, closed: A.draw, save: function (x) { save(Number(x)); },
 			options: vlanChoices(v.vlans.networks, p.vlan).map(function (c) { return { value: c.vlan, text: c.text }; }) }));
@@ -109,7 +109,7 @@ function portSwitches(A, p, lock) {
 	var off = { disabled: lock.all || A.down };
 	return [
 		checkbox('Port on', null, p.enabled, { disabled: off.disabled || A.busy['on ' + p.port], save: function (x) { A.stage('on ' + p.port, { port: p.port, enabled: x }); } }),
-		checkbox('Isolate', 'Cannot reach other isolated ports on this switch', p.isolated,
+		checkbox('Isolate', 'Blocks traffic to other isolated ports', p.isolated,
 			{ disabled: off.disabled || A.busy['iso ' + p.port], save: function (x) { A.stage('iso ' + p.port, { port: p.port, isolated: x }); } })
 	];
 }
@@ -121,7 +121,7 @@ function portCautions(v, port) {
 }
 
 function light(live) {
-	return h('span', { class: 'upg-light' }, h('i', { class: 'upg-dot ' + (live.up ? 'upg-up' : '') }), live.unknown ? 'Not known' : speedText(live, true));
+	return h('span', { class: 'upg-light' }, h('i', { class: 'upg-dot ' + (live.up ? 'upg-up' : '') }), live.unknown ? 'Unknown' : speedText(live, true));
 }
 
 function drawPort(A, v, p) {
@@ -183,7 +183,7 @@ function connected(A, live, all) {
 
 function drawTable(A, s) {
 	return h('section', { key: 'devices', class: 'upg-card' }, h('h3', null, 'Connected devices'),
-		!s.ports.length ? h('p', { key: 'none', class: 'upg-weak' }, 'Nothing is known until the switch checks in.') :
+		!s.ports.length ? h('p', { key: 'none', class: 'upg-weak' }, 'No data yet') :
 			h('div', { key: 'table', class: 'upg-scroll' }, h('table', { class: 'upg-devices' },
 				h('thead', null, h('tr', null, ['Port', 'Link', 'Connected', 'Received', 'Sent', 'Errors', 'Drops'].map(function (t, i) {
 					return h('th', { key: t, class: i > 2 ? 'upg-right' : '' }, t);
@@ -217,7 +217,7 @@ function drawMirror(A, v) {
 		h('label', null, 'Copy from', choice({ label: 'Copy from', value: m.source, disabled: lock, closed: A.draw,
 			options: [{ value: 0, text: 'Off' }].concat(ports([])), save: function (x) { pick(Number(x), m.dest); } })),
 		m.source > 0 && h('label', { key: 'dest' }, 'Copy to', choice({ label: 'Copy to', value: m.dest, disabled: lock, closed: A.draw,
-			options: [{ value: 0, text: 'Choose a port', disabled: true }].concat(ports([m.source, v.switch.mgmt_port])),
+			options: [{ value: 0, text: 'Select port', disabled: true }].concat(ports([m.source, v.switch.mgmt_port])),
 			save: function (x) { pick(m.source, Number(x)); } }))
 	];
 }
@@ -226,7 +226,7 @@ function drawMirrorRow(A, v) {
 	var m = edited(v).mirror, open = A.row === 'mirror';
 	return h('div', { key: 'mirror', class: 'upg-row' },
 		h('button', { type: 'button', class: 'upg-row-top', 'aria-expanded': String(open), onclick: function () { A.set({ row: open ? 0 : 'mirror' }); } },
-			h('span', { class: 'upg-grow' }, h('b', null, 'Port mirroring'), h('small', null, m ? 'Port ' + m.source + ' is copied to port ' + m.dest : 'Off')),
+			h('span', { class: 'upg-grow' }, h('b', null, 'Port mirroring'), h('small', null, m ? 'Port ' + m.source + ' copied to port ' + m.dest : 'Off')),
 			h('span', { class: 'upg-arrow' }, open ? '\u25b4' : '\u25be')),
 		open && h('div', { class: 'upg-row-body' }, drawMirror(A, v)));
 }
@@ -240,9 +240,9 @@ function drawBar(A, v) {
 	return h('div', { key: 'bar', class: 'upg-bar upg-' + b.kind, role: 'status' },
 		b.changes.length > 0 && A.showChanges && h('ul', null, b.changes.map(function (c, i) { return h('li', { key: i }, c.text); })),
 		h('div', { class: 'upg-bar-line' },
-			h('span', { class: 'upg-grow' }, b.text, b.offline && ' The switch is offline, so nothing can be sent.'),
+			h('span', { class: 'upg-grow' }, b.text, b.offline && ' \u00b7 Switch offline'),
 			b.changes.length > 0 && button(A.showChanges ? 'Hide \u25be' : 'Show \u25b4', function () { A.set({ showChanges: !A.showChanges }); },
-				{ kind: 'plain', expanded: String(A.showChanges), label: A.showChanges ? 'Hide the changes' : 'Show the changes' }),
+				{ kind: 'plain', expanded: String(A.showChanges), label: A.showChanges ? 'Hide changes' : 'Show changes' }),
 			b.discard && button('Discard', function () { A.act('discard', 'discard', { mac: mac }); }, { disabled: A.busy.discard || A.down }),
 			b.apply && button(b.apply, function () { A.act('apply', 'apply', { mac: mac, confirm: false }); }, { kind: 'primary', disabled: A.busy.discard || isSettling(v.switch) || A.down })));
 }

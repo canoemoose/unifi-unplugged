@@ -26,7 +26,7 @@ const (
 )
 
 var (
-	ErrNotAdopted = errors.New("this switch is not adopted")
+	ErrNotAdopted = errors.New("switch not adopted")
 	ErrCmdWaiting = errors.New("another command is still waiting to be sent")
 )
 

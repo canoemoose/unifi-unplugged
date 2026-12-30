@@ -83,10 +83,10 @@ func Parse(b []byte) (Config, error) {
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields() // a misspelt setting must not be dropped quietly
 	if err := d.Decode(&in); err != nil {
-		return Config{}, fmt.Errorf("cannot read the config: %w", err)
+		return Config{}, fmt.Errorf("cannot read config: %w", err)
 	}
 	if _, err := d.Token(); !errors.Is(err, io.EOF) {
-		return Config{}, errors.New("cannot read the config: there is something after the end of it")
+		return Config{}, errors.New("cannot read config: extra data after end")
 	}
 	if in.LED == nil {
 		return Config{}, errors.New(`"led" is missing`)
@@ -111,11 +111,11 @@ func Parse(b []byte) (Config, error) {
 // Check reports the first thing wrong with a config on any switch.
 func (c Config) Check() error {
 	if len(c.Ports) != Ports {
-		return fmt.Errorf("there are settings for %d ports: all of ports 1 to %d are needed", len(c.Ports), Ports)
+		return fmt.Errorf("config has %d ports, needs all of 1 to %d", len(c.Ports), Ports)
 	}
 	for i, p := range c.Ports {
 		if p.Port != i+1 {
-			return fmt.Errorf("ports 1 to %d must each be there once: found port %d in place of port %d", Ports, p.Port, i+1)
+			return fmt.Errorf("ports 1 to %d must each appear once: found port %d in place of port %d", Ports, p.Port, i+1)
 		}
 		if err := p.check(); err != nil {
 			return fmt.Errorf("port %d: %w", p.Port, err)
@@ -126,7 +126,7 @@ func (c Config) Check() error {
 		case m.Source < 1 || m.Source > Ports || m.Dest < 1 || m.Dest > Ports:
 			return fmt.Errorf("mirror: source and dest must be ports 1 to %d", Ports)
 		case m.Source == m.Dest:
-			return errors.New("mirror: a port cannot be copied to itself")
+			return errors.New("mirror: source and dest must differ")
 		}
 	}
 	return nil
@@ -136,11 +136,11 @@ func (p Port) check() error {
 	switch p.Mode {
 	case Access:
 		if p.VLAN < 1 || p.VLAN > maxVLAN {
-			return fmt.Errorf("an access port needs a VLAN from 1 to %d", maxVLAN)
+			return fmt.Errorf("access port needs VLAN from 1 to %d", maxVLAN)
 		}
 	case Trunk:
 		if p.VLAN != 0 {
-			return errors.New("a trunk has no VLAN to choose: it carries VLAN 1 untagged and every other VLAN tagged")
+			return errors.New("trunk takes no VLAN: VLAN 1 untagged, all others tagged")
 		}
 	default:
 		return fmt.Errorf("mode %q is not access or trunk", p.Mode)
@@ -152,14 +152,14 @@ func (p Port) check() error {
 // all is fine.
 func CheckName(name string) error {
 	if utf8.RuneCountInString(name) > maxName {
-		return fmt.Errorf("the name is longer than %d characters", maxName)
+		return fmt.Errorf("name longer than %d characters", maxName)
 	}
 	// A line break would smuggle in a second setting.
 	if !utf8.ValidString(name) || strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) {
-		return errors.New("the name has a line break or another character that cannot be shown")
+		return errors.New("name has line break or unprintable character")
 	}
 	if strings.TrimSpace(name) != name {
-		return errors.New("the name starts or ends with a space")
+		return errors.New("name starts or ends with space")
 	}
 	return nil
 }
@@ -174,17 +174,17 @@ func (c Config) CheckManagement(mgmt int) error {
 		var what string
 		switch {
 		case p.Mode != Trunk:
-			what = "must stay a trunk"
+			what = "must stay trunk"
 		case !p.Enabled:
 			what = "must stay on"
 		case p.Isolated:
 			what = "cannot be isolated"
 		case c.Mirror != nil && c.Mirror.Dest == mgmt:
-			what = "cannot receive a mirror"
+			what = "cannot be mirror destination"
 		default:
 			return nil
 		}
-		return fmt.Errorf("port %d is the switch's link to the router, so it %s", mgmt, what)
+		return fmt.Errorf("port %d is uplink to router: %s", mgmt, what)
 	}
 	return nil
 }

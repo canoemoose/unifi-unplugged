@@ -79,7 +79,7 @@ both(test, 'names people give can hold HTML too', async kind => {
 		p.end();
 	}
 	const p = await open(kind, answers({ switch: v }), { path: A });
-	await p.press('Show the changes');
+	await p.press('Show changes');
 	assert.equal(p.all('[onclick]').length, 0);
 	assert.ok(p.text().includes(evil));
 	p.end();
@@ -90,17 +90,17 @@ both(test, 'names people give can hold HTML too', async kind => {
 both(test, 'the daemon is not answering', async kind => {
 	for (const down of [reply('down'), () => { throw new Error('network'); }]) {
 		let p = await open(kind, { status: down });
-		assert.match(p.text(), /not answering.*Trying again/);
+		assert.match(p.text(), /not responding, retrying/);
 		assert.ok(!/Loading/.test(p.text()));
 		p.answers.status = reply('status');
 		await p.refresh();
 		assert.ok(p.card(MAC.a));
-		assert.ok(!/not answering/.test(p.text()));
+		assert.ok(!/not responding/.test(p.text()));
 
 		// Old data is never shown as if it were current.
 		p.answers.status = down;
 		await p.refresh();
-		assert.match(p.text(), /not answering.*may be wrong/);
+		assert.match(p.text(), /not responding.*Data .* old/);
 		assert.equal(p.all('.upg-stale').length, 1);
 		assert.ok(!/Online|checked in/.test(p.text()), p.text());
 		assert.ok(p.button('Locate').disabled);
@@ -186,7 +186,7 @@ both(test, 'an answer from before an edit is not shown after it', async kind => 
 both(test, 'adopting', async kind => {
 	const p = await open(kind, answers());
 	await p.press('Adopt...');
-	assert.match(p.text(p.one('dialog')), /Every port a trunk/);
+	assert.match(p.text(p.one('dialog')), /all ports trunk/);
 	await p.press('Cancel');
 	assert.equal(p.all('dialog').length, 0);
 	assert.equal(p.sent('adopt').length, 0);
@@ -214,7 +214,7 @@ both(test, 'a reset switch gets its settings back', async kind => {
 	const p = await open(kind, answers({ status: reply('status-reset') }));
 	const mine = p.all('.upg-wait').find(w => /was reset/.test(p.text(w)));
 	await p.press('Adopt...', mine);
-	assert.match(p.text(p.one('dialog')), /gets its saved settings back/);
+	assert.match(p.text(p.one('dialog')), /Saved config found/);
 	assert.equal(p.all('dialog input[type=radio]').length, 0);
 	await p.press('Adopt', p.one('dialog'));
 	assert.deepEqual(p.sent('adopt'), [{ mac: MAC.b, name: '', copy_from: '' }]);
@@ -238,7 +238,7 @@ both(test, 'the cards', async kind => {
 
 both(test, 'the name of a switch', async kind => {
 	const p = await open(kind, answers());
-	const what = 'Name of this switch';
+	const what = 'Switch name';
 	let f = await p.edit(what, p.card(MAC.a));
 	await p.leave(f);
 	assert.equal(p.sent('rename').length, 0, 'saved without a change');
@@ -257,7 +257,7 @@ both(test, 'the name of a switch', async kind => {
 	f = await p.edit(what, p.card(MAC.a));
 	await p.type(f, 'x');
 	await p.leave(f);
-	assert.match(p.text(), /The name is bad\./);
+	assert.match(p.text(), /The name is bad/);
 	assert.ok(p.card(MAC.a), 'a name that was refused is still shown');
 	p.end();
 });
@@ -283,7 +283,7 @@ both(test, 'editing ports', async kind => {
 
 	// The management port.
 	const one = p.all('.upg-port')[0];
-	assert.match(p.text(one), /Management port/);
+	assert.match(p.text(one), /Uplink: locked/);
 	assert.ok(p.all('.upg-modes button', one).every(b => b.disabled));
 	assert.equal(p.button('More for port 1'), undefined);
 	assert.ok(!p.named('Name of port 1').disabled);
@@ -315,7 +315,7 @@ both(test, 'an edit that is refused goes back', async kind => {
 	const f = p.field('VLAN of port 2');
 	await p.pick(f, 30);
 	assert.equal(f.value, '20');
-	assert.match(p.text(), /The router has no VLAN 30\./);
+	assert.match(p.text(), /The router has no VLAN 30/);
 	p.end();
 });
 
@@ -323,14 +323,14 @@ both(test, 'applying, from staged to confirmed', async kind => {
 	const p = await open(kind, answers({ switch: reply('switch-staged') }), { path: A });
 	assert.match(p.text(p.one('.upg-bar')), /3 unsaved changes/);
 	assert.equal(p.all('.upg-port.upg-changed').length, 3);
-	await p.press('Show the changes');
+	await p.press('Show changes');
 	assert.match(p.text(p.one('.upg-bar')), /from show \(VLAN 20\) to lighting \(VLAN 30\)/);
 	assert.match(p.text(p.all('.upg-port')[4]), /Link to Flex-B/);
 
 	// It could cut off Flex-B, so the daemon asks.
 	p.answers.apply = a => a.confirm ? {} : reply('needs-confirm');
 	await p.press('Apply');
-	assert.match(p.text(p.one('dialog')), /Port 5 leads to the switch Flex-B.*factory-reset/);
+	assert.match(p.text(p.one('dialog')), /Port 5 links to Flex-B.*factory reset/);
 	await p.press('Cancel');
 	assert.equal(p.sent('apply').length, 1);
 	await p.press('Apply');
@@ -368,7 +368,7 @@ both(test, 'Apply does not overtake the edit just before it', async kind => {
 
 both(test, 'failed, offline and blocked', async kind => {
 	let p = await open(kind, answers({ switch: reply('switch-failed') }), { path: A });
-	assert.match(p.text(p.one('.upg-bar')), /did not confirm/);
+	assert.match(p.text(p.one('.upg-bar')), /Not confirmed/);
 	await p.press('Retry');
 	assert.equal(p.sent('apply').length, 1);
 	p.end();
@@ -376,7 +376,7 @@ both(test, 'failed, offline and blocked', async kind => {
 	const v = reply('switch-staged');
 	v.switch.online = false;
 	p = await open(kind, answers({ switch: v }), { path: A });
-	assert.match(p.text(p.one('.upg-bar')), /offline, so nothing can be sent/);
+	assert.match(p.text(p.one('.upg-bar')), /Switch offline/);
 	assert.equal(p.button('Apply'), undefined);
 	assert.ok(['Locate', 'LED', 'Reboot...'].every(b => p.button(b).disabled));
 	await p.press('Discard');
@@ -384,7 +384,7 @@ both(test, 'failed, offline and blocked', async kind => {
 	p.end();
 
 	p = await open(kind, answers({ switch: reply('switch-blocked') }), { path: A });
-	assert.match(p.text(), /make VLAN 1 the untagged one.*cannot be changed/);
+	assert.match(p.text(), /Set VLAN 1 as untagged\. Port config locked/);
 	assert.ok(p.field('VLAN of port 2').disabled && p.field('Copy from').disabled);
 	assert.ok(['Locate', 'LED', 'Reboot...'].every(b => !p.button(b).disabled) && !p.named('Name of port 2').disabled);
 	p.end();
@@ -396,7 +396,7 @@ both(test, 'typing a VLAN number when the router\'s are not known', async kind =
 	assert.equal(f.tagName, 'INPUT');
 	await p.type(f, '5000');
 	await p.leave(f);
-	assert.match(p.text(), /number from 1 to 4094/);
+	assert.match(p.text(), /must be 1 to 4094/);
 	assert.equal(f.value, '20');
 	await p.type(f, '40');
 	await p.key(f, 'Enter');
@@ -409,7 +409,7 @@ both(test, 'nothing can be changed while a switch is being adopted', async kind 
 	s.switch.state = 'provisioning';
 	const a = answers({ switch: s });
 	const p = await open(kind, a, { path: A });
-	assert.match(p.text(), /still getting its settings/);
+	assert.match(p.text(), /Provisioning: config locked/);
 	for (const name of ['Name of port 2', 'Copy from'])
 		assert.ok(p.all('[aria-label="' + name + '"]').every(x => x.disabled), name);
 	for (const name of ['ACCESS', 'TRUNK', 'Reboot...', 'LED', 'Locate']) {
@@ -418,7 +418,7 @@ both(test, 'nothing can be changed while a switch is being adopted', async kind 
 	}
 	s.switch.state = 'in sync';
 	await p.refresh();
-	assert.doesNotMatch(p.text(), /still getting its settings/);
+	assert.doesNotMatch(p.text(), /Provisioning: config locked/);
 	assert.ok(!p.button('Reboot...').disabled);
 	p.end();
 });
@@ -470,7 +470,7 @@ both(test, 'LED, Locate and Reboot show that they are busy', async kind => {
 
 both(test, 'a command that worked shows no error', async kind => {
 	const p = await open(kind, answers(), { path: A });
-	const none = () => assert.ok(!/not answering/.test(p.text()), p.text());
+	const none = () => assert.ok(!/not responding/.test(p.text()), p.text());
 	await p.press('Locate');
 	none();
 	await p.press('LED');
@@ -484,7 +484,7 @@ both(test, 'edits lost in a restart', async kind => {
 	const p = await open(kind, answers({ switch: reply('switch-staged') }), { path: A });
 	p.answers.switch = { ...reply('switch'), run: 'another' };
 	await p.refresh();
-	assert.match(p.text(), /restarted, so the unsaved changes were lost/);
+	assert.match(p.text(), /restarted\. Unsaved changes were lost/);
 	await p.press('Close');
 	await p.refresh();
 	assert.ok(!/were lost/.test(p.text()));
@@ -495,7 +495,7 @@ both(test, 'edits lost in a restart', async kind => {
 
 both(test, 'snapshots', async kind => {
 	const p = await open(kind, answers(), { path: 'snapshots' });
-	assert.match(p.text(p.all('tbody tr')[0]), /^3about .*clock was not set.*Before apply.*Port 3: isolated/);
+	assert.match(p.text(p.all('tbody tr')[0]), /^3about .*clock not set.*Before apply.*Port 3: isolated/);
 	assert.equal(p.all('button').filter(b => b.textContent === 'Delete...').length, 1, 'only one taken by hand can be deleted');
 	await p.press('Take snapshot...');
 	assert.ok(p.button('Take snapshot', p.one('dialog')).disabled);
@@ -507,37 +507,46 @@ both(test, 'snapshots', async kind => {
 	assert.deepEqual(p.sent('snapshot_delete'), [{ mac: MAC.a, seq: 2 }]);
 	p.answers.switch = reply('switch-staged');
 	await p.press('Restore...', p.all('tbody tr')[2]);
-	await p.press('Load it');
+	await p.press('Stage');
 	assert.deepEqual(p.sent('restore'), [{ mac: MAC.a, seq: 1 }]);
 	assert.equal(p.sent('apply').length, 0);
-	assert.match(p.text(), /Snapshot 1 is loaded.*3 unsaved changes/, 'it did not go to the switch');
+	assert.match(p.text(), /Snapshot 1 staged.*3 unsaved changes/, 'it did not go to the switch');
+	p.answers.switch = reply('switch');
+	await p.refresh();
+	assert.match(p.text(), /Snapshot 1 staged/, 'a later discard changed what was said');
 	p.end();
+
+	const q = await open(kind, answers({ switch: reply('switch') }), { path: 'snapshots/' + MAC.a });
+	await q.press('Restore...', q.all('tbody tr')[2]);
+	await q.press('Stage');
+	assert.match(q.text(), /Snapshot 1 matches current config/);
+	q.end();
 });
 
 both(test, 'settings', async kind => {
 	const p = await open(kind, answers(), { path: 'settings' });
 	assert.match(p.text(), /http:\/\/unifi:8080\/inform/);
-	assert.match(p.text(), /Not set since the router started/);
-	await p.pick(p.field('Log detail'), 'debug');
+	assert.match(p.text(), /Not set since boot/);
+	await p.pick(p.field('Log level'), 'debug');
 	assert.deepEqual(p.sent('set_log_level'), [{ level: 'debug' }]);
 	p.end();
 });
 
 both(test, 'the clock banner', async kind => {
 	const p = await open(kind, answers());
-	assert.match(p.text(), /clock isn\u2019t set/);
+	assert.match(p.text(), /clock not set/);
 	await p.press('Set from this device');
 	const [{ time }] = p.sent('set_clock');
 	assert.ok(Math.abs(time - Date.now() / 1000) < 5, 'the clock is sent in seconds');
 	await p.press('Not now');
 	await p.refresh();
-	assert.ok(!/clock isn/.test(p.text()));
+	assert.ok(!/clock not set/.test(p.text()));
 	p.end();
 
 	const s = reply('status');
 	s.clock = { state: 'ntp', time: 1 };
 	const q = await open(kind, answers({ status: s }));
-	assert.ok(!/clock isn/.test(q.text()));
+	assert.ok(!/clock not set/.test(q.text()));
 	q.end();
 });
 
@@ -547,13 +556,13 @@ both(test, 'a page from another version asks for a reload', async kind => {
 	p.answers.status.version = '9.9.9-1';
 	await p.refresh();
 	assert.ok(p.button('Reload'));
-	assert.match(p.text(), /was updated while this page was open/);
-	assert.ok(!/packages/.test(p.text()));
+	assert.match(p.text(), /Package updated/);
+	assert.ok(!/reinstall/.test(p.text()));
 	p.end();
 
 	// Fresh, and still not the same: only then is it about the packages.
 	const q = await open(kind, answers({ status: { ...reply('status'), version: '9.9.9-1' } }));
-	assert.match(q.text(), /install both again/);
+	assert.match(q.text(), /reinstall both packages/);
 	q.end();
 });
 

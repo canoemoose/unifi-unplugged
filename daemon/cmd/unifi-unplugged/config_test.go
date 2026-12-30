@@ -91,7 +91,7 @@ func TestEndToEndConfig(t *testing.T) {
 		out, err = r.output("config", "apply", mac1, file)
 		return err == nil || !strings.Contains(err.Error(), "not reported its ports")
 	})
-	if err != nil || !strings.Contains(out, "applied") || !strings.Contains(out, "still on the network") {
+	if err != nil || !strings.Contains(out, "applied") || !strings.Contains(out, "still has access") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	if got := f.Port(2); got.PVID != 20 || got.Name != "FOH" {
@@ -101,7 +101,7 @@ func TestEndToEndConfig(t *testing.T) {
 	bad := desired.Default()
 	bad.Ports[0].Enabled = false
 	write(bad)
-	if _, err := r.output("config", "apply", "-confirm", mac1, file); err == nil || !strings.Contains(err.Error(), "link to the router") {
+	if _, err := r.output("config", "apply", "-confirm", mac1, file); err == nil || !strings.Contains(err.Error(), "uplink to router") {
 		t.Errorf("turning off the uplink: %v", err)
 	}
 

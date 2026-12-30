@@ -2,19 +2,19 @@
   "cautions": [
     {
       "port": 2,
-      "text": "3 devices will drop briefly and get a new address"
+      "text": "3 devices will drop briefly and get new address"
     },
     {
       "port": 5,
-      "text": "Link to Flex-B: changing this may cut it off"
+      "text": "Link to Flex-B: change may cut it off"
     },
     {
       "port": 5,
-      "text": "This port will drop for about 3 seconds"
+      "text": "Port drops for about 3 s"
     },
     {
       "port": 3,
-      "text": "Still on the network: whatever is plugged in here can reach lighting (VLAN 30)"
+      "text": "Mirror destination still has access to lighting (VLAN 30)"
     }
   ],
   "clock": {
@@ -77,7 +77,7 @@
       },
       {
         "port": 3,
-        "text": "Port 3: gets a copy of port 1"
+        "text": "Port 3: mirrors port 1"
       }
     ],
     "config": {

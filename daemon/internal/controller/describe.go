@@ -71,10 +71,10 @@ func changes(old, now desired.Config, t vlans.Table) []Line {
 	}
 	if !sameMirror(old.Mirror, now.Mirror) {
 		if m := old.Mirror; m != nil && (now.Mirror == nil || now.Mirror.Dest != m.Dest) {
-			add(m.Dest, "no longer gets a copy of port %d", m.Source)
+			add(m.Dest, "no longer mirrors port %d", m.Source)
 		}
 		if m := now.Mirror; m != nil {
-			add(m.Dest, "gets a copy of port %d", m.Source)
+			add(m.Dest, "mirrors port %d", m.Source)
 		}
 	}
 	return out
@@ -85,11 +85,11 @@ func sameMirror(a, b *desired.Mirror) bool {
 }
 
 func mirrorNote(cfg desired.Config, t vlans.Table) string {
-	reach := "every VLAN"
+	reach := "all VLANs"
 	if p := cfg.Ports[cfg.Mirror.Dest-1]; p.Mode == desired.Access {
 		reach = label(t, p.VLAN)
 	}
-	return "still on the network: whatever is plugged in here can reach " + reach
+	return "mirror destination still has access to " + reach
 }
 
 // cautions are what to know before applying cfg (spec 5.3.3), and what stays
@@ -108,26 +108,26 @@ func (c *Controller) cautions(d *device, cfg desired.Config, t vlans.Table) []Li
 		}
 		other := c.leadsTo(d, p.Port)
 		if other != nil && !slices.Equal(linkLines(now, p.Port, mgmt), linkLines(cfg, p.Port, mgmt)) {
-			add(p.Port, "Link to %s: changing this may cut it off", other.title())
+			add(p.Port, "Link to %s: change may cut it off", other.title())
 		}
 		moved := was.Mode != p.Mode || was.VLAN != p.VLAN
 		switch {
 		case was.Enabled && !p.Enabled && devices > 0:
 			add(p.Port, "%s will lose connection", plural(devices, "device"))
 		case moved && p.Enabled && devices > 0 && other == nil:
-			add(p.Port, "%s will drop briefly and get a new address", plural(devices, "device"))
+			add(p.Port, "%s will drop briefly and get new address", plural(devices, "device"))
 		case moved && p.Enabled:
-			add(p.Port, "This port will drop for about 3 seconds")
+			add(p.Port, "Port drops for about 3 s")
 		}
 		if was.Mode != p.Mode && p.Mode == desired.Trunk {
 			add(p.Port, "Carries all VLANs tagged")
 		}
 		if t.Layout != vlans.Unknown && gone(t, p) {
-			add(p.Port, "VLAN %d is not on the router", p.VLAN)
+			add(p.Port, "VLAN %d not on router", p.VLAN)
 		}
 	}
 	if cfg.Mirror != nil {
-		add(cfg.Mirror.Dest, "S%s", mirrorNote(cfg, t)[1:])
+		add(cfg.Mirror.Dest, "M%s", mirrorNote(cfg, t)[1:])
 	}
 	return out
 }

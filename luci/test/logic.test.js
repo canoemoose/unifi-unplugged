@@ -39,12 +39,14 @@ test('sizes, times and speeds', () => {
 	assert.equal(L.ago(7203), '2h ago');
 	assert.match(L.ago(-1), /not since/);
 	for (const [p, long, short] of [[{ up: true, speed: 1000, full_duplex: true }, '1 Gbit/s', '1G'], [{ up: true, speed: 100, full_duplex: false }, '100 Mbit/s, half duplex', '100M'],
-		[{ up: true, speed: 2500, full_duplex: true }, '2.5 Gbit/s', '2.5G'], [{ up: false, speed: 1000 }, 'No link', '-'], [{ up: true, speed: 0 }, 'Link up', 'Up']]) {
+		[{ up: true, speed: 2500, full_duplex: true }, '2.5 Gbit/s', '2.5G'], [{ up: false, speed: 1000 }, 'Link down', '-'], [{ up: true, speed: 0 }, 'Link up', 'Up']]) {
 		assert.equal(L.speedText(p), long);
 		assert.equal(L.speedText(p, true), short);
 	}
-	assert.equal(L.sentence('port 2 is wrong'), 'Port 2 is wrong.');
+	assert.equal(L.sentence('port 2 is wrong'), 'Port 2 is wrong');
 	assert.equal(L.sentence('really?'), 'Really?');
+	assert.equal(L.sentence('port 2 is wrong. Retry'), 'Port 2 is wrong. Retry.');
+	assert.equal(L.sentence('port 2 on 192.0.2.1'), 'Port 2 on 192.0.2.1');
 	assert.equal(L.sentence(undefined), '');
 });
 
@@ -79,7 +81,7 @@ test('VLANs of a port', () => {
 	assert.equal(L.vlanLabel(n, 40), 'VLAN 40');
 	assert.equal(L.networkLabel({ vlan: 5, name: '' }), 'VLAN 5');
 	same(L.vlanChoices(n, 20).map(c => c.vlan), [1, 20, 30]);
-	assert.equal(L.vlanChoices(n, 40)[3].text, 'VLAN 40 (not on the router)');
+	assert.equal(L.vlanChoices(n, 40)[3].text, 'VLAN 40 (not on router)');
 	assert.equal(L.portSummary(v.config.ports[0], n), 'TRUNK \u00b7 all VLANs');
 	assert.equal(L.portSummary(v.config.ports[2], n), 'ACCESS \u00b7 lighting \u00b7 VLAN 30 \u00b7 isolated');
 	assert.match(L.portSummary(v.config.ports[3], n), /^OFF/);
@@ -102,7 +104,7 @@ test('what is plugged in', () => {
 
 test('the state of a switch', () => {
 	const s = o => ({ online: true, state: 'in sync', ...o });
-	for (const [o, down, want] of [[{}, '', 'Online'], [{}, 'x', 'Not known'], [{ online: false }, '', 'Offline'], [{ online: false, rebooting: true }, '', 'Offline'],
+	for (const [o, down, want] of [[{}, '', 'Online'], [{}, 'x', 'Unknown'], [{ online: false }, '', 'Offline'], [{ online: false, rebooting: true }, '', 'Offline'],
 		[{ rebooting: true }, '', 'Restarting...'], [{ state: 'sending' }, '', 'Sending...'], [{ state: 'adopting' }, '', 'Adopting...'], [{ state: 'provisioning' }, '', 'Adopting...'],
 		[{ state: 'failed' }, '', 'Not confirmed'], [{ state: 'other key' }, '', 'Other controller'], [{ state: 'waiting' }, '', 'Waiting for adoption']])
 		assert.equal(L.pill(s(o), down).text, want);
@@ -135,16 +137,16 @@ test('the bar', () => {
 			Object.assign(v.staged, staged);
 		return v;
 	};
-	assert.match(L.bar(change('staged', { change: 'sent' })).text, /^Sent\. Waiting/);
+	assert.match(L.bar(change('staged', { change: 'sent' })).text, /^Sent, awaiting/);
 	b = L.bar(change('staged', { change: 'dropped' }));
-	assert.ok(/nothing was saved/.test(b.text) && b.apply === 'Try again');
+	assert.ok(/^Not applied/.test(b.text) && b.apply === 'Try again');
 	b = L.bar(change('staged', { online: false }));
 	assert.ok(b.offline && !b.apply && b.discard);
 	b = L.bar(change('staged', {}, { moved: true }));
 	assert.ok(!b.apply && b.discard);
 	assert.equal(L.bar(change('new', { change: 'applied' }), false), null, 'an old success is announced again');
 	assert.equal(L.bar(change('new', { change: 'applied' }), true).kind, 'good');
-	const v = change('new', { warnings: ['the last change was dropped and nothing was saved: x', 'port 2 uses VLAN 20'] });
+	const v = change('new', { warnings: ['last change dropped, nothing saved: x', 'port 2 uses VLAN 20'] });
 	same(L.otherWarnings(v), ['port 2 uses VLAN 20']);
 });
 
@@ -157,7 +159,7 @@ test('edits that are not applied', () => {
 test('locked ports', () => {
 	const v = view('staged');
 	same([L.portLock(v, 1).all, L.portLock(v, 1).name, L.portLock(v, 2).all], [true, false, false]);
-	assert.match(L.portLock(v, 1).why, /Management port/);
+	assert.match(L.portLock(v, 1).why, /Uplink/);
 	same([L.portLock(view('blocked'), 2).all, L.portLock(view('blocked'), 2).name], [true, false]);
 	assert.equal(L.portLock(view('mixed'), 2).all, false);
 	assert.equal(L.portLock(view('sending'), 2).name, true);
@@ -172,7 +174,7 @@ test('where VLANs are set up', () => {
 	assert.ok(L.vlanPlace('luci', false).link);
 	assert.ok(!L.vlanPlace('luci', true).link, 'LuCI\'s Interfaces page must never be linked on GL firmware');
 	const p = view('blocked').vlans.problems[0];
-	assert.match(L.problemText(p, L.vlanPlace('gl', true)), /cannot be changed.*Ethernet Port\.$/);
+	assert.match(L.problemText(p, L.vlanPlace('gl', true)), /Port config locked.*Ethernet Port\.$/);
 	assert.match(L.problemText(p, L.vlanPlace('luci', false)), /Devices\.$/);
 	assert.ok(L.layoutNote(true, 'bridge-vlan') && !L.layoutNote(true, 'gl') && !L.layoutNote(false, 'bridge-vlan'));
 });
@@ -181,11 +183,11 @@ test('the clock', () => {
 	assert.equal(L.clockBanner({ state: 'unset', time: 1000 }, 1060), '');
 	assert.equal(L.clockBanner({ state: 'ntp', time: 1000 }, 9999), '');
 	assert.equal(L.clockBanner(null, 9999), '');
-	assert.match(L.clockBanner({ state: 'unset', time: 1000 }, 9999), /this device says/);
-	assert.match(L.clockText('ntp'), /internet/);
+	assert.match(L.clockBanner({ state: 'unset', time: 1000 }, 9999), /this device:/);
+	assert.match(L.clockText('ntp'), /NTP/);
 	assert.match(L.clockText('unset'), /Not set/);
 });
 
 test('the confirm text is the daemon\'s, without its first words', () => {
-	assert.match(L.confirmText(reply('needs-confirm').error), /^Port 5 leads to the switch Flex-B.*undo\.$/);
+	assert.match(L.confirmText(reply('needs-confirm').error), /^Port 5 links to Flex-B.*rollback\.$/);
 });

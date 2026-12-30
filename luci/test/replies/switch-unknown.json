@@ -167,7 +167,7 @@
     "problems": [
       {
         "code": "unknown",
-        "text": "the router's VLANs could not be worked out: there is no network called \"lan\""
+        "text": "router VLAN config not understood: no network called \"lan\""
       }
     ]
   }

@@ -52,11 +52,11 @@ const (
 )
 
 var (
-	ErrUnknown   = errors.New("no such switch has checked in")
-	ErrModel     = errors.New("this model is not supported")
+	ErrUnknown   = errors.New("switch not seen")
+	ErrModel     = errors.New("model not supported")
 	ErrAdopted   = errors.New("already adopted")
-	ErrOtherKey  = errors.New("it uses a key this controller does not have: factory-reset it first")
-	ErrOnline    = errors.New("switch is online: it would need a factory reset to be adopted again")
+	ErrOtherKey  = errors.New("managed by another controller. Factory reset first.")
+	ErrOnline    = errors.New("switch is online, and would need factory reset before re-adoption")
 	ErrNoRecords = errors.New("not adopted here, nothing to forget")
 )
 
@@ -221,7 +221,7 @@ func (c *Controller) startAdoption(d *device) error {
 	if err == nil {
 		d.edits = nil
 		if d.pending != nil {
-			c.drop(d, "the switch was factory-reset")
+			c.drop(d, "switch was factory reset")
 		}
 		c.cfg.Log.Info("adopting", "mac", d.MAC, "model", d.Model)
 	}
@@ -411,7 +411,7 @@ func (c *Controller) onOwnKey(d *device, b informBody, x informExtras, key strin
 		}
 		d.failed = true
 		if d.change == ChangeSent {
-			d.change, d.changeNote = ChangeFailed, "the switch did not confirm the last change: apply it again to retry"
+			d.change, d.changeNote = ChangeFailed, "switch did not confirm last change. Apply again to retry."
 		}
 		return c.idleReply(d)
 	}
@@ -487,7 +487,7 @@ func (c *Controller) Forget(mac string, force bool) error {
 	// The record goes last, so that if this stops half way the switch is still
 	// listed and can be forgotten again, with no old settings left behind.
 	if err := errors.Join(c.cfg.Snapshots.Delete(mac), c.cfg.Desired.Delete(mac)); err != nil {
-		return fmt.Errorf("deleting its settings: %w", err)
+		return fmt.Errorf("deleting config: %w", err)
 	}
 	d.want, d.wantErr, d.pending, d.edits, d.name = nil, nil, nil, nil, ""
 	delete(c.devices, mac)

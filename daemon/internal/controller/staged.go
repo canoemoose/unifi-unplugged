@@ -10,9 +10,9 @@ import (
 )
 
 var (
-	ErrMoved   = errors.New("the saved settings have changed since these edits were begun: discard them and start again")
-	ErrNothing = errors.New("there is nothing to apply")
-	ErrHasOwn  = errors.New("this switch has saved settings, which it will get back")
+	ErrMoved   = errors.New("config changed since edits began. Discard and redo.")
+	ErrNothing = errors.New("nothing to apply")
+	ErrHasOwn  = errors.New("switch has saved config, restored on adoption")
 )
 
 // stagedEdits are changes nobody has applied yet. They are only in memory, one
@@ -69,12 +69,12 @@ func (c *Controller) Stage(mac string, e Edit) error {
 		return err
 	}
 	if d.edits == nil && d.wantErr != nil {
-		return fmt.Errorf("the saved settings cannot be used: %w", d.wantErr)
+		return fmt.Errorf("saved config unusable: %w", d.wantErr)
 	}
 	cfg := d.staged().Clone()
 	if e.Port != 0 || e.Mirror == nil {
 		if e.Port < 1 || e.Port > desired.Ports {
-			return fmt.Errorf("port %d is not one of 1 to %d", e.Port, desired.Ports)
+			return fmt.Errorf("port %d out of range (1 to %d)", e.Port, desired.Ports)
 		}
 		p := &cfg.Ports[e.Port-1]
 		if e.Name != nil {
@@ -223,7 +223,7 @@ func (c *Controller) SetLED(mac string, on bool) error {
 		return err
 	}
 	if d.wantErr != nil {
-		return fmt.Errorf("the saved settings cannot be used: %w", d.wantErr)
+		return fmt.Errorf("saved config unusable: %w", d.wantErr)
 	}
 	cfg := d.current().Clone()
 	cfg.LED = on
@@ -282,9 +282,9 @@ func (c *Controller) AdoptAs(mac, name, copyFrom string) error {
 		from, err := c.stored(copyFrom)
 		switch {
 		case err != nil:
-			return fmt.Errorf("the switch to copy: %w", err)
+			return fmt.Errorf("source switch: %w", err)
 		case from.wantErr != nil:
-			return fmt.Errorf("the switch to copy: %w", from.wantErr)
+			return fmt.Errorf("source switch: %w", from.wantErr)
 		case d.want != nil || d.wantErr != nil:
 			return ErrHasOwn
 		}
@@ -295,13 +295,13 @@ func (c *Controller) AdoptAs(mac, name, copyFrom string) error {
 	// shown as having them.
 	if copied != nil {
 		if err := c.cfg.Desired.Save(mac, *copied); err != nil {
-			return fmt.Errorf("saving its settings: %w", err)
+			return fmt.Errorf("saving config: %w", err)
 		}
 		d.want = copied
 	}
 	if name != "" {
 		if err := c.rename(d, name); err != nil {
-			return fmt.Errorf("saving its name: %w", err)
+			return fmt.Errorf("saving name: %w", err)
 		}
 	}
 	return c.startAdoption(d)
@@ -370,7 +370,7 @@ func (c *Controller) readUptime(d *device, up *seconds) {
 // SaveSnapshot keeps the saved config under a name.
 func (c *Controller) SaveSnapshot(mac, name string) error {
 	if name == "" {
-		return errors.New("the snapshot needs a name")
+		return errors.New("snapshot name missing")
 	}
 	if err := desired.CheckName(name); err != nil {
 		return err
@@ -382,7 +382,7 @@ func (c *Controller) SaveSnapshot(mac, name string) error {
 		return err
 	}
 	if d.wantErr != nil {
-		return fmt.Errorf("the saved settings cannot be used: %w", d.wantErr)
+		return fmt.Errorf("saved config unusable: %w", d.wantErr)
 	}
 	return c.cfg.Snapshots.Add(d.MAC, snapshot.Note{Reason: "taken by hand", Name: name, ClockUnset: !c.clockSet()}, d.current())
 }

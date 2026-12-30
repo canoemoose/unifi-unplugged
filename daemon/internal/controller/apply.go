@@ -25,10 +25,10 @@ const (
 )
 
 var (
-	ErrOffline = errors.New("the switch is offline (no check-in for 30 seconds), so nothing was changed")
-	ErrBusy    = errors.New("another change is waiting to be sent: try again in a few seconds")
-	ErrNoPorts = errors.New("the switch has not reported its ports yet: try again in about 10 seconds")
-	ErrConfirm = errors.New("this needs confirming")
+	ErrOffline = errors.New("switch offline (no check-in for 30 s), nothing changed")
+	ErrBusy    = errors.New("another change is pending. Retry in 10 s.")
+	ErrNoPorts = errors.New("switch has not reported its ports yet. Retry in 10 s.")
+	ErrConfirm = errors.New("confirmation needed")
 )
 
 // Change is how far the last apply got.
@@ -162,7 +162,7 @@ func (c *Controller) checkChange(d *device, cfg desired.Config, confirm bool) er
 		}
 		for _, other := range slices.Sorted(maps.Keys(c.devices)) {
 			if o := c.devices[other]; o != d && o.stored && p.sees(other) {
-				return fmt.Errorf("%w: port %d leads to the switch %s (%s), and this could cut it off. There is no automatic undo", ErrConfirm, p.Idx, o.title(), other)
+				return fmt.Errorf("%w: port %d links to %s (%s). Change could cut it off, with no automatic rollback.", ErrConfirm, p.Idx, o.title(), other)
 			}
 		}
 	}
@@ -215,7 +215,7 @@ func (c *Controller) apply(mac string, cfg desired.Config, confirm bool, reason 
 
 	var notes []string
 	if m := cfg.Mirror; m != nil {
-		notes = append(notes, fmt.Sprintf("port %d gets a copy of port %d, but it is %s", m.Dest, m.Source, mirrorNote(cfg, c.vlans())))
+		notes = append(notes, fmt.Sprintf("port %d: %s", m.Dest, mirrorNote(cfg, c.vlans())))
 	}
 	return notes, nil
 }
@@ -249,14 +249,14 @@ func (c *Controller) checkHeld(d *device, p pendingChange) error {
 
 // drop gives up on a change that has not been saved. Call with mu held.
 func (c *Controller) drop(d *device, why string) {
-	d.pending, d.change, d.changeNote = nil, ChangeDropped, "the last change was dropped and nothing was saved: "+why
+	d.pending, d.change, d.changeNote = nil, ChangeDropped, "last change dropped, nothing saved: "+why
 	c.cfg.Log.Warn("change dropped", "mac", d.MAC, "why", why)
 }
 
 // dropLate drops a change that has waited too long. Call with mu held.
 func (c *Controller) dropLate(d *device) {
 	if d.pending != nil && c.cfg.Now().After(d.pending.deadline) {
-		c.drop(d, "the switch did not check in within 30 seconds")
+		c.drop(d, "no check-in from switch within 30 s")
 	}
 }
 
@@ -280,11 +280,11 @@ func (c *Controller) takePending(d *device) {
 		} else if d.wantErr != nil {
 			c.cfg.Log.Warn("no snapshot: the old config could not be read", "mac", d.MAC, "err", d.wantErr)
 		} else if err := c.cfg.Snapshots.Add(d.MAC, snapshot.Note{Reason: p.reason, ClockUnset: !c.clockSet()}, d.current()); err != nil {
-			c.drop(d, "the snapshot could not be saved: "+err.Error())
+			c.drop(d, "snapshot not saved: "+err.Error())
 			return
 		}
 		if err := c.cfg.Desired.Save(d.MAC, p.config); err != nil {
-			c.drop(d, "it could not be saved: "+err.Error())
+			c.drop(d, "config not saved: "+err.Error())
 			return
 		}
 		cfg := p.config
@@ -422,10 +422,10 @@ func (c *Controller) warnings(d *device) []string {
 		out = append(out, d.changeNote)
 	}
 	if d.wantErr != nil {
-		out = append(out, "the saved settings cannot be used, so the switch is left as it is: "+d.wantErr.Error())
+		out = append(out, "saved config unusable, switch left as is: "+d.wantErr.Error())
 	}
 	if !d.reboot.sent.IsZero() && !c.rebooting(d) {
-		out = append(out, "the switch was told to restart, but it does not seem to have done so")
+		out = append(out, "reboot command sent, but switch does not seem to have restarted")
 	}
 	if d.want == nil || !d.Adopted || d.reset {
 		return out
@@ -433,12 +433,12 @@ func (c *Controller) warnings(d *device) []string {
 	if t := c.vlans(); t.Layout != vlans.Unknown {
 		for _, p := range d.want.Ports {
 			if p.Port != d.mgmtPort() && gone(t, p) {
-				out = append(out, fmt.Sprintf("port %d uses VLAN %d, which is no longer on the router: the switch keeps it until you change it", p.Port, p.VLAN))
+				out = append(out, fmt.Sprintf("port %d uses VLAN %d, no longer on router. Switch keeps it until changed.", p.Port, p.VLAN))
 			}
 		}
 	}
 	if err := d.want.CheckManagement(d.mgmtPort()); err != nil {
-		out = append(out, "some saved settings are not used: "+err.Error())
+		out = append(out, "some saved config not used: "+err.Error())
 	}
 	if !d.inSync || d.portsStale {
 		return out // the report is from before the last config
@@ -449,7 +449,7 @@ func (c *Controller) warnings(d *device) []string {
 		}
 		want := d.want.Ports[p.Idx-1].Enabled || p.Idx == d.mgmtPort()
 		if *p.Enable != want {
-			out = append(out, fmt.Sprintf("port %d should be %s, but the switch says it is %s", p.Idx, onOff(want), onOff(*p.Enable)))
+			out = append(out, fmt.Sprintf("port %d should be %s, but switch reports %s", p.Idx, onOff(want), onOff(*p.Enable)))
 		}
 	}
 	return out

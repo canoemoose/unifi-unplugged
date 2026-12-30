@@ -14,11 +14,11 @@ function drawSwitches(A) {
 			g.waiting.map(function (s) { return drawWaiting(A, s); })),
 		g.adopted.length > 0 && h('div', { key: 'cards', class: 'upg-cards' }, g.adopted.map(function (s) { return drawCard(A, s, d.networks); })),
 		g.adopted.length > 0 && h('div', { key: 'legend' }, legend(d.networks),
-			h('p', { class: 'upg-weak' }, 'T = trunk (VLAN 1 untagged, all others tagged). Dashed = no link.')),
+			h('p', { class: 'upg-weak' }, 'T = trunk, dashed = link down')),
 		!d.switches.length && h('section', { key: 'none', class: 'upg-card' },
 			h('h3', null, 'No switches yet'),
-			h('p', null, 'Plug a factory-reset USW-Flex-Mini into the router\u2019s LAN port. It shows up here within about a minute.'),
-			h('p', { class: 'upg-weak' }, 'To reset one, hold its pin-hole button for 10 seconds.'))
+			h('p', null, 'Connect factory-default USW-Flex-Mini to LAN port. Discovery takes up to 1 min.'),
+			h('p', { class: 'upg-weak' }, 'Factory reset: hold reset button for 10 s'))
 	];
 }
 
@@ -35,8 +35,8 @@ function drawWaiting(A, s) {
 		h('div', { class: 'upg-grow' },
 			h('b', null, s.name), !s.online && status(pill(s, A.down)),
 			h('div', { class: 'upg-weak' }, [s.mac, s.ip, s.firmware && 'firmware ' + s.firmware].filter(Boolean).join(' \u00b7 ')),
-			other && h('div', { class: 'upg-weak' }, 'It belongs to another controller. Factory-reset it to adopt it here.'),
-			s.has_saved && h('div', { class: 'upg-weak' }, 'It was reset. Its settings are saved here, and it gets them back.')),
+			other && h('div', { class: 'upg-weak' }, 'Managed by another controller. Factory reset to adopt.'),
+			s.has_saved && h('div', { class: 'upg-weak' }, 'Factory default. Saved config restored on adoption.')),
 		h('div', { class: 'upg-buttons' },
 			s.has_saved && button('Forget...', function () { A.set({ dialog: { kind: 'forget', mac: s.mac, name: s.name } }); }),
 			!other && button(busy ? 'Adopting...' : 'Adopt...', function () {
@@ -50,8 +50,7 @@ function drawCard(A, s, networks) {
 		h('div', { class: 'upg-title' }, nameField(A, s, 'h3'), status(pill(s, A.down))),
 		s.ports.length > 0 && h('div', { class: 'upg-panel' }, s.ports.map(function (p) { return tile(p, networks); })),
 		h('p', { class: 'upg-weak' }, switchLine(s, A.down)),
-		h('p', { class: 'upg-weak' }, !s.online ? 'Its settings are kept here.' :
-			plural(s.ports.filter(function (p) { return p.up; }).length, 'link') + ' up \u00b7 ' + plural(s.devices, 'device')),
+		s.online && h('p', { class: 'upg-weak' }, plural(s.ports.filter(function (p) { return p.up; }).length, 'link') + ' up \u00b7 ' + plural(s.devices, 'device')),
 		s.staged > 0 && h('p', { class: 'upg-amber' }, plural(s.staged, 'unsaved change')),
 		warnings.map(function (w, i) { return h('p', { key: 'w' + i, class: 'upg-amber' }, sentence(w)); }),
 		h('div', { class: 'upg-buttons' },
@@ -73,7 +72,7 @@ function nameField(A, s, size) {
 	var key = 'name ' + s.mac;
 	return h('span', { class: 'upg-name upg-name-' + size },
 		nameText(A, {
-			key: key, label: 'Name of this switch', max: 32, value: key in A.draft ? A.draft[key] : s.name, disabled: A.down,
+			key: key, label: 'Switch name', max: 32, value: key in A.draft ? A.draft[key] : s.name, disabled: A.down,
 			save: function (text) {
 				A.draft[key] = text;
 				A.act(key, 'rename', { mac: s.mac, name: text }, { done: function () {
@@ -92,7 +91,7 @@ function locateButton(A, s) {
 	var key = 'locate ' + s.mac, busy = A.busy[key];
 	return button(locateLabel(s, busy), function () {
 		A.act(key, 'locate', { mac: s.mac, on: !s.locating });
-	}, { disabled: busy || s.locate_pending || !s.online || isSettling(s) || A.down, title: 'Flashes the light on the switch for 2 minutes', pressed: String(!!s.locating) });
+	}, { disabled: busy || s.locate_pending || !s.online || isSettling(s) || A.down, title: 'Flash LED for 2 min', pressed: String(!!s.locating) });
 }
 
 function drawAdopt(A, d) {
@@ -108,16 +107,16 @@ function drawAdopt(A, d) {
 				type: 'text', class: 'upg-in', maxlength: 32, placeholder: s.name, value: d.name, autocomplete: 'off',
 				oninput: function (ev) { d.name = ev.target.value; }
 			})),
-			s.has_saved ? h('p', { key: 'saved' }, 'This switch was here before. It gets its saved settings back.') :
-				h('fieldset', { key: 'start' }, h('legend', null, 'Starting settings'),
+			s.has_saved ? h('p', { key: 'saved' }, 'Saved config found, restored on adoption') :
+				h('fieldset', { key: 'start' }, h('legend', null, 'Initial config'),
 					h('label', { class: 'upg-check' }, h('input', { type: 'radio', name: 'upg-start', checked: !d.copy, onchange: from('') }),
-						h('span', null, 'Every port a trunk', h('small', null, 'As from the factory: ' + TRUNK + '.'))),
+						h('span', null, 'Default: all ports trunk', h('small', null, TRUNK))),
 					others.length > 0 && h('label', { class: 'upg-check' },
 						h('input', { type: 'radio', name: 'upg-start', checked: !!d.copy, onchange: from((others[0] || {}).mac) }),
-						h('span', null, 'The same as another switch')),
+						h('span', null, 'Copy from another switch')),
 					d.copy && choice({ label: 'Switch to copy', value: d.copy, save: function (mac) { from(mac)(); },
 						options: others.map(function (o) { return { value: o.mac, text: o.name }; }) })),
-			h('p', { class: 'upg-weak' }, 'This router gives the switch a key of its own. It takes about 30 seconds.')
+			h('p', { class: 'upg-weak' }, 'Takes about 30 s')
 		],
 		go: function () {
 			var name = d.name.trim();

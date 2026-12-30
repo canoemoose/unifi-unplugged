@@ -11,7 +11,7 @@ local methods = {
 local M = {}
 for _, method in ipairs(methods) do
 	M[method] = function(args)
-		return ubus.call("@ID@", method, args) or { error = "the switch controller is not answering", down = true }
+		return ubus.call("@ID@", method, args) or { error = "controller not responding", down = true }
 	end
 end
 return M

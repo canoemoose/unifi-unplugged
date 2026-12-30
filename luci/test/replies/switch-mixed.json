@@ -189,7 +189,7 @@
     "problems": [
       {
         "code": "mixed",
-        "text": "the router's VLANs are set up in two different ways on the same port, so VLAN 10 will not work: use only one of them"
+        "text": "router port mixes two VLAN layouts, so VLAN 10 will not work. Use only one layout."
       }
     ]
   }

@@ -59,12 +59,12 @@ func (c *Controller) checkVLANs(d *device, cfg desired.Config, confirm bool) err
 	}
 	t := c.cfg.VLANs.Table()
 	if p := t.Blocked(); p != nil {
-		return fmt.Errorf("no port was changed: %s", p.Text)
+		return fmt.Errorf("ports not changed: %s", p.Text)
 	}
 	for i, p := range cfg.Ports {
 		was := now.Ports[i]
 		if t.Layout != vlans.Unknown && gone(t, p) && (was.Mode != p.Mode || was.VLAN != p.VLAN) {
-			return fmt.Errorf("port %d: the router has no VLAN %d on the port to the switches", p.Port, p.VLAN)
+			return fmt.Errorf("port %d: VLAN %d not on router", p.Port, p.VLAN)
 		}
 	}
 	if p := t.Unsure(); p != nil && !confirm {
@@ -94,7 +94,7 @@ func (c *Controller) SetClock(t time.Time) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.cfg.Clock == nil {
-		return errors.New("the clock cannot be set here")
+		return errors.New("clock cannot be set here")
 	}
 	if err := c.cfg.Clock.Set(t); err != nil {
 		return err
@@ -255,7 +255,7 @@ func (c *Controller) SetLogLevel(level string) error {
 	levels := map[string]slog.Level{"debug": slog.LevelDebug, "info": slog.LevelInfo, "warn": slog.LevelWarn, "error": slog.LevelError}
 	l, ok := levels[level]
 	if !ok || c.cfg.LogLevel == nil {
-		return fmt.Errorf("the log level must be one of %s", strings.Join(slices.Sorted(maps.Keys(levels)), ", "))
+		return fmt.Errorf("log level must be one of %s", strings.Join(slices.Sorted(maps.Keys(levels)), ", "))
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

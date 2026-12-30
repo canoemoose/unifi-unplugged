@@ -141,7 +141,7 @@ func TestReload(t *testing.T) {
 			t.Fatalf("a bad edit: the switch got %s", r)
 		}
 	}
-	b.wantWarning("cannot be used")
+	b.wantWarning("unusable")
 	b.edit("option mode 'acces'", "option mode 'access'")
 	b.reload(true)
 	b.settle(f)
@@ -313,7 +313,7 @@ func TestSwitchGoesQuietAfterApply(t *testing.T) {
 				t.Errorf("the switch came back and got %s", r)
 			}
 			b.wantChange(ChangeDropped)
-			b.wantWarning("nothing was saved")
+			b.wantWarning("nothing saved")
 			b.settle(f)
 			if f.Port(2).PVID != 20 {
 				t.Errorf("port 2 is on %d", f.Port(2).PVID)
@@ -380,7 +380,7 @@ func TestUnusableSavedConfigLeavesTheSwitchAlone(t *testing.T) {
 			t.Fatalf("got %s", r)
 		}
 	}
-	b.wantWarning("cannot be used")
+	b.wantWarning("unusable")
 	if _, _, err := b.Wanted(mac1); err == nil {
 		t.Error("the damage was hidden")
 	}
@@ -460,7 +460,7 @@ func TestUplinkMovesOntoAConfiguredPort(t *testing.T) {
 	f.Uplink = 3 // between the apply and the check-in
 	b.checkIn(f)
 	b.wantChange(ChangeDropped)
-	b.wantWarning("link to the router")
+	b.wantWarning("uplink to router")
 
 	f.Uplink = 4
 	f.Reset() // so it could be adopted there, on a port saved as VLAN 20
@@ -518,7 +518,7 @@ func TestNeverConfirmed(t *testing.T) {
 	}
 	b.want(mac1, Failed)
 	b.wantChange(ChangeFailed)
-	b.wantWarning("apply it again")
+	b.wantWarning("Apply again")
 
 	f.KeepCfg = false
 	snaps, _ := b.Snapshots(mac1)
@@ -541,7 +541,7 @@ func TestWarnsWhenAPortIsNotAsAsked(t *testing.T) {
 	d := b.devices[mac1]
 	on := true
 	d.ports[2].Enable = &on
-	b.wantWarning("port 3 should be off, but the switch says it is on")
+	b.wantWarning("port 3 should be off, but switch reports on")
 }
 
 func TestSnapshots(t *testing.T) {

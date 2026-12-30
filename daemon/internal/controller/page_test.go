@@ -92,13 +92,13 @@ func TestVLANChecks(t *testing.T) {
 	b.apply(access(2, 20))
 	b.settle(f)
 
-	if _, err := b.Apply(mac1, access(2, 40), true); err == nil || !strings.Contains(err.Error(), "no VLAN 40") {
+	if _, err := b.Apply(mac1, access(2, 40), true); err == nil || !strings.Contains(err.Error(), "VLAN 40 not on router") {
 		t.Errorf("a VLAN the router does not have: %v", err)
 	}
 
 	// VLAN 20 goes from the router.
 	v.t = routerHas(30).t
-	b.wantWarning("port 2 uses VLAN 20, which is no longer on the router")
+	b.wantWarning("port 2 uses VLAN 20, no longer on router")
 	other := access(2, 20)
 	other.Ports[2].Mode, other.Ports[2].VLAN = desired.Access, 30
 	b.apply(other)
@@ -106,7 +106,7 @@ func TestVLANChecks(t *testing.T) {
 	if f.Port(2).PVID != 20 || f.Port(3).PVID != 30 {
 		t.Error("another port could not be changed, or the switch lost its config")
 	}
-	b.wantWarning("no longer on the router")
+	b.wantWarning("no longer on router")
 
 	for _, code := range []vlans.Code{vlans.UntaggedOther, vlans.NoUntagged, vlans.Tagged1} {
 		v.t = routerHas(20, 30).t
@@ -204,7 +204,7 @@ func TestStaging(t *testing.T) {
 		t.Error("staging alone wrote to flash")
 	}
 	v := b.view()
-	want := "2:Port 2: named \"FOH\"\n2:Port 2: from trunk to access on show (VLAN 20)\n4:Port 4: turned off\n5:Port 5: gets a copy of port 2"
+	want := "2:Port 2: named \"FOH\"\n2:Port 2: from trunk to access on show (VLAN 20)\n4:Port 4: turned off\n5:Port 5: mirrors port 2"
 	if v.Staged == nil || text(v.Staged.Changes) != want || v.Switch.Staged != 4 {
 		t.Errorf("%d changes, want 4:\n%+v\nwant\n%s", v.Switch.Staged, v.Staged, want)
 	}
@@ -427,15 +427,15 @@ func TestCautions(t *testing.T) {
 		edits []Edit
 		want  string
 	}{
-		"VLAN with devices":  {[]Edit{onVLAN(2, 30)}, "2:2 devices will drop briefly and get a new address"},
-		"nothing there":      {[]Edit{onVLAN(3, 30)}, "3:This port will drop for about 3 seconds"},
+		"VLAN with devices":  {[]Edit{onVLAN(2, 30)}, "2:2 devices will drop briefly and get new address"},
+		"nothing there":      {[]Edit{onVLAN(3, 30)}, "3:Port drops for about 3 s"},
 		"off":                {[]Edit{{Port: 4, Enabled: ptr(false)}}, "4:1 device will lose connection"},
-		"new trunk":          {[]Edit{{Port: 2, Mode: ptr(desired.Trunk)}}, "2:2 devices will drop briefly and get a new address\n2:Carries all VLANs tagged"},
-		"link to a switch":   {[]Edit{onVLAN(5, 20)}, "5:Link to Flex-B: changing this may cut it off\n5:This port will drop for about 3 seconds"},
-		"mirror, access":     {[]Edit{{Mirror: &desired.Mirror{Source: 1, Dest: 2}}}, "2:Still on the network: whatever is plugged in here can reach show (VLAN 20)"},
-		"mirror, trunk":      {[]Edit{{Mirror: &desired.Mirror{Source: 1, Dest: 3}}}, "3:Still on the network: whatever is plugged in here can reach every VLAN"},
+		"new trunk":          {[]Edit{{Port: 2, Mode: ptr(desired.Trunk)}}, "2:2 devices will drop briefly and get new address\n2:Carries all VLANs tagged"},
+		"link to a switch":   {[]Edit{onVLAN(5, 20)}, "5:Link to Flex-B: change may cut it off\n5:Port drops for about 3 s"},
+		"mirror, access":     {[]Edit{{Mirror: &desired.Mirror{Source: 1, Dest: 2}}}, "2:Mirror destination still has access to show (VLAN 20)"},
+		"mirror, trunk":      {[]Edit{{Mirror: &desired.Mirror{Source: 1, Dest: 3}}}, "3:Mirror destination still has access to all VLANs"},
 		"a name is harmless": {[]Edit{{Port: 5, Name: ptr("x")}}, ""},
-		"no such VLAN":       {[]Edit{onVLAN(3, 40)}, "3:This port will drop for about 3 seconds\n3:VLAN 40 is not on the router"},
+		"no such VLAN":       {[]Edit{onVLAN(3, 40)}, "3:Port drops for about 3 s\n3:VLAN 40 not on router"},
 	} {
 		for _, e := range tc.edits {
 			b.ok(b.Stage(mac1, e))

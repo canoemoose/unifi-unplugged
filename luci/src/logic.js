@@ -43,7 +43,7 @@ function tidy(method, r) {
 	if ((r === 0 || Array.isArray(r) && !r.length) && READS.indexOf(method) < 0)
 		return {};
 	if (!r || typeof r !== 'object' || Array.isArray(r))
-		return { error: 'the switch controller is not answering', down: true };
+		return { error: 'controller not responding', down: true };
 	if (r.error)
 		return r;
 	if (method === 'status') {
@@ -100,7 +100,7 @@ function sentence(s) {
 	if (!s)
 		return '';
 	s = s.charAt(0).toUpperCase() + s.slice(1);
-	return /[.!?]$/.test(s) ? s : s + '.';
+	return /\. [A-Z]/.test(s) && !/[.!?]$/.test(s) ? s + '.' : s;
 }
 
 function size(bytes) {
@@ -125,13 +125,13 @@ function duration(seconds) {
 
 function ago(seconds) {
 	if (seconds < 0)
-		return 'not since the router started';
+		return 'not since router boot';
 	return seconds < 1 ? 'just now' : duration(seconds) + ' ago';
 }
 
 function speedText(p, short) {
 	if (!p.up)
-		return short ? '-' : 'No link';
+		return short ? '-' : 'Link down';
 	if (!p.speed)
 		return short ? 'Up' : 'Link up';
 	var g = p.speed >= 1000, n = g ? p.speed / 1000 : p.speed;
@@ -223,7 +223,7 @@ function overviewLine(switches) {
 // answering, and then nothing is known.
 function pill(s, down) {
 	if (down)
-		return { kind: 'off', text: 'Not known' };
+		return { kind: 'off', text: 'Unknown' };
 	if (s.state === 'other key')
 		return { kind: 'bad', text: 'Other controller' };
 	if (!s.online)
@@ -316,7 +316,7 @@ function portLock(view, port) {
 	if (isSending(view.switch) || isSettling(view.switch))
 		return { name: true, all: true, why: '' };
 	if (port === view.switch.mgmt_port)
-		return { name: false, all: true, why: 'Management port: its mode and VLAN follow the router\u2019s LAN port.' };
+		return { name: false, all: true, why: 'Uplink: locked to trunk' };
 	return { name: false, all: view.vlans.problems.some(function (p) { return p.blocks; }), why: '' };
 }
 
@@ -325,7 +325,7 @@ function portLock(view, port) {
 function vlanChoices(networks, current) {
 	var out = networks.map(function (n) { return { vlan: n.vlan, text: networkLabel(n) }; });
 	if (current && !findNetwork(networks, current))
-		out.push({ vlan: current, text: 'VLAN ' + current + ' (not on the router)' });
+		out.push({ vlan: current, text: 'VLAN ' + current + ' (not on router)' });
 	return out;
 }
 
@@ -346,26 +346,26 @@ function bar(view, seen, busy) {
 	var changes = n ? view.staged.changes : [];
 	var count = plural(n, 'unsaved change');
 	if (busy === 'apply' || s.change === 'waiting')
-		return { kind: 'busy', text: 'Sending... The switch picks this up within about 10 seconds.', changes: changes };
+		return { kind: 'busy', text: 'Sending at next check-in (up to 10 s)', changes: changes };
 	if (s.change === 'sent')
-		return { kind: 'busy', text: 'Sent. Waiting for the switch to confirm...', changes: changes };
+		return { kind: 'busy', text: 'Sent, awaiting confirmation', changes: changes };
 	if (view.staged && view.staged.moved)
-		return { kind: 'bad', text: 'The saved settings have changed since these edits were begun. Discard them and start again.', changes: changes, discard: true };
+		return { kind: 'bad', text: 'Config changed since edits began. Discard and redo.', changes: changes, discard: true };
 	if (n && s.change === 'dropped')
-		return { kind: 'bad', text: 'Not sent, and nothing was saved: the switch did not check in. ' + count + '.', changes: changes, discard: true, apply: s.online ? 'Try again' : '', offline: !s.online };
+		return { kind: 'bad', text: 'Not applied: no check-in from switch \u00b7 ' + count, changes: changes, discard: true, apply: s.online ? 'Try again' : '', offline: !s.online };
 	if (n)
 		return { kind: 'edit', text: count, changes: changes, discard: true, apply: s.online ? 'Apply' : '', offline: !s.online };
 	if (s.change === 'failed' || s.state === 'failed')
-		return { kind: 'bad', text: 'The switch did not confirm the change.', changes: [], apply: s.online ? 'Retry' : '', offline: !s.online };
+		return { kind: 'bad', text: 'Not confirmed by switch', changes: [], apply: s.online ? 'Retry' : '', offline: !s.online };
 	if (s.change === 'applied' && seen)
-		return { kind: 'good', text: '\u2713 Applied. The switch has confirmed it.', changes: [] };
+		return { kind: 'good', text: '\u2713 Applied', changes: [] };
 	return null;
 }
 
 // Warnings that the bar does not already give.
 function otherWarnings(view) {
 	return view.switch.warnings.filter(function (w) {
-		return !/^the last change was dropped/.test(w) && !/did not confirm the last change/.test(w);
+		return !/^last change dropped/.test(w) && !/did not confirm last change/.test(w);
 	});
 }
 
@@ -377,37 +377,37 @@ function vlanPlace(kind, gl) {
 	if (kind === 'gl')
 		return { text: 'Network \u203a LAN', fix: 'Network \u203a LAN and Network \u203a Ethernet Port', link: true };
 	if (gl)
-		return { text: 'the GL.iNet pages, under Network \u203a LAN', fix: 'the GL.iNet pages, under Network \u203a LAN and Network \u203a Ethernet Port', link: false };
-	return { text: 'Network \u203a Interfaces', fix: 'Network \u203a Interfaces, under Devices', link: true };
+		return { text: 'GL.iNet pages, Network \u203a LAN', fix: 'GL.iNet pages, Network \u203a LAN and Network \u203a Ethernet Port', link: false };
+	return { text: 'Network \u203a Interfaces', fix: 'Network \u203a Interfaces \u203a Devices', link: true };
 }
 
 function problemText(p, place) {
-	var s = sentence(p.text);
+	var s = sentence(p.text), more = s + (/\.$/.test(s) ? ' ' : '. ');
 	if (p.blocks)
-		return s + ' Until then, port settings cannot be changed. It is set in ' + place.fix + '.';
-	return p.code === 'none-tagged' ? s : s + ' VLANs are set up in ' + place.fix + '.';
+		return more + 'Port config locked until fixed in ' + place.fix + '.';
+	return p.code === 'none-tagged' ? s : more + 'VLANs configured in ' + place.fix + '.';
 }
 
 function layoutNote(gl, layout) {
 	return gl && ['bridge-vlan', '8021q', 'swconfig'].indexOf(layout) >= 0 ?
-		'These VLANs were made in LuCI. They work, but the GL.iNet pages do not list them.' : '';
+		'VLANs configured in LuCI, not shown in GL.iNet pages' : '';
 }
 
 // The banner, if the router's clock was never set and is out by over 2 minutes.
 function clockBanner(clock, now) {
 	if (!clock || clock.state !== 'unset' || Math.abs(clock.time - now) <= 120)
 		return '';
-	return 'It shows ' + when(clock.time) + ', and this device says ' + when(now) + '. Snapshot times may be wrong.';
+	return 'Router: ' + when(clock.time) + ', this device: ' + when(now) + '.';
 }
 
 function clockText(state) {
 	return {
-		ntp: 'Set from the internet.',
-		browser: 'Set from a browser since the router started.'
-	}[state] || 'Not set since the router started.';
+		ntp: 'Synced by NTP',
+		browser: 'Set from browser'
+	}[state] || 'Not set since boot';
 }
 
 // The daemon says which confirmation is needed. This is the way back.
 function confirmText(error) {
-	return sentence(String(error).replace(/^this needs confirming: /, ''));
+	return sentence(String(error).replace(/^confirmation needed: /, ''));
 }

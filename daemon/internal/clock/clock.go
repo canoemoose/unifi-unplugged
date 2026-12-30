@@ -23,8 +23,8 @@ const (
 
 // ErrNTP and ErrTime are why a time is refused.
 var (
-	ErrNTP  = errors.New("the router already gets its time from the internet")
-	ErrTime = errors.New("that is not a sensible time")
+	ErrNTP  = errors.New("router clock already synced by NTP")
+	ErrTime = errors.New("time out of range")
 )
 
 // Clock is the router's clock. It is safe for concurrent use.

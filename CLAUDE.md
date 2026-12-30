@@ -26,6 +26,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 - Two modes. **Autonomous:** work through without check-ins, then give one summary of changes, assumptions and flags. **Interactive:** small steps with feedback. `brief.md` says which applies. If it's unclear, ask one short question.
 - Batch questions. Don't drip-feed them.
 - UK English in docs, comments and UI text.
+- UI text is for network technicians: usual terms, no articles (a, an, the), no full stop after a single phrase. Say only what the control does not already show. `docs/wording-review.md` has the rules and the agreed wording.
 
 ## Environment
 

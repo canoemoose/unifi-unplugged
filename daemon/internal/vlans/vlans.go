@@ -121,7 +121,7 @@ func (r *Reader) Table() Table {
 	}
 	if err != nil {
 		r.have = false
-		return unknown("the router's network settings could not be read: " + err.Error())
+		return unknown("router network config unreadable: " + err.Error())
 	}
 	r.table, r.sum, r.have = Read(all, r.iface, r.port), sum, true
 	return r.table
@@ -129,7 +129,7 @@ func (r *Reader) Table() Table {
 
 func unknown(why string) Table {
 	return Table{Layout: Unknown, Networks: []Network{}, Problems: []Problem{{Code: NotUnderstood,
-		Text: "the router's VLANs could not be worked out: " + why}}}
+		Text: "router VLAN config not understood: " + why}}}
 }
 
 type iface struct {
@@ -336,7 +336,7 @@ func Read(all []uci.Section, name, port string) Table {
 	c := load(all)
 	at := slices.IndexFunc(c.ifaces, func(i iface) bool { return i.Name == name && !i.disabled })
 	if at < 0 || c.ifaces[at].device == "" {
-		return unknown(fmt.Sprintf("there is no network called %q", name))
+		return unknown(fmt.Sprintf("no network called %q", name))
 	}
 	lan := c.ifaces[at]
 
@@ -357,7 +357,7 @@ func Read(all []uci.Section, name, port string) Table {
 	if len(c.jacks) > 0 && n != 0 && c.bridges[base] == nil && device != "" {
 		cpu := c.cpuJack()
 		if cpu == "" {
-			return unknown("the switch chip has a layout that is not known")
+			return unknown("unknown switch chip layout")
 		}
 		entries = func(p string) []entry { return c.jackEntries(p, base) }
 		for _, s := range c.jacks {
@@ -402,17 +402,17 @@ func Read(all []uci.Section, name, port string) Table {
 	}
 	if port != "" {
 		if len(entries(port)) == 0 {
-			return unknown(fmt.Sprintf("uplink_device is %q, which no network uses", port))
+			return unknown(fmt.Sprintf("uplink_device is %q, not used by any network", port))
 		}
 		ports = []string{port}
 	}
 	if len(ports) == 0 {
-		return unknown(fmt.Sprintf("the network %q has no port", name))
+		return unknown(fmt.Sprintf("network %q has no port", name))
 	}
 	t := table(entries(ports[0]))
 	for _, p := range ports[1:] {
 		if !slices.EqualFunc(t.Networks, table(entries(p)).Networks, func(a, b Network) bool { return a.VLAN == b.VLAN && a.Tagged == b.Tagged }) {
-			return unknown(fmt.Sprintf("the ports %s have different VLANs, so uplink_device must say which one leads to the switches", strings.Join(ports, ", ")))
+			return unknown(fmt.Sprintf("ports %s have different VLANs, set uplink_device to choose one", strings.Join(ports, ", ")))
 		}
 	}
 	t.Port = strings.Join(ports, ", ")
@@ -453,11 +453,11 @@ func table(all []entry) Table {
 		t.Layout = layouts[0]
 	default:
 		t.Layout = Mixed
-		text := "the router's VLANs are set up in two different ways on the same port, which may not work"
+		text := "router port mixes two VLAN layouts, which may not work"
 		if len(dead) > 0 {
-			text = "the router's VLANs are set up in two different ways on the same port, so VLAN " + strings.Join(dead, ", ") + " will not work"
+			text = "router port mixes two VLAN layouts, so VLAN " + strings.Join(dead, ", ") + " will not work"
 		}
-		problem(MixedLayouts, 0, "%s: use only one of them", text)
+		problem(MixedLayouts, 0, "%s. Use only one layout.", text)
 	}
 
 	untagged, tagged1 := 0, false
@@ -474,7 +474,7 @@ func table(all []entry) Table {
 		}
 		if !n.Tagged {
 			if untagged != 0 && untagged != n.VLAN {
-				return unknown("two networks are untagged on the same port")
+				return unknown("two networks untagged on same port")
 			}
 			untagged = n.VLAN
 		}
@@ -496,14 +496,14 @@ func table(all []entry) Table {
 	})
 	switch {
 	case untagged > 1:
-		problem(UntaggedOther, untagged, "the router sends VLAN %d untagged to the switches, but they are managed on VLAN 1: make VLAN 1 the untagged one on that port", untagged)
+		problem(UntaggedOther, untagged, "router uplink port has VLAN %d untagged, but switches are managed on VLAN 1. Set VLAN 1 as untagged.", untagged)
 	case tagged1:
-		problem(Tagged1, 1, "the router sends VLAN 1 tagged to the switches, but they are managed on VLAN 1 untagged: make VLAN 1 the untagged one on that port")
+		problem(Tagged1, 1, "router uplink port has VLAN 1 tagged, but switches are managed on it untagged. Set VLAN 1 as untagged.")
 	case untagged == 0:
-		problem(NoUntagged, 0, "the router sends nothing untagged to the switches, but they are managed on VLAN 1 untagged: make VLAN 1 the untagged one on that port")
+		problem(NoUntagged, 0, "router uplink port has no untagged VLAN, but switches are managed on VLAN 1. Set VLAN 1 as untagged.")
 	}
 	if !slices.ContainsFunc(t.Networks, func(n Network) bool { return n.Tagged }) {
-		problem(NoneTagged, 0, "the router has no other VLANs on this port, so every port is on the same network")
+		problem(NoneTagged, 0, "no other VLANs on router uplink port, all switch ports on same network")
 	}
 	return t
 }

@@ -190,7 +190,7 @@
       {
         "blocks": true,
         "code": "untagged-other",
-        "text": "the router sends VLAN 20 untagged to the switches, but they are managed on VLAN 1: make VLAN 1 the untagged one on that port",
+        "text": "router uplink port has VLAN 20 untagged, but switches are managed on VLAN 1. Set VLAN 1 as untagged.",
         "vlan": 20
       }
     ]

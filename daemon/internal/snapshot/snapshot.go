@@ -27,7 +27,7 @@ const (
 
 var (
 	ErrNone    = errors.New("no such snapshot")
-	ErrTooMany = fmt.Errorf("there are already %d snapshots with a name: remove one first", KeepNamed)
+	ErrTooMany = fmt.Errorf("already %d manual snapshots. Delete one first.", KeepNamed)
 )
 
 // Snapshot is one saved config. Seq gives the order: the router's clock is

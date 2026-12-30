@@ -157,6 +157,6 @@ func (c *Client) RPC(method string, args []byte) []byte {
 			err = fmt.Errorf("the daemon does not know %q: %s", method, resp.Status)
 		}
 	}
-	b, _ := json.Marshal(problem{Error: "the switch controller is not answering", Down: true})
+	b, _ := json.Marshal(problem{Error: "controller not responding", Down: true})
 	return b
 }

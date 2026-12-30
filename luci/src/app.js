@@ -128,7 +128,7 @@ function mount(box, host) {
 		var all = r.switches || (r.switch ? [r.switch] : []);
 		if (r.run && run && r.run !== run) {
 			if (Object.keys(hadStaged).some(function (m) { return hadStaged[m]; }))
-				A.notice = { kind: 'edit', text: 'The switch controller was restarted, so the unsaved changes were lost.' };
+				A.notice = { kind: 'edit', text: 'Controller restarted. Unsaved changes were lost.' };
 			hadStaged = {};
 			seen = {};
 		}
@@ -276,13 +276,19 @@ function drawPage(A) {
 
 	var version = d && Object.keys(d).map(function (k) { return d[k].version; }).find(Boolean);
 	var clock = clockBanner(A.clock(), A.now());
+	// Said once, when the switch's page first knows. A later Discard must not change it.
+	if (A.notice && A.notice.same && d && d.switch) {
+		if (!d.switch.staged)
+			A.notice.text = A.notice.same;
+		A.notice.same = '';
+	}
 	return [
-		A.down && note('bad', [h('b', null, 'The switch controller is not answering.'), ' Trying again...' +
-			(d ? ' What is below is from ' + duration(A.age()) + ' ago and may be wrong.' : '')]),
-		version && version !== VERSION && note('info', A.matched ? 'The router was updated while this page was open. Reload to get the new page.' :
-			'This page is version ' + VERSION + ', but the switch controller is version ' + version + '. If reloading does not help, one of the two packages was not updated: install both again.',
+		A.down && note('bad', [h('b', null, 'Controller not responding, retrying.'),
+			d ? ' Data ' + duration(A.age()) + ' old.' : '']),
+		version && version !== VERSION && note('info', A.matched ? 'Package updated. Reload page.' :
+			'Version mismatch: page ' + VERSION + ', controller ' + version + '. Reload, or reinstall both packages.',
 			button('Reload', function () { A.root.ownerDocument.defaultView.location.reload(); })),
-		clock && !A.noClock && !A.down && note('edit', [h('b', null, 'The router\u2019s clock isn\u2019t set.'), ' ' + clock], [
+		clock && !A.noClock && !A.down && note('edit', [h('b', null, 'Router clock not set.'), ' ' + clock], [
 			button('Not now', function () { A.set({ noClock: true }); }),
 			setClockButton(A)
 		]),
@@ -347,23 +353,23 @@ function drawDialog(A) {
 var DIALOGS = {
 	confirm: function (A, d) {
 		return {
-			title: 'Are you sure?', yes: 'Apply anyway', danger: true, go: d.go,
+			title: 'Confirm change', yes: 'Apply anyway', danger: true, go: d.go,
 			body: [h('p', null, confirmText(d.text)),
-				h('p', null, 'If a switch drops offline afterwards, change this back and apply. If it still does not return, factory-reset that switch and adopt it again: its saved settings go back out.')]
+				h('p', null, 'To recover: revert and apply, or factory reset and re-adopt (restores config).')]
 		};
 	},
 	reboot: function (A, d) {
 		return {
 			title: 'Reboot ' + d.name + '?', yes: 'Reboot',
-			body: h('p', null, 'Everything plugged into it loses its connection for about 10 seconds. The switch reports back after about 15.'),
+			body: h('p', null, 'Drops all ports for about 10 s'),
 			go: function () { A.act('reboot', 'reboot', { mac: d.mac }); }
 		};
 	},
 	forget: function (A, d) {
 		return {
 			title: 'Forget ' + d.name + '?', yes: 'Forget', danger: true,
-			body: [h('p', null, 'This deletes its settings, its snapshots and the key that manages it.'),
-				h('p', null, 'The switch itself keeps working with its last settings. To manage it again it needs a factory reset.')],
+			body: [h('p', null, 'Deletes saved config, snapshots and management key'),
+				h('p', null, 'Switch keeps running current config. Factory reset needed before re-adoption.')],
 			go: function () { A.act('forget ' + d.mac, 'forget', { mac: d.mac }); }
 		};
 	},
@@ -373,7 +379,7 @@ var DIALOGS = {
 	remove: function (A, d) {
 		return {
 			title: 'Delete \u201c' + d.name + '\u201d?', yes: 'Delete', danger: true,
-			body: h('p', null, 'The snapshot is gone for good. The switch is not changed.'),
+			body: h('p', null, 'Cannot be undone'),
 			go: function () { A.act('snap ' + d.seq, 'snapshot_delete', { mac: d.mac, seq: d.seq }); }
 		};
 	}

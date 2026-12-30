@@ -1,4 +1,4 @@
 {
   "confirm": true,
-  "error": "this needs confirming: port 5 leads to the switch Flex-B (00:00:5e:00:53:11), and this could cut it off. There is no automatic undo"
+  "error": "confirmation needed: port 5 links to Flex-B (00:00:5e:00:53:11). Change could cut it off, with no automatic rollback."
 }

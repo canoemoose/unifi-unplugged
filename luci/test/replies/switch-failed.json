@@ -2,7 +2,7 @@
   "cautions": [
     {
       "port": 3,
-      "text": "Still on the network: whatever is plugged in here can reach lighting (VLAN 30)"
+      "text": "Mirror destination still has access to lighting (VLAN 30)"
     }
   ],
   "clock": {
@@ -198,7 +198,7 @@
     "state": "failed",
     "uptime": 280800,
     "warnings": [
-      "the switch did not confirm the last change: apply it again to retry"
+      "switch did not confirm last change. Apply again to retry."
     ]
   },
   "version": "dev",
