@@ -325,12 +325,12 @@ both(test, 'applying, from staged to confirmed', async kind => {
 	assert.equal(p.all('.upg-port.upg-changed').length, 3);
 	await p.press('Show changes');
 	assert.match(p.text(p.one('.upg-bar')), /from show \(VLAN 20\) to lighting \(VLAN 30\)/);
-	assert.match(p.text(p.all('.upg-port')[4]), /Link to Flex-B/);
+	assert.match(p.text(p.all('.upg-port')[4]), /Link to switch Flex-B/);
 
 	// It could cut off Flex-B, so the daemon asks.
 	p.answers.apply = a => a.confirm ? {} : reply('needs-confirm');
 	await p.press('Apply');
-	assert.match(p.text(p.one('dialog')), /Port 5 links to Flex-B.*factory reset/);
+	assert.match(p.text(p.one('dialog')), /Port 5 links to switch Flex-B.*factory reset/);
 	await p.press('Cancel');
 	assert.equal(p.sent('apply').length, 1);
 	await p.press('Apply');
@@ -661,7 +661,7 @@ both(test, 'a switch cut off by a change can be brought back', async kind => {
 	for (const width of [1200, 390])
 		for (const path of ['', A]) {
 			const p = await open(kind, answers({ status: reply('status-lost'), switch: reply('switch-lost') }), { path, width });
-			assert.match(p.text(), /Flex-B offline since change to Flex-A port 5/);
+			assert.match(p.text(), /Switch Flex-B offline since change to switch Flex-A port 5/);
 			await p.press('Revert');
 			assert.deepEqual(p.sent('revert').map(x => x.mac), [MAC.a]);
 			p.end();
@@ -698,5 +698,16 @@ both(test, 'names can have any character in them', async kind => {
 	await p.key(p.field('Name of port 2'), 'Enter');
 	assert.deepEqual(p.sent('stage').map(x => x.edit.name), [name]);
 	assert.doesNotMatch(p.text(), /Invalid params/);
+	p.end();
+});
+
+both(test, 'a new switch on the wrong VLAN', async kind => {
+	const p = await open(kind, answers({ status: reply('status-misplaced') }));
+	const notes = p.all('.upg-note').map(x => x.textContent).filter(x => /Possible new switch/.test(x));
+	assert.equal(notes.length, 2);
+	assert.match(notes[0], /VLAN 20, switch Flex-A port 2\. Move to trunk port/);
+	assert.match(notes[1], /VLAN 30.*00:00:5e:00:53:15/);
+	await p.press('Open switch Flex-A');
+	assert.match(p.text(), /Port mirroring/);
 	p.end();
 });

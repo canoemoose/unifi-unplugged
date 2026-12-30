@@ -1,4 +1,4 @@
 {
   "confirm": true,
-  "error": "confirmation needed: port 5 links to Flex-B (00:00:5e:00:53:11). Change could cut it off, with no automatic rollback."
+  "error": "confirmation needed: port 5 links to switch Flex-B (00:00:5e:00:53:11). Change could cut it off, with no automatic rollback."
 }

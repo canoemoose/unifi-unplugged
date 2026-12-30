@@ -51,7 +51,7 @@ function drawTakeSnapshot(A, d) {
 function drawRestore(A, d) {
 	return {
 		title: 'Restore snapshot ' + d.seq + '?', yes: 'Stage',
-		body: [h('p', null, 'Stages \u201c' + d.name + '\u201d on ' + d.switch + '. Not sent until applied.'),
+		body: [h('p', null, 'Stages \u201c' + d.name + '\u201d on switch ' + d.switch + '. Not sent until applied.'),
 			d.staged > 0 && h('p', { class: 'upg-amber' }, 'Replaces ' + plural(d.staged, 'unsaved change'))],
 		go: function () {
 			A.act('snap ' + d.seq, 'restore', { mac: d.mac, seq: d.seq }, { done: function () {

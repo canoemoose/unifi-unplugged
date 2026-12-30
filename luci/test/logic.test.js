@@ -194,5 +194,5 @@ test('the clock', () => {
 });
 
 test('the confirm text is the daemon\'s, without its first words', () => {
-	assert.match(L.confirmText(reply('needs-confirm').error), /^Port 5 links to Flex-B.*rollback\.$/);
+	assert.match(L.confirmText(reply('needs-confirm').error), /^Port 5 links to switch Flex-B.*rollback\.$/);
 });

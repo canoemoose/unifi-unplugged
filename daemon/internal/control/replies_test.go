@@ -38,6 +38,8 @@ const (
 	macA, macB, macC, macD, macE = "00:00:5e:00:53:10", "00:00:5e:00:53:11", "00:00:5e:00:53:12", "00:00:5e:00:53:13", "00:00:5e:00:53:14"
 )
 
+const leases = "1 00:00:5e:00:53:21 192.0.2.21 foh-laptop *\n1 00:00:5e:00:53:22 192.0.2.22 <img/src=x/onerror=alert(1)> *\n1 00:00:5e:00:53:23 192.0.2.23 * *\n"
+
 type stage struct {
 	t   *testing.T
 	c   *controller.Controller
@@ -58,7 +60,7 @@ func newStage(t *testing.T, network string) *stage {
 		t.Fatal(err)
 	}
 	s.put("network", string(b))
-	s.put("leases", "1 00:00:5e:00:53:21 192.0.2.21 foh-laptop *\n1 00:00:5e:00:53:22 192.0.2.22 <img/src=x/onerror=alert(1)> *\n1 00:00:5e:00:53:23 192.0.2.23 * *\n")
+	s.put("leases", leases)
 	settings, err := desired.NewUCI(s.dir, "unplugged")
 	if err != nil {
 		t.Fatal(err)
@@ -243,6 +245,14 @@ func TestSavedReplies(t *testing.T) {
 	s.save("status-lost", s.rpc("status", nil))
 	s.save("switch-lost", s.rpc("switch", mac(macA)))
 
+	// Two new switches on the wrong VLANs, one of them plugged into the router.
+	s = newStage(t, "gl-page-vlans")
+	a = s.adopt(macA, "Flex-A")
+	a.Neighbours = map[int][]string{2: {macE}}
+	s.checkIn(a)
+	s.put("leases", "1 "+macE+" 192.0.2.52 USW-Flex-Mini *\n1 00:00:5e:00:53:15 192.0.2.67 USW-Flex-Mini *\n")
+	s.save("status-misplaced", s.rpc("status", nil))
+
 	// The router's untagged network is the wrong one, then a mix, then nothing we know.
 	for name, network := range map[string]string{"blocked": "gl-page-vlans", "mixed": "gl-mixed", "unknown": ""} {
 		text := "config interface 'other'\n"
@@ -264,7 +274,7 @@ func TestSavedReplies(t *testing.T) {
 
 	// Nothing may be saved that no test here makes.
 	files, _ := filepath.Glob(filepath.Join(replies, "*.json"))
-	if len(files) != 20 {
-		t.Errorf("%d saved replies, want 20: %s", len(files), fmt.Sprint(files))
+	if len(files) != 21 {
+		t.Errorf("%d saved replies, want 21: %s", len(files), fmt.Sprint(files))
 	}
 }

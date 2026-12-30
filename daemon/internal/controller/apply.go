@@ -162,7 +162,7 @@ func (c *Controller) checkChange(d *device, cfg desired.Config, confirm bool) er
 		}
 		for _, other := range slices.Sorted(maps.Keys(c.devices)) {
 			if o := c.devices[other]; o != d && o.stored && p.sees(other) {
-				return fmt.Errorf("%w: port %d links to %s (%s). Change could cut it off, with no automatic rollback.", ErrConfirm, p.Idx, o.title(), other)
+				return fmt.Errorf("%w: port %d links to switch %s (%s). Change could cut it off, with no automatic rollback.", ErrConfirm, p.Idx, o.title(), other)
 			}
 		}
 	}

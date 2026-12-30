@@ -132,6 +132,8 @@ type Overview struct {
 	Problems []vlans.Problem `json:"problems"`
 	Networks []vlans.Network `json:"networks"`
 	Switches []Status        `json:"switches"`
+	// Misplaced are new switches that cannot be adopted where they are.
+	Misplaced []Misplaced `json:"misplaced"`
 }
 
 // Overview returns the state of everything.
@@ -140,7 +142,7 @@ func (c *Controller) Overview() Overview {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	t := c.vlans()
-	return Overview{c.run, c.cfg.GL, c.clockInfo(), t.Problems, t.Networks, list}
+	return Overview{c.run, c.cfg.GL, c.clockInfo(), t.Problems, t.Networks, list, c.misplaced(t)}
 }
 
 // Staged are edits that have not been applied.

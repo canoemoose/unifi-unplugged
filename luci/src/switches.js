@@ -9,6 +9,7 @@ function drawSwitches(A) {
 				g.adopted.length > 0 && button('Snapshots', function () { A.go('snapshots'); }),
 				button('Settings', function () { A.go('settings'); }))),
 		d.switches.map(function (s) { return drawLost(A, s); }),
+		drawMisplaced(A, d),
 		drawProblems(A, d, d.gl),
 		g.waiting.length > 0 && h('section', { key: 'waiting', class: 'upg-card upg-waiting' },
 			h('h3', null, 'Waiting for adoption'),
@@ -124,4 +125,14 @@ function drawAdopt(A, d) {
 			A.act('adopt ' + d.mac, 'adopt', { mac: d.mac, name: name || '', copy_from: s.has_saved ? '' : d.copy });
 		}
 	};
+}
+
+// New switches that never check in, because of the VLAN they are on.
+function drawMisplaced(A, d) {
+	return d.misplaced.map(function (m) {
+		var n = findNetwork(d.networks, m.vlan);
+		return h('div', { key: 'misplaced ' + m.mac }, note('edit', [h('b', null, 'Possible new switch on wrong VLAN: '),
+			(n ? networkLabel(n) : 'VLAN ' + m.vlan) + ', ' + (m.switch ? 'switch ' + m.name + ' port ' + m.port : m.mac) + '. Move to trunk port to adopt.'],
+		m.switch && button('Open switch ' + m.name, function () { A.go('switch/' + m.switch); })));
+	});
 }

@@ -325,7 +325,7 @@ function drawProblems(A, table, gl, noLink) {
 function drawLost(A, s) {
 	var key = 'revert ' + s.mac;
 	return s.lost && h('div', { key: 'lost ' + s.mac }, note('bad', s.lost.map(function (l) {
-		return h('div', null, h('b', null, l.name), ' offline since change to ' + s.name + ' port ' + l.port);
+		return h('div', null, h('b', null, 'Switch ' + l.name), ' offline since change to switch ' + s.name + ' port ' + l.port);
 	}), button(A.busy[key] || isSending(s) ? 'Reverting...' : 'Revert', function () {
 		A.act(key, 'revert', { mac: s.mac });
 	}, { kind: 'primary', disabled: A.busy[key] || isSending(s) || !s.online || A.down })));
@@ -371,14 +371,14 @@ var DIALOGS = {
 	},
 	reboot: function (A, d) {
 		return {
-			title: 'Reboot ' + d.name + '?', yes: 'Reboot',
+			title: 'Reboot switch ' + d.name + '?', yes: 'Reboot',
 			body: h('p', null, 'Drops all ports for about 10 s'),
 			go: function () { A.act('reboot', 'reboot', { mac: d.mac }); }
 		};
 	},
 	forget: function (A, d) {
 		return {
-			title: 'Forget ' + d.name + '?', yes: 'Forget', danger: true,
+			title: 'Forget switch ' + d.name + '?', yes: 'Forget', danger: true,
 			body: [h('p', null, 'Deletes saved config, snapshots and management key'),
 				h('p', null, 'Switch keeps running current config. Factory reset needed before re-adoption.')],
 			go: function () { A.act('forget ' + d.mac, 'forget', { mac: d.mac }); }

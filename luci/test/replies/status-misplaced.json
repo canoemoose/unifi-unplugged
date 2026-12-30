@@ -1,0 +1,159 @@
+{
+  "clock": {
+    "rtc": false,
+    "state": "unset",
+    "time": 1797498720
+  },
+  "gl": true,
+  "misplaced": [
+    {
+      "mac": "00:00:5e:00:53:14",
+      "name": "Flex-A",
+      "port": 2,
+      "switch": "00:00:5e:00:53:10",
+      "vlan": 20
+    },
+    {
+      "mac": "00:00:5e:00:53:15",
+      "vlan": 30
+    }
+  ],
+  "networks": [
+    {
+      "interface": "lan",
+      "name": "Main Network",
+      "subnet": "192.0.2.0/28",
+      "tagged": false,
+      "vlan": 1
+    },
+    {
+      "interface": "vlan20",
+      "name": "show",
+      "subnet": "192.0.2.48/28",
+      "tagged": true,
+      "vlan": 20
+    },
+    {
+      "interface": "vlan30",
+      "name": "lighting",
+      "subnet": "192.0.2.64/28",
+      "tagged": true,
+      "vlan": 30
+    }
+  ],
+  "problems": [],
+  "run": "0a1b2c3d",
+  "switches": [
+    {
+      "adopted": true,
+      "devices": 1,
+      "firmware": "2.1.6.762",
+      "ip": "192.0.2.141",
+      "led": true,
+      "locating": false,
+      "mac": "00:00:5e:00:53:10",
+      "mgmt_port": 1,
+      "model": "USMINI",
+      "name": "Flex-A",
+      "online": true,
+      "ports": [
+        {
+          "connected": {
+            "count": 1,
+            "kind": "router",
+            "name": "GL-MG1300"
+          },
+          "drops": 0,
+          "enabled": true,
+          "errors": 0,
+          "full_duplex": true,
+          "isolated": false,
+          "mode": "trunk",
+          "name": "",
+          "port": 1,
+          "rx_bytes": 5000000000,
+          "speed": 1000,
+          "tx_bytes": 1500,
+          "up": true
+        },
+        {
+          "connected": {
+            "count": 1,
+            "kind": "devices"
+          },
+          "drops": 0,
+          "enabled": true,
+          "errors": 1,
+          "full_duplex": true,
+          "isolated": false,
+          "mode": "trunk",
+          "name": "",
+          "port": 2,
+          "rx_bytes": 10000000000,
+          "speed": 1000,
+          "tx_bytes": 3000,
+          "up": true
+        },
+        {
+          "connected": {
+            "count": 0,
+            "kind": "none"
+          },
+          "drops": 0,
+          "enabled": true,
+          "errors": 0,
+          "full_duplex": false,
+          "isolated": false,
+          "mode": "trunk",
+          "name": "",
+          "port": 3,
+          "rx_bytes": 0,
+          "speed": 0,
+          "tx_bytes": 0,
+          "up": false
+        },
+        {
+          "connected": {
+            "count": 0,
+            "kind": "none"
+          },
+          "drops": 0,
+          "enabled": true,
+          "errors": 0,
+          "full_duplex": false,
+          "isolated": false,
+          "mode": "trunk",
+          "name": "",
+          "port": 4,
+          "rx_bytes": 0,
+          "speed": 0,
+          "tx_bytes": 0,
+          "up": false
+        },
+        {
+          "connected": {
+            "count": 0,
+            "kind": "none"
+          },
+          "drops": 0,
+          "enabled": true,
+          "errors": 0,
+          "full_duplex": false,
+          "isolated": false,
+          "mode": "trunk",
+          "name": "",
+          "port": 5,
+          "rx_bytes": 0,
+          "speed": 0,
+          "tx_bytes": 0,
+          "up": false
+        }
+      ],
+      "seconds_ago": 0,
+      "staged": 0,
+      "state": "in sync",
+      "uptime": 273600
+    }
+  ],
+  "version": "dev"
+}

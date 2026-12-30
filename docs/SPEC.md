@@ -409,7 +409,7 @@ The switch then informs to that URL with the default key and adoption continues 
 #### 6.2.2 Which VLAN adoption happens on
 - A factory switch has no VLAN config, so it sits untagged in whatever VLAN the port it's plugged into gives it, and takes a DHCP lease there.
 - **v1 rule: adoption only happens on the switch-facing interface's native VLAN** (normally `lan`). The daemon listens there only.
-- A factory switch plugged into an access port on another VLAN is **not** adopted. If the router sees its DHCP lease on another VLAN (Ubiquiti MAC prefix, factory hostname), the Switches page shows: "A new switch is on VLAN 40 (Flex-A port 4). Move it to a lan or trunk port to adopt it."
+- A factory switch plugged into an access port on another VLAN is **not** adopted. If the router sees its DHCP lease on another VLAN (Ubiquiti MAC prefix, factory hostname), the Switches page shows: "A new switch is on VLAN 40 (Flex-A port 4). Move it to a lan or trunk port to adopt it." As built (30 Dec 2026): it goes by the hostname `USW-Flex-Mini` in the DHCP leases, with an address in a tagged VLAN's subnet, and says "possible" because nothing else identifies it. It names the port only if an adopted switch sees the MAC. No DHCP from the router on that VLAN means no hint, and an unplugged switch is listed until its lease ends.
 - Once adopted, a switch's management stays on the native VLAN (`switch.managementvlan`); v1 doesn't move it.
 
 ### 6.3 Provisioning

@@ -448,7 +448,7 @@ func TestCautions(t *testing.T) {
 		"nothing there":      {[]Edit{onVLAN(3, 30)}, "3:Port drops for about 3 s"},
 		"off":                {[]Edit{{Port: 4, Enabled: ptr(false)}}, "4:Drops 1 device"},
 		"new trunk":          {[]Edit{{Port: 2, Mode: ptr(desired.Trunk)}}, "2:Drops 2 devices"},
-		"link to a switch":   {[]Edit{onVLAN(5, 20)}, "5:Link to Flex-B: change may cut it off\n5:Port drops for about 3 s"},
+		"link to a switch":   {[]Edit{onVLAN(5, 20)}, "5:Link to switch Flex-B: change may cut it off\n5:Port drops for about 3 s"},
 		"mirror, access":     {[]Edit{{Mirror: &desired.Mirror{Source: 1, Dest: 2}}}, "2:Mirror destination still has access to show (VLAN 20)"},
 		"mirror, trunk":      {[]Edit{{Mirror: &desired.Mirror{Source: 1, Dest: 3}}}, "3:Mirror destination still has access to all VLANs"},
 		"a name is harmless": {[]Edit{{Port: 5, Name: ptr("x")}}, ""},

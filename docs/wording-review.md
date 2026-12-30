@@ -97,3 +97,7 @@ For Matt to edit. The reader is a technician who knows VLANs, trunks and DHCP. R
 | This page is version A, but the switch controller is version B. If reloading does not help, one of the two packages was not updated: install both again. | Version mismatch: page A, controller B. Reload, or reinstall both packages. |
 
 The trademark line stays as it is. The daemon's own error messages get the same treatment once this is agreed.
+
+## Switch names
+
+In a sentence, a title or a button, a switch's name has the word "switch" before it: "Open switch FOH", "switch FOH port 4" (Matt, 30 Dec 2026). A name on its own, as in a list or a heading, does not.
