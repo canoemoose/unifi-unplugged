@@ -217,6 +217,11 @@
 	overflow-wrap: anywhere;
 	cursor: pointer;
 }
+/* GL sets the wrapping of every element, so the text needs its own. Without this
+   a long word does not break, and runs over what is beside it. */
+.upg .upg-name-text { min-width: 0; }
+.upg .upg-name-text > span { min-width: 0; overflow-wrap: anywhere; }
+.upg .upg-title > .upg-pill { flex: none; }
 .upg .upg-name-text:disabled { cursor: default; }
 .upg-unnamed { color: var(--u-weak); font-weight: 400; }
 .upg-pencil {
