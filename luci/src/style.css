@@ -178,21 +178,69 @@
 }
 .upg .upg-in:disabled { opacity: .6; }
 .upg .upg-in option { background: var(--u-card); color: var(--u-text); }
-/* A name looks like text until it is pointed at. */
-.upg .upg-quiet { margin-left: -9px; border-color: transparent; background: none; font-weight: 600; text-overflow: ellipsis; }
-.upg .upg-quiet:hover:not(:disabled), .upg .upg-quiet:focus { border-color: var(--u-line); background: var(--u-soft); }
-.upg .upg-quiet:disabled { opacity: 1; }
+/* A name is text with a pencil right beside it, until it is pressed. */
+.upg .upg-name-text {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 100%;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: var(--u-text);
+	font: inherit;
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: left;
+	word-break: normal;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+.upg .upg-name-text:disabled { cursor: default; }
+.upg-unnamed { color: var(--u-weak); font-weight: 400; }
+.upg-pencil {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	background: var(--u-weak);
+	--u-pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L6 13.4 2 14l.6-4zM3.9 10.6l-.3 1.8 1.8-.3 6-6-1.5-1.5z'/%3E%3C/svg%3E");
+	-webkit-mask: var(--u-pencil) center / contain no-repeat;
+	mask: var(--u-pencil) center / contain no-repeat;
+}
+.upg .upg-name-text:hover .upg-pencil { background: var(--u-main); }
 .upg-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.upg .upg-name-h2 .upg-in { width: 300px; height: 40px; font-size: 24px; }
+/* The field is as high, and at least as wide, as the text it takes the place of,
+   so that nothing around it moves. It grows with the text where it can. */
+.upg .upg-name .upg-in { font-weight: 600; }
+.upg .upg-name-h2 .upg-in {
+	field-sizing: content;
+	width: auto;
+	min-width: var(--u-was, 0);
+	max-width: 100%;
+	height: 40px;
+	font-size: 24px;
+}
 .upg .upg-name-h3 { flex: 1 1 140px; }
-.upg .upg-name-h3 .upg-in { font-size: 16px; }
+.upg .upg-name-h3 .upg-in, .upg .upg-name-h3 .upg-name-text { font-size: 16px; }
+.upg .upg-name-h3 .upg-name-text { min-height: 34px; }
+.upg .upg-name-h2 .upg-name-text { min-height: 40px; font-size: 24px; }
+.upg-port > .upg-name-text, .upg-port > .upg-name { align-self: stretch; min-height: 34px; }
+.upg-name > .upg-name { flex: 1 1 auto; }
 .upg label { display: block; width: auto; margin: 0; padding: 0; color: var(--u-weak); font-size: 13px; font-weight: 400; text-align: left; }
 .upg label > .upg-in { margin-top: 4px; }
-.upg label > .upg-quiet { margin-left: 0; border-color: var(--u-line); }
 .upg .upg-check { display: flex; align-items: flex-start; gap: 8px; color: var(--u-body); cursor: pointer; }
 .upg .upg-check input { flex: none; margin: 2px 0 0; }
 .upg legend { margin: 0 0 6px; padding: 0; border: 0; color: var(--u-weak); font-size: 13px; line-height: 1.4; }
 .upg fieldset { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+.upg .upg-switch { gap: 8px; }
+.upg-track { position: relative; flex: none; width: 30px; height: 16px; border: 1px solid var(--u-weak); border-radius: 8px; background: var(--u-soft); }
+.upg-track::before { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--u-weak); transition: left .15s; }
+.upg-track-on { border-color: rgba(0, 0, 0, .2); background: var(--u-main); }
+.upg-track-on::before { left: 16px; background: var(--u-main-text); }
 
 /* Small signs */
 .upg-pill {
@@ -220,6 +268,9 @@
 	color: var(--u-weak);
 	font-size: 11px;
 }
+.upg-tag-on { border-color: rgba(0, 0, 0, .2); background: var(--u-main); color: var(--u-main-text); font-weight: 600; }
+.upg-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.upg-tags .upg-tag { margin: 0; }
 .upg-swatch { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; }
 .upg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
 .upg-legend + p { margin-top: 6px; }
@@ -258,6 +309,7 @@
 	background: var(--u-card);
 	overflow-wrap: anywhere;
 }
+.upg-port.upg-copy, .upg-row.upg-copy { border-color: var(--u-main); box-shadow: 0 0 0 1px var(--u-main); }
 .upg-port.upg-changed, .upg-row.upg-changed { border-color: var(--u-warn); box-shadow: 0 0 0 1px var(--u-warn); }
 .upg-port-top { display: flex; align-items: center; gap: 6px; height: 32px; color: var(--u-weak); font-size: 12px; }
 .upg-light { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
@@ -280,13 +332,15 @@
 	background: var(--u-card);
 	box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
 }
-.upg-below { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
-.upg-below > :first-child { flex: 3 1 480px; min-width: 0; }
-.upg-below > :last-child { flex: 1 1 220px; }
+
+/* On one line where there is room, under the ports it is about. */
+.upg-mirror { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.upg .upg-mirror label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.upg .upg-mirror .upg-in { width: 170px; }
 
 /* Tables */
 .upg-scroll { overflow-x: auto; }
-.upg table { width: 100%; border-collapse: collapse; background: none; font-size: 13px; }
+.upg table { width: 100%; table-layout: auto; border-collapse: collapse; background: none; font-size: 13px; }
 .upg th, .upg td {
 	padding: 8px 8px 8px 0;
 	border: 0;
@@ -297,6 +351,9 @@
 	vertical-align: top;
 	overflow-wrap: anywhere;
 }
+.upg td small, .upg-nowrap { white-space: nowrap; }
+.upg-devices th:nth-child(3) { width: 50%; }
+.upg .upg-devices small { display: inline-block; margin-left: 10px; }
 .upg th { color: var(--u-weak); font-weight: 600; white-space: nowrap; }
 .upg tbody tr:last-child > * { border-bottom: 0; }
 .upg .upg-right { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -348,6 +405,8 @@
 /* Smaller text makes iPhones zoom in on a field. */
 .upg-narrow .upg-in { max-width: none; font-size: 16px; }
 .upg-narrow .upg-name-h2 { width: 100%; }
+.upg.upg-narrow .upg-name .upg-name-text { min-height: 44px; }
+.upg.upg-narrow .upg-name-h2 .upg-in { width: 100%; }
 .upg-narrow .upg-check { min-height: 44px; align-items: center; }
 .upg-narrow .upg-check input { width: 22px; height: 22px; margin: 0; }
 .upg-narrow .upg-link { display: inline-flex; align-items: center; min-height: 44px; }

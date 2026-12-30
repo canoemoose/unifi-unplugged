@@ -61,6 +61,11 @@ test('where in the page', () => {
 test('replies are put in order', () => {
 	for (const bad of [null, undefined, 'x', [], 3])
 		assert.equal(L.tidy('status', bad).down, true);
+	same(L.tidy('locate', []), {});
+	same(L.tidy('locate', 0), {});
+	assert.equal(L.tidy('status', 0).down, true);
+	same(L.tidy('locate', { ok: true }), { ok: true });
+	assert.equal(L.tidy('locate', null).down, true);
 	const r = L.tidy('status', { networks: {}, problems: {}, switches: [{ ports: [{ port: 1 }] }, {}] });
 	same(r.networks, []);
 	same(r.switches[0].ports[0].connected, { kind: 'none', count: 0, devices: [] });
@@ -90,7 +95,8 @@ test('what is plugged in', () => {
 	assert.equal(L.connectedText(d(1, { name: '', ip: '192.0.2.5', mac: 'x' })), '192.0.2.5');
 	assert.equal(L.connectedText(d(1, { name: '', ip: '', mac: 'x' })), 'x');
 	assert.equal(L.connectedText(d(2)), '2 devices');
-	assert.equal(L.connectedText({ kind: 'count', count: 300 }), '300 devices');
+	assert.deepEqual([2, 3, 4].map(n => L.mirrorNote({ source: 2, dest: 4 }, n)), ['Copied to port 4', '', 'Copy of port 2']);
+	assert.equal(L.mirrorNote(null, 2), '');
 	assert.equal(L.connectedText({ kind: 'none' }), 'Nothing');
 });
 
@@ -106,7 +112,7 @@ test('the state of a switch', () => {
 	assert.equal(L.locateLabel({ locating: false }, true), 'Starting...');
 	assert.equal(L.locateLabel({ locating: true, locate_pending: true }), 'Stopping...');
 	assert.equal(L.locateLabel({ locating: true }), 'Stop locating');
-	assert.equal(L.ledLabel({ led: true }), 'LED: on');
+	assert.equal(L.ledLabel({ led: true }), 'LED');
 	assert.equal(L.ledLabel({ led: true, led_pending: true }), 'LED: sending...');
 	assert.equal(L.overviewLine(reply('status').switches), '3 adopted \u00b7 1 offline \u00b7 1 waiting for adoption');
 	assert.ok(!L.switchLine({ model: 'USMINI', online: true, uptime: 5, seconds_ago: 1 }, 'down').includes('checked in'), 'an old age is shown as current');

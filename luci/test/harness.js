@@ -27,12 +27,15 @@ function reply(name) {
 	return r;
 }
 
-// GL's Lua cannot tell an empty list from an empty table.
+// GL's Lua cannot tell an empty list from an empty table, and sends both as a
+// list (seen on the router: a command that worked answers []).
 function throughLua(x) {
 	if (Array.isArray(x))
-		return x.length ? x.map(throughLua) : {};
-	if (x && typeof x === 'object')
-		return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, throughLua(v)]));
+		return x.map(throughLua);
+	if (x && typeof x === 'object') {
+		const all = Object.entries(x).map(([k, v]) => [k, throughLua(v)]);
+		return all.length ? Object.fromEntries(all) : [];
+	}
 	return x;
 }
 
@@ -87,7 +90,12 @@ async function open(kind, answers, o = {}) {
 		const rpc = { declare: d => {
 			if (d.object !== 'unplugged' || !d.reject)
 				throw new Error('wrong declaration');
-			return (...values) => call(d.method, Object.fromEntries(d.params.map((k, i) => [k, values[i]]).filter(([, v]) => v !== undefined)));
+			// LuCI's web server leaves out an empty reply, and then rpc.js gives
+			// the status, which is 0.
+			return async (...values) => {
+				const r = await call(d.method, Object.fromEntries(d.params.map((k, i) => [k, values[i]]).filter(([, v]) => v !== undefined)));
+				return Object.keys(r).length ? r : 0;
+			};
 		} };
 		const view = { extend: x => x };
 		const L = { url: p => '/cgi-bin/luci/' + p };
@@ -130,8 +138,19 @@ class Page {
 	field(label, el) { return this.all('input, select', el).find(f => f.getAttribute('aria-label') === label); }
 	card(mac) {
 		const name = this.answers.status.switches.find(s => s.mac === mac).name;
-		return this.all('.upg-cards > *').find(c => c.querySelector('input').value === name);
+		return this.all('.upg-cards > *').find(c => c.querySelector('.upg-name-text').textContent === name);
 	}
+	// edit presses a name and gives the field that comes in its place.
+	async edit(label, el) {
+		const b = this.all('.upg-name-text', el).find(b => b.getAttribute('aria-label').startsWith(label + ':'));
+		b.click();
+		await settle();
+		const f = this.field(label);
+		if (this.document.activeElement !== f)
+			throw new Error('the field does not have the focus');
+		return f;
+	}
+	named(label) { return this.all('.upg-name-text').find(b => b.getAttribute('aria-label').startsWith(label + ':')); }
 	async press(name, el) {
 		const b = this.button(name, el);
 		if (!b)

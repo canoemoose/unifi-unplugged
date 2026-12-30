@@ -28,7 +28,7 @@ function mount(box, host) {
 		data: null, // the replies, by method
 		down: '', // why there is no answer, if there is none
 		error: '', // why this page cannot be shown
-		notice: null, busy: {}, draft: {}, dialog: null, menu: '', row: 0, list: {},
+		notice: null, busy: {}, draft: {}, dialog: null, menu: '', row: 0, list: {}, edit: '', editWidth: 0, refocus: '', matched: false,
 		showChanges: false, mirror: null, narrow: false, noClock: false
 	};
 	var ended = false, timer = 0, turn = 0, at = 0, run = '', hadStaged = {}, seen = {}, greenOver = 0;
@@ -108,6 +108,9 @@ function mount(box, host) {
 		names.forEach(function (m, i) {
 			A.data[m] = replies[i];
 			notice(replies[i]);
+			// It was the right page once, so the router has been updated since.
+			if (replies[i].version === VERSION)
+				A.matched = true;
 		});
 		// The Snapshots page opens on the first switch.
 		if (A.page.name === 'snapshots' && !A.page.mac) {
@@ -201,7 +204,7 @@ function mount(box, host) {
 		var to = parsePath(host.path());
 		if (to.name === A.page.name && to.mac === A.page.mac)
 			return;
-		Object.assign(A, { page: to, data: null, error: '', notice: A.keep || null, keep: null, dialog: null, menu: '', row: 0,
+		Object.assign(A, { page: to, data: null, error: '', notice: A.keep || null, keep: null, dialog: null, menu: '', row: 0, edit: '',
 			list: {}, showChanges: false, mirror: null });
 		A.draw();
 		if (root.scrollIntoView && root.getBoundingClientRect().top < 0)
@@ -276,7 +279,8 @@ function drawPage(A) {
 	return [
 		A.down && note('bad', [h('b', null, 'The switch controller is not answering.'), ' Trying again...' +
 			(d ? ' What is below is from ' + duration(A.age()) + ' ago and may be wrong.' : '')]),
-		version && version !== VERSION && note('info', 'The router has a different version of this page. Reload it. If this message stays, install both packages in the same version.',
+		version && version !== VERSION && note('info', A.matched ? 'The router was updated while this page was open. Reload to get the new page.' :
+			'This page is version ' + VERSION + ', but the switch controller is version ' + version + '. If reloading does not help, one of the two packages was not updated: install both again.',
 			button('Reload', function () { A.root.ownerDocument.defaultView.location.reload(); })),
 		clock && !A.noClock && !A.down && note('edit', [h('b', null, 'The router\u2019s clock isn\u2019t set.'), ' ' + clock], [
 			button('Not now', function () { A.set({ noClock: true }); }),

@@ -34,9 +34,14 @@ function list(x) {
 	return Array.isArray(x) ? x : [];
 }
 
-// An empty list comes through GL's Lua as {}, and missing parts must not stop
-// the page, so every reply is put in order here before anything reads it.
+var READS = ['status', 'switch', 'settings', 'snapshots'];
+
+// An empty reply becomes [] in GL's Lua and 0 in LuCI, so from a command both mean
+// that it worked. Missing parts must not stop the page either, so every reply is put in
+// order here before anything reads it.
 function tidy(method, r) {
+	if ((r === 0 || Array.isArray(r) && !r.length) && READS.indexOf(method) < 0)
+		return {};
 	if (!r || typeof r !== 'object' || Array.isArray(r))
 		return { error: 'the switch controller is not answering', down: true };
 	if (r.error)
@@ -159,6 +164,13 @@ function portName(p) {
 
 var TRUNK = 'VLAN 1 untagged, all others tagged';
 
+// What mirroring means for one port, or ''.
+function mirrorNote(mirror, port) {
+	if (!mirror)
+		return '';
+	return mirror.source === port ? 'Copied to port ' + mirror.dest : mirror.dest === port ? 'Copy of port ' + mirror.source : '';
+}
+
 function portSummary(p, networks) {
 	var s = p.mode === 'access' ? 'ACCESS \u00b7 ' + vlanLabel(networks, p.vlan) : 'TRUNK \u00b7 all VLANs';
 	return (p.enabled ? '' : 'OFF \u00b7 ') + s + (p.isolated ? ' \u00b7 isolated' : '');
@@ -178,8 +190,6 @@ function connectedText(c) {
 	case 'devices':
 		if (c.devices.length)
 			return deviceName(c.devices[0]) + (c.count > 1 ? ' +' + (c.count - 1) + ' more' : '');
-		// falls through
-	case 'count':
 		return plural(c.count, 'device');
 	}
 	return 'Nothing';
@@ -262,7 +272,7 @@ function locateLabel(s, busy) {
 }
 
 function ledLabel(s, busy) {
-	return busy || s.led_pending ? 'LED: sending...' : 'LED: ' + (s.led ? 'on' : 'off');
+	return busy || s.led_pending ? 'LED: sending...' : 'LED';
 }
 
 // ---- one switch ----

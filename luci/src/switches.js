@@ -72,8 +72,8 @@ function tile(p, networks) {
 function nameField(A, s, size) {
 	var key = 'name ' + s.mac;
 	return h('span', { class: 'upg-name upg-name-' + size },
-		textField({
-			class: 'upg-quiet', label: 'Name of this switch', max: 32, value: key in A.draft ? A.draft[key] : s.name, cancel: A.draw, disabled: A.down,
+		nameText(A, {
+			key: key, label: 'Name of this switch', max: 32, value: key in A.draft ? A.draft[key] : s.name, disabled: A.down,
 			save: function (text) {
 				A.draft[key] = text;
 				A.act(key, 'rename', { mac: s.mac, name: text }, { done: function () {

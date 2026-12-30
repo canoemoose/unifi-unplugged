@@ -16,9 +16,10 @@ function drawSwitch(A) {
 				h('span', { class: 'upg-weak' }, 'VLANs come from ',
 					place.link ? h('a', { class: 'upg-link', href: A.host.vlanLink }, place.text) : place.text)),
 			line && h('p', { class: 'upg-weak' }, line),
-			A.narrow ? h('div', { key: 'rows', class: 'upg-rows' }, edited(v).ports.map(function (p) { return drawRow(A, v, p); })) :
-				h('div', { key: 'cards', class: 'upg-ports' }, edited(v).ports.map(function (p) { return drawPort(A, v, p); }))),
-		A.narrow ? drawMirrorRow(A, v) : h('div', { key: 'below', class: 'upg-below' }, drawTable(A, s), h('section', { class: 'upg-card' }, h('h3', null, 'Port mirroring'), drawMirror(A, v))),
+			A.narrow ? h('div', { key: 'rows', class: 'upg-rows' }, edited(v).ports.map(function (p) { return drawRow(A, v, p); }), drawMirrorRow(A, v)) :
+				h('div', { key: 'cards', class: 'upg-ports' }, edited(v).ports.map(function (p) { return drawPort(A, v, p); })),
+			!A.narrow && h('div', { key: 'mirror', class: 'upg-mirror' }, h('h4', null, 'Port mirroring'), drawMirror(A, v))),
+		!A.narrow && drawTable(A, s),
 		drawBar(A, v)
 	];
 }
@@ -30,9 +31,21 @@ function drawActions(A, s) {
 	var snaps = button('Snapshots', function () { A.go('snapshots/' + s.mac); });
 	return h('div', { class: 'upg-buttons' },
 		locateButton(A, s),
-		button(ledLabel(s, A.busy.led), function () { A.act('led', 'led', { mac: s.mac, on: !s.led }); },
-			{ disabled: A.busy.led || s.led_pending || !s.online || A.down, title: 'Turns the light on the switch on or off' }),
+		ledSwitch(A, s),
 		A.narrow ? menu(A, 'actions', 'More actions', [reboot, snaps]) : [reboot, snaps]);
+}
+
+// The LED is a setting and not something to do, so it looks like one.
+function ledSwitch(A, s) {
+	var on = 'led' in A.draft ? A.draft.led : s.led;
+	return h('button', {
+		type: 'button', class: 'upg-btn upg-switch', role: 'switch', 'aria-checked': String(!!on), title: 'The light on the front of the switch',
+		disabled: !!(A.busy.led || s.led_pending || !s.online || A.down),
+		onclick: function () {
+			A.draft.led = !on;
+			A.act('led', 'led', { mac: s.mac, on: !on });
+		}
+	}, ledLabel(s, A.busy.led), h('i', { class: 'upg-track' + (on ? ' upg-track-on' : '') }));
 }
 
 // menu is a "..." button that opens a small box.
@@ -49,16 +62,17 @@ function livePort(s, port) {
 	return s.ports.find(function (p) { return p.port === port; }) || { port: port, up: false, connected: { kind: 'none', count: 0, devices: [] }, unknown: true };
 }
 
+// On the phone it is an ordinary field with a label, in the row that is open.
 function portNameField(A, p, lock) {
-	var key = 'pname ' + p.port;
-	return textField({
-		class: 'upg-quiet', label: 'Name of port ' + p.port, placeholder: 'Port ' + p.port, disabled: lock.name || A.down,
+	var key = 'pname ' + p.port, o = {
+		key: key, label: 'Name of port ' + p.port, placeholder: 'Port ' + p.port, disabled: lock.name || A.down,
 		value: key in A.draft ? A.draft[key] : p.name, cancel: A.draw,
 		save: function (text) {
 			A.draft[key] = text;
 			A.stage(key, { port: p.port, name: text });
 		}
-	});
+	};
+	return A.narrow ? textField(o) : nameText(A, o);
 }
 
 function modeButtons(A, p, lock) {
@@ -111,12 +125,13 @@ function light(live) {
 
 function drawPort(A, v, p) {
 	var lock = portLock(v, p.port), live = livePort(v.switch, p.port), changed = changedPorts(v).indexOf(p.port) >= 0;
-	return h('div', { key: p.port, class: 'upg-port' + (changed ? ' upg-changed' : '') },
+	var copy = mirrorNote(edited(v).mirror, p.port);
+	return h('div', { key: p.port, class: 'upg-port' + (copy ? ' upg-copy' : '') + (changed ? ' upg-changed' : '') },
 		h('div', { class: 'upg-port-top' }, h('span', { class: 'upg-grow' }, 'PORT ' + p.port), light(live),
 			p.port !== v.switch.mgmt_port && menu(A, 'port ' + p.port, 'More for port ' + p.port, portSwitches(A, p, lock))),
 		h('div', { class: 'upg-stripe', style: 'background:' + portColour(p, v.vlans.networks) }),
 		portNameField(A, p, lock), modeButtons(A, p, lock), vlanField(A, v, p, lock),
-		(!p.enabled || p.isolated) && h('p', null, !p.enabled && h('span', { class: 'upg-tag' }, 'Off'), p.isolated && h('span', { class: 'upg-tag' }, 'Isolated')),
+		(!p.enabled || p.isolated || copy) && h('p', { class: 'upg-tags' }, !p.enabled && h('span', { class: 'upg-tag' }, 'Off'), p.isolated && h('span', { class: 'upg-tag' }, 'Isolated'), copy && h('span', { class: 'upg-tag upg-tag-on' }, copy)),
 		lock.why && h('p', { class: 'upg-weak' }, lock.why),
 		portCautions(v, p.port));
 }
@@ -125,13 +140,13 @@ function drawPort(A, v, p) {
 
 function drawRow(A, v, p) {
 	var lock = portLock(v, p.port), live = livePort(v.switch, p.port), open = A.row === p.port;
-	var changed = changedPorts(v).indexOf(p.port) >= 0;
-	return h('div', { key: p.port, class: 'upg-row' + (changed ? ' upg-changed' : '') },
+	var changed = changedPorts(v).indexOf(p.port) >= 0, copy = mirrorNote(edited(v).mirror, p.port);
+	return h('div', { key: p.port, class: 'upg-row' + (copy ? ' upg-copy' : '') + (changed ? ' upg-changed' : '') },
 		h('button', { type: 'button', class: 'upg-row-top', 'aria-expanded': String(open), onclick: function () { A.set({ row: open ? 0 : p.port }); } },
 			h('span', { class: 'upg-row-stripe', style: 'background:' + portColour(p, v.vlans.networks) }),
 			h('b', { class: 'upg-row-number' }, p.port),
 			h('span', { class: 'upg-grow' }, h('b', null, p.name || 'Port ' + p.port),
-				h('small', null, portSummary(p, v.vlans.networks)), h('small', null, connectedText(live.connected))),
+				h('small', null, portSummary(p, v.vlans.networks), copy && h('span', { class: 'upg-tag upg-tag-on' }, copy)), h('small', null, connectedText(live.connected))),
 			light(live), h('span', { class: 'upg-arrow' }, open ? '\u25b4' : '\u25be')),
 		open && h('div', { class: 'upg-row-body' },
 			h('label', null, 'Name', portNameField(A, p, lock)), modeButtons(A, p, lock), vlanField(A, v, p, lock),
@@ -156,7 +171,7 @@ function connected(A, live, all) {
 	var open = all || A.list[live.port], show = open ? c.devices : c.devices.slice(0, 1), rest = c.count - show.length;
 	return h('div', null,
 		show.map(function (d) {
-			return h('p', { key: d.mac }, deviceName(d), d.name && d.ip && ' \u00b7 ' + d.ip, (d.name || d.ip) && h('small', null, d.mac));
+			return h('p', { key: d.mac }, h('span', { class: d.name ? '' : 'upg-nowrap' }, deviceName(d)), d.name && d.ip && [' \u00b7 ', h('span', { class: 'upg-nowrap' }, d.ip)], (d.name || d.ip) && h('small', null, d.mac));
 		}),
 		c.devices.length > 1 && !all && link(open ? 'Show less' : '+' + (c.count - 1) + ' more', function () {
 			A.list[live.port] = !open;
@@ -166,9 +181,9 @@ function connected(A, live, all) {
 }
 
 function drawTable(A, s) {
-	return h('section', { class: 'upg-card' }, h('h3', null, 'Ports and connected devices'),
+	return h('section', { key: 'devices', class: 'upg-card' }, h('h3', null, 'Connected devices'),
 		!s.ports.length ? h('p', { key: 'none', class: 'upg-weak' }, 'Nothing is known until the switch checks in.') :
-			h('div', { key: 'table', class: 'upg-scroll' }, h('table', null,
+			h('div', { key: 'table', class: 'upg-scroll' }, h('table', { class: 'upg-devices' },
 				h('thead', null, h('tr', null, ['Port', 'Link', 'Connected', 'Received', 'Sent', 'Errors', 'Drops'].map(function (t, i) {
 					return h('th', { key: t, class: i > 2 ? 'upg-right' : '' }, t);
 				}))),
@@ -198,7 +213,6 @@ function drawMirror(A, v) {
 		return c.ports.filter(function (p) { return not.indexOf(p.port) < 0; }).map(function (p) { return { value: p.port, text: portName(p) }; });
 	};
 	return [
-		h('p', { class: 'upg-weak' }, 'Copies everything on one port to another, for a laptop with a packet analyser.'),
 		h('label', null, 'Copy from', choice({ label: 'Copy from', value: m.source, disabled: lock, closed: A.draw,
 			options: [{ value: 0, text: 'Off' }].concat(ports([])), save: function (x) { pick(Number(x), m.dest); } })),
 		m.source > 0 && h('label', { key: 'dest' }, 'Copy to', choice({ label: 'Copy to', value: m.dest, disabled: lock, closed: A.draw,
@@ -209,11 +223,11 @@ function drawMirror(A, v) {
 
 function drawMirrorRow(A, v) {
 	var m = edited(v).mirror, open = A.row === 'mirror';
-	return h('section', { key: 'mirror', class: 'upg-card' }, h('div', { class: 'upg-row' },
+	return h('div', { key: 'mirror', class: 'upg-row' },
 		h('button', { type: 'button', class: 'upg-row-top', 'aria-expanded': String(open), onclick: function () { A.set({ row: open ? 0 : 'mirror' }); } },
 			h('span', { class: 'upg-grow' }, h('b', null, 'Port mirroring'), h('small', null, m ? 'Port ' + m.source + ' is copied to port ' + m.dest : 'Off')),
 			h('span', { class: 'upg-arrow' }, open ? '\u25b4' : '\u25be')),
-		open && h('div', { class: 'upg-row-body' }, drawMirror(A, v))));
+		open && h('div', { class: 'upg-row-body' }, drawMirror(A, v)));
 }
 
 // ---- the bar ----

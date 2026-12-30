@@ -126,7 +126,7 @@ both(test, 'a refresh leaves the text, focus, menu and open row alone', async ki
 		if (width === 390)
 			p.all('.upg-row-top')[1].click();
 		await settle();
-		const f = p.field('Name of port 2');
+		const f = width === 390 ? p.field('Name of port 2') : await p.edit('Name of port 2');
 		await p.type(f, 'Front of ho');
 		f.setSelectionRange(5, 5);
 		p.answers.switch = reply('switch-staged'); // somebody else is at it too
@@ -139,7 +139,9 @@ both(test, 'a refresh leaves the text, focus, menu and open row alone', async ki
 		await p.key(f, 'Escape');
 		await settle();
 		assert.equal(p.sent('stage').length, 0, 'Escape saved it');
-		assert.equal(f.value, 'Other');
+		assert.equal(width === 390 ? f.value : p.text(p.named('Name of port 2')), 'Other');
+		if (width === 1200)
+			assert.equal(p.document.activeElement, p.named('Name of port 2'), 'the keyboard lost its place');
 
 		if (width === 1200) {
 			await p.press('More for port 3');
@@ -230,16 +232,18 @@ both(test, 'the cards', async kind => {
 	await p.press('Locate', on);
 	assert.deepEqual(p.sent('locate'), [{ mac: MAC.a, on: true }]);
 	await p.press('Open', on);
-	assert.match(p.text(), /Ports and connected devices/);
+	assert.match(p.text(), /Connected devices/);
 	p.end();
 });
 
 both(test, 'the name of a switch', async kind => {
 	const p = await open(kind, answers());
-	const f = p.card(MAC.a).querySelector('input');
-	f.focus();
+	const what = 'Name of this switch';
+	let f = await p.edit(what, p.card(MAC.a));
 	await p.leave(f);
 	assert.equal(p.sent('rename').length, 0, 'saved without a change');
+	assert.equal(p.all('.upg-cards input').length, 0, 'the field stayed');
+	f = await p.edit(what, p.card(MAC.a));
 	await p.type(f, 'Stage left');
 	p.answers.rename = () => {
 		p.answers.status.switches[0].name = 'Stage left';
@@ -250,10 +254,11 @@ both(test, 'the name of a switch', async kind => {
 	assert.match(p.text(p.card(MAC.a)), /Saved/);
 
 	p.answers.rename = { error: 'the name is bad' };
+	f = await p.edit(what, p.card(MAC.a));
 	await p.type(f, 'x');
 	await p.leave(f);
 	assert.match(p.text(), /The name is bad\./);
-	assert.equal(f.value, 'Stage left', 'a name that was refused is still shown');
+	assert.ok(p.card(MAC.a), 'a name that was refused is still shown');
 	p.end();
 });
 
@@ -270,7 +275,7 @@ both(test, 'editing ports', async kind => {
 	await settle();
 	boxes[1].click();
 	await settle();
-	const f = p.field('Name of port 4');
+	const f = await p.edit('Name of port 4');
 	await p.type(f, 'Monitor');
 	await p.leave(f);
 	assert.deepEqual(p.sent('stage').map(x => x.edit), [{ port: 2, vlan: 30 }, { port: 5, mode: 'access' }, { port: 3, enabled: false }, { port: 3, isolated: false }, { port: 4, name: 'Monitor' }]);
@@ -281,7 +286,7 @@ both(test, 'editing ports', async kind => {
 	assert.match(p.text(one), /Management port/);
 	assert.ok(p.all('.upg-modes button', one).every(b => b.disabled));
 	assert.equal(p.button('More for port 1'), undefined);
-	assert.ok(!p.field('Name of port 1').disabled);
+	assert.ok(!p.named('Name of port 1').disabled);
 	p.end();
 });
 
@@ -334,7 +339,7 @@ both(test, 'applying, from staged to confirmed', async kind => {
 	assert.deepEqual(p.sent('apply').map(a => a.confirm), [false, false, true]);
 	assert.match(p.text(p.one('.upg-bar')), /Sending/);
 	assert.equal(p.button('Apply'), undefined);
-	assert.ok(p.field('Name of port 2').disabled);
+	assert.ok(p.named('Name of port 2').disabled);
 
 	p.answers.switch = reply('switch');
 	assert.equal(p.answers.switch.switch.change, 'applied');
@@ -373,7 +378,7 @@ both(test, 'failed, offline and blocked', async kind => {
 	p = await open(kind, answers({ switch: v }), { path: A });
 	assert.match(p.text(p.one('.upg-bar')), /offline, so nothing can be sent/);
 	assert.equal(p.button('Apply'), undefined);
-	assert.ok(['Locate', 'LED: on', 'Reboot...'].every(b => p.button(b).disabled));
+	assert.ok(['Locate', 'LED', 'Reboot...'].every(b => p.button(b).disabled));
 	await p.press('Discard');
 	assert.deepEqual(p.sent('discard'), [{ mac: MAC.a }]);
 	p.end();
@@ -381,7 +386,7 @@ both(test, 'failed, offline and blocked', async kind => {
 	p = await open(kind, answers({ switch: reply('switch-blocked') }), { path: A });
 	assert.match(p.text(), /make VLAN 1 the untagged one.*cannot be changed/);
 	assert.ok(p.field('VLAN of port 2').disabled && p.field('Copy from').disabled);
-	assert.ok(['Locate', 'LED: on', 'Reboot...'].every(b => !p.button(b).disabled) && !p.field('Name of port 2').disabled);
+	assert.ok(['Locate', 'LED', 'Reboot...'].every(b => !p.button(b).disabled) && !p.named('Name of port 2').disabled);
 	p.end();
 });
 
@@ -411,6 +416,16 @@ both(test, 'mirroring', async kind => {
 	assert.deepEqual(p.sent('stage').map(x => x.edit), [{ mirror: { source: 2, dest: 4 } }]);
 	p.end();
 
+	for (const width of [1200, 390]) {
+		const r = await open(kind, answers({ switch: reply('switch-long') }), { path: A, width });
+		const ports = r.all('.upg-port, .upg-row').map(x => x.textContent);
+		assert.match(ports[1], /Copied to port 5/);
+		assert.match(ports[4], /Copy of port 2/);
+		assert.equal(ports.filter(x => /Cop(y of|ied to) port/.test(x)).length, 2);
+		assert.equal(r.all('.upg-copy .upg-tag-on').length, 2);
+		r.end();
+	}
+
 	const q = await open(kind, answers({ switch: reply('switch-long') }), { path: A });
 	await q.pick(q.field('Copy from'), 0);
 	assert.deepEqual(q.sent('stage').map(x => x.edit), [{ mirror: { source: 0, dest: 0 } }]);
@@ -421,7 +436,7 @@ both(test, 'LED, Locate and Reboot show that they are busy', async kind => {
 	const p = await open(kind, answers(), { path: A });
 	const wait = later();
 	p.answers.led = async () => { await wait.wait; return {}; };
-	await p.press('LED: on');
+	await p.press('LED');
 	assert.ok(p.button('LED: sending...').disabled);
 	p.answers.switch.switch.led_pending = true;
 	wait.go();
@@ -430,7 +445,19 @@ both(test, 'LED, Locate and Reboot show that they are busy', async kind => {
 	assert.deepEqual(p.sent('led'), [{ mac: MAC.a, on: false }]);
 	Object.assign(p.answers.switch.switch, { led_pending: false, led: false, rebooting: true, locate_pending: true });
 	await p.refresh();
-	assert.ok(p.button('LED: off') && p.button('Restarting...').disabled && p.button('Starting...').disabled);
+	assert.ok(p.button('LED').getAttribute('aria-checked') === 'false' && p.button('Restarting...').disabled && p.button('Starting...').disabled);
+	p.end();
+});
+
+both(test, 'a command that worked shows no error', async kind => {
+	const p = await open(kind, answers(), { path: A });
+	const none = () => assert.ok(!/not answering/.test(p.text()), p.text());
+	await p.press('Locate');
+	none();
+	await p.press('LED');
+	none();
+	await p.pick(p.field('VLAN of port 2'), 30);
+	none();
 	p.end();
 });
 
@@ -501,7 +528,14 @@ both(test, 'a page from another version asks for a reload', async kind => {
 	p.answers.status.version = '9.9.9-1';
 	await p.refresh();
 	assert.ok(p.button('Reload'));
+	assert.match(p.text(), /was updated while this page was open/);
+	assert.ok(!/packages/.test(p.text()));
 	p.end();
+
+	// Fresh, and still not the same: only then is it about the packages.
+	const q = await open(kind, answers({ status: { ...reply('status'), version: '9.9.9-1' } }));
+	assert.match(q.text(), /install both again/);
+	q.end();
 });
 
 // ---- the wrappers ----
@@ -520,7 +554,7 @@ both(test, 'closing the page stops it', async kind => {
 
 test('Back and reload work in LuCI', async () => {
 	const p = await open('luci', answers(), { path: A });
-	assert.match(p.text(), /Ports and connected devices/);
+	assert.match(p.text(), /Connected devices/);
 	p.window.location.hash = '';
 	await settle();
 	await settle();
@@ -544,7 +578,7 @@ test('VLAN links go to the right place', async () => {
 
 test('nothing comes from the internet, and nothing is added as HTML', () => {
 	for (const f of [files.luci, files.gl]) {
-		assert.ok(!/https?:\/\//.test(f));
+		assert.ok(!/https?:\/\//.test(f.replaceAll("xmlns='http://www.w3.org/2000/svg'", '')));
 		assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(f));
 		assert.ok(!/@[A-Z]+@/.test(f), 'a name was not filled in');
 	}

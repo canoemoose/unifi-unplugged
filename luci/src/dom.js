@@ -135,22 +135,64 @@ function textField(o) {
 	return h('input', {
 		type: 'text', class: 'upg-in ' + (o.class || ''), value: o.value, maxlength: o.max || 32, placeholder: o.placeholder,
 		'aria-label': o.label, disabled: !!o.disabled, inputmode: o.inputmode, autocomplete: 'off', spellcheck: 'false',
+		onmount: o.onmount,
 		onfocus: function (ev) { ev.target._was = ev.target.value; },
 		onkeydown: function (ev) {
-			if (ev.key === 'Escape') {
+			var enter = ev.key === 'Enter' && !ev.isComposing;
+			if (!enter && ev.key !== 'Escape')
+				return;
+			// Or the same key press would go on to what gets the focus next.
+			ev.preventDefault();
+			if (!enter)
 				ev.target.value = ev.target._was;
-				ev.target.blur();
-			} else if (ev.key === 'Enter' && !ev.isComposing)
-				ev.target.blur();
+			ev.target._byKey = true;
+			ev.target.blur();
 		},
 		onblur: function (ev) {
-			var text = ev.target.value.trim(), was = ev.target._was;
+			var text = ev.target.value.trim(), was = ev.target._was, key = ev.target._byKey;
+			ev.target._byKey = false;
 			if (was === undefined || text === was)
-				o.cancel();
+				o.cancel(key);
 			else
-				o.save(text);
+				o.save(text, key);
 		}
 	});
+}
+
+// nameText is a name with a pencil beside it. Pressing it gives a field in its
+// place, until that is left. o is as for textField, and has a key.
+function nameText(A, o) {
+	var end = function (byKey) {
+		A.edit = '';
+		A.refocus = byKey ? o.key : '';
+	};
+	if (A.edit === o.key)
+		return h('span', { key: 'edit ' + o.key, class: 'upg-name', style: '--u-was:' + A.editWidth + 'px' }, textField(Object.assign({}, o, {
+			onmount: function (el) {
+				el.focus();
+				el.select();
+			},
+			cancel: function (byKey) {
+				end(byKey);
+				A.draw();
+			},
+			save: function (text, byKey) {
+				end(byKey);
+				o.save(text);
+			}
+		})));
+	return h('button', {
+		key: 'show ' + o.key, type: 'button', class: 'upg-name-text', disabled: !!o.disabled, title: o.disabled ? null : 'Rename',
+		'aria-label': o.label + ': ' + (o.value || o.placeholder),
+		onclick: function (ev) { A.set({ edit: o.key, editWidth: ev.currentTarget.offsetWidth }); },
+		onmount: function (el) {
+			// Someone using the keyboard carries on from here.
+			if (A.refocus === o.key) {
+				A.refocus = '';
+				el.focus();
+			}
+		}
+	}, h('span', { class: o.value ? '' : 'upg-unnamed' }, o.value || o.placeholder), !o.disabled && h('i', { class: 'upg-pencil' }));
 }
 
 function choice(o) {
