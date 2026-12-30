@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 
@@ -37,7 +38,7 @@ func rpc(args []string, in io.Reader, out io.Writer) error {
 		_, err = out.Write(control.NewClient(rpcSocket).RPC(args[1], b))
 		return err
 	}
-	return usage()
+	return errors.New("usage: rpc list | rpc call <method>")
 }
 
 // rpcSocket is changed by tests.

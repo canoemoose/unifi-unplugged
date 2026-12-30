@@ -11,36 +11,23 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"time"
 
 	"unifi-unplugged/daemon/internal/controller"
 	"unifi-unplugged/daemon/internal/desired"
-	"unifi-unplugged/daemon/internal/snapshot"
 )
 
 type request struct {
 	MAC     string          `json:"mac"`
-	Force   bool            `json:"force,omitempty"`
 	Command json.RawMessage `json:"command,omitempty"`
 	Seconds int             `json:"seconds,omitempty"`
-	On      bool            `json:"on,omitempty"`
 }
 
-// applyRequest is a whole config, or the number of a snapshot to restore.
-type applyRequest struct {
-	MAC     string          `json:"mac"`
-	Confirm bool            `json:"confirm,omitempty"`
-	Config  json.RawMessage `json:"config,omitempty"`
-	Seq     int             `json:"seq,omitempty"`
-}
-
-// Wanted is the config of one switch.
-type Wanted struct {
-	Config desired.Config `json:"config"`
-	Saved  bool           `json:"saved"` // false: none yet, Config is the default
+type stageRequest struct {
+	MAC    string          `json:"mac"`
+	Config json.RawMessage `json:"config"`
 }
 
 type benchRequest struct {
@@ -61,35 +48,19 @@ func Handler(c *controller.Controller, bench bool) http.Handler {
 		json.NewEncoder(w).Encode(v)
 	}
 	m.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) { answer(w, c.Status(), nil) })
-	m.HandleFunc("GET /config", func(w http.ResponseWriter, r *http.Request) {
-		cfg, saved, err := c.Wanted(r.FormValue("mac"))
-		answer(w, Wanted{cfg, saved}, err)
-	})
-	m.HandleFunc("GET /snapshots", func(w http.ResponseWriter, r *http.Request) {
-		list, err := c.Snapshots(r.FormValue("mac"))
-		answer(w, list, err)
-	})
-	apply := func(do func(applyRequest) ([]string, error)) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			var q applyRequest
-			err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&q)
-			var notes []string
-			if err == nil {
-				notes, err = do(q)
-			}
-			answer(w, notes, err)
+	// Taking a whole config is only for the command line.
+	m.HandleFunc("POST /config/stage", func(w http.ResponseWriter, r *http.Request) {
+		var q stageRequest
+		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&q)
+		var cfg desired.Config
+		if err == nil {
+			cfg, err = desired.Parse(q.Config)
 		}
-	}
-	m.HandleFunc("POST /config/apply", apply(func(q applyRequest) ([]string, error) {
-		cfg, err := desired.Parse(q.Config)
-		if err != nil {
-			return nil, err
+		if err == nil {
+			err = c.StageConfig(q.MAC, cfg)
 		}
-		return c.Apply(q.MAC, cfg, q.Confirm)
-	}))
-	m.HandleFunc("POST /snapshots/restore", apply(func(q applyRequest) ([]string, error) {
-		return c.Restore(q.MAC, q.Seq, q.Confirm)
-	}))
+		answer(w, nil, err)
+	})
 	action := func(do func(request) error) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			var q request
@@ -102,13 +73,10 @@ func Handler(c *controller.Controller, bench bool) http.Handler {
 			}
 		}
 	}
-	m.HandleFunc("POST /adopt", action(func(q request) error { return c.Adopt(q.MAC) }))
-	m.HandleFunc("POST /forget", action(func(q request) error { return c.Forget(q.MAC, q.Force) }))
 	m.HandleFunc("POST /reload", func(w http.ResponseWriter, _ *http.Request) {
 		changed, err := c.Reload()
 		answer(w, changed, err)
 	})
-	m.HandleFunc("POST /locate", action(func(q request) error { return c.Locate(q.MAC, q.On) }))
 	m.HandleFunc("POST /rpc/{method}", serveRPC(c))
 	if bench {
 		m.HandleFunc("POST /bench/config", func(w http.ResponseWriter, r *http.Request) {
@@ -182,7 +150,7 @@ func (c *Client) do(method, path string, in, out any) error {
 	}
 	resp, err := c.http.Do(r)
 	if err != nil {
-		return fmt.Errorf("is the daemon running? %w", err)
+		return fmt.Errorf("controller not responding: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound && strings.HasPrefix(path, "/bench/") {
@@ -203,47 +171,47 @@ func (c *Client) Status() (s []controller.Status, err error) {
 	return s, c.do(http.MethodGet, "/status", nil, &s)
 }
 
+// ConfirmError is a question: asking again with confirm set will do it.
+type ConfirmError struct{ Text string }
+
+func (e *ConfirmError) Error() string { return e.Text }
+
+// Call runs one of Methods, as the pages do. out may be nil.
+func (c *Client) Call(method string, args map[string]any, out any) error {
+	in, err := json.Marshal(args)
+	if err != nil {
+		return err
+	}
+	b := c.RPC(method, in)
+	var p problem
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	switch {
+	case p.Confirm:
+		return &ConfirmError{p.Error}
+	case p.Error != "":
+		return errors.New(p.Error)
+	case out == nil:
+		return nil
+	}
+	return json.Unmarshal(b, out)
+}
+
 // Adopt adopts a waiting switch.
 func (c *Client) Adopt(mac string) error {
-	return c.do(http.MethodPost, "/adopt", request{MAC: mac}, nil)
+	return c.Call("adopt", map[string]any{"mac": mac}, nil)
 }
 
-// Forget drops a switch and its key.
-func (c *Client) Forget(mac string, force bool) error {
-	return c.do(http.MethodPost, "/forget", request{MAC: mac, Force: force}, nil)
-}
-
-// Config returns the saved config of a switch.
-func (c *Client) Config(mac string) (w Wanted, err error) {
-	return w, c.do(http.MethodGet, "/config?mac="+url.QueryEscape(mac), nil, &w)
-}
-
-// Apply asks for a new config, as JSON. See controller.Apply.
-func (c *Client) Apply(mac string, config []byte, confirm bool) (notes []string, err error) {
-	err = c.do(http.MethodPost, "/config/apply", applyRequest{MAC: mac, Config: config, Confirm: confirm}, &notes)
-	return notes, err
-}
-
-// Snapshots lists the old configs of a switch, oldest first.
-func (c *Client) Snapshots(mac string) (s []snapshot.Snapshot, err error) {
-	return s, c.do(http.MethodGet, "/snapshots?mac="+url.QueryEscape(mac), nil, &s)
-}
-
-// Restore applies an old config.
-func (c *Client) Restore(mac string, seq int, confirm bool) (notes []string, err error) {
-	err = c.do(http.MethodPost, "/snapshots/restore", applyRequest{MAC: mac, Seq: seq, Confirm: confirm}, &notes)
-	return notes, err
+// StageConfig puts a whole config, as JSON, where edits wait to be applied.
+func (c *Client) StageConfig(mac string, config []byte) error {
+	return c.do(http.MethodPost, "/config/stage", stageRequest{mac, config}, nil)
 }
 
 // Reload makes the daemon read the settings file again if it was edited.
 func (c *Client) Reload() (changed bool, err error) {
 	err = c.do(http.MethodPost, "/reload", nil, &changed)
 	return changed, err
-}
-
-// Locate starts or stops the flashing light.
-func (c *Client) Locate(mac string, on bool) error {
-	return c.do(http.MethodPost, "/locate", request{MAC: mac, On: on}, nil)
 }
 
 // BenchConfig sends a trial config. It returns the lines an undo leaves out.

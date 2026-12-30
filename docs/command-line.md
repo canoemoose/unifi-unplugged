@@ -1,49 +1,144 @@
 # Command line
 
-The daemon has a command line that does the same jobs as the web interface. Run it on the router, over SSH.
+Run `unplugged` on the router, over SSH. It shares its state with the web interface: changes made in one show in the other.
 
-## Commands
+`<switch>` is a name, a MAC address, or the end of one (4 digits or more). Put a name with spaces in quotes.
 
-| Command | Action |
+## Show
+
+| Command | Shows |
 |---|---|
-| `unifi-unplugged cli status` | List switches |
-| `unifi-unplugged cli adopt <mac>` | Adopt a waiting switch |
-| `unifi-unplugged cli forget <mac>` | Factory reset an online switch, then delete its key, config and snapshots |
-| `unifi-unplugged cli forget -force <mac>` | Delete the key, config and snapshots of an offline switch, without resetting it |
-| `unifi-unplugged cli config show <mac>` | Print config as JSON |
-| `unifi-unplugged cli config apply [-confirm] <mac> <file>` | Apply config from a JSON file |
-| `unifi-unplugged cli snapshot list <mac>` | List snapshots |
-| `unifi-unplugged cli snapshot restore [-confirm] <mac> <number>` | Restore a snapshot |
-| `unifi-unplugged cli locate <mac> on\|off` | Flash the LED for up to 2 minutes |
-| `unifi-unplugged cli reload` | Read the config file again after an edit |
-| `unifi-unplugged version` | Print the version |
-
-After `forget -force`, the switch keeps its config and its old key. It needs a factory reset by button before it can be adopted again.
+| `unplugged` or `unplugged list` | Switches |
+| `unplugged <switch>` | Ports and connected devices |
+| `unplugged <switch> port 2` | One port, with every device on it |
+| `unplugged vlans` | VLANs on the router |
+| `unplugged log [-f]` | Log, or follow it |
+| `unplugged help` | All commands |
 
 ## Change config
 
-```sh
-unifi-unplugged cli config show <mac> > config.json
-vi config.json
-unifi-unplugged cli config apply <mac> config.json
+These wait until you apply them. Put several port settings on one line if you like.
+
+```
+unplugged FOH port 2 access 20 name "Lighting desk"
+unplugged FOH port 4 off
+unplugged FOH changes
+unplugged FOH apply
 ```
 
-The file holds the whole config: `led`, five `ports`, and an optional `mirror`, for example `"mirror": {"source": 5, "dest": 3}`. A port looks like this:
-
-```json
-{ "port": 2, "name": "FOH", "mode": "access", "vlan": 20, "enabled": true, "isolated": false }
-```
-
-| Key | Value |
+| Command | Change |
 |---|---|
-| `mode` | `trunk` (VLAN 1 untagged, all others tagged) or `access` |
-| `vlan` | VLAN of an access port |
-| `manual` | `true` for a VLAN that is not on the router |
+| `port <n> access [vlan]` | Access port |
+| `port <n> trunk` | Trunk: VLAN 1 untagged, all others tagged |
+| `port <n> name <name>` | Port name. `""` removes it |
+| `port <n> on` \| `off` | Enable or disable |
+| `port <n> isolate on` \| `off` | Port isolation |
+| `mirror <from> <to>` \| `mirror off` | Port mirroring |
+| `restore <n>` | Config from a snapshot |
+| `import <file>` | Config from a file made by `export` |
+| `changes` | List what is waiting |
+| `apply` \| `discard` | Send it, or drop it |
 
-- `apply` waits until the switch confirms. If the switch does not check in within 30 seconds, the change is dropped and nothing is saved.
-- The uplink port must stay an enabled trunk, not isolated and not a mirror destination.
-- A change that could cut off another adopted switch needs `-confirm`.
-- The previous config is saved as a snapshot. The last 10 are kept for each switch.
+- `apply` waits for the switch to confirm. If the switch does not check in within 30 seconds, nothing is changed.
+- Each `apply` takes a snapshot of the previous config.
+- Changes that are waiting are lost if the controller restarts.
+
+## Act at once
+
+| Command | Action |
+|---|---|
+| `unplugged adopt <switch> [name] [copy <switch>]` | Adopt, with config copied from another switch if given |
+| `rename <name>` | Rename |
+| `led on` \| `off` | LED |
+| `locate [off]` | Flash LED for 2 minutes |
+| `snapshot <name>` | Take a snapshot |
+| `snapshots` | List snapshots. `snapshots delete <n>` deletes one taken by hand |
+| `export` | Print saved config as JSON |
+| `revert` | Undo a change that cut off another switch |
+| `reboot` | Restart |
+| `reset` | Factory reset. Saved config is kept, and restored on re-adoption |
+| `forget` | Factory reset, and delete all saved config |
+| `unplugged all reset` \| `forget` | The same for every online switch |
+
+`reboot`, `reset` and `forget` ask first, and so does `apply` if it could cut off another switch. For scripts, `-y` at the start or end answers yes. Without it, a script that gives no answer changes nothing. A command that fails exits with status 1.
+
+## Examples
+
+**Adopt a switch**, using the last 4 digits of its MAC address:
+
+```
+$ unplugged list
+NAME                MAC                STATE                 IP             FIRMWARE   CHECKED IN
+USW-Flex-Mini 5310  00:00:5e:00:53:10  waiting for adoption  192.168.8.140  2.1.6.762  4 s ago
+
+$ unplugged adopt 5310 FOH
+adopting, takes about 30 s
+```
+
+**Set up ports**, check, then send:
+
+```
+unplugged FOH port 2 access 20 name "Lighting desk"
+unplugged FOH port 3 access 30 name "Sound desk"
+unplugged FOH port 4 on access 10 name "Show control"
+unplugged FOH port 5 trunk name "To stage left"
+unplugged FOH changes
+unplugged FOH apply
+```
+
+**Find what is on a port:**
+
+```
+$ unplugged FOH port 4
+PORT  NAME          MODE                 LINK  CONNECTED
+4     Show control  access 10 (Control)  1G    show-laptop  10.10.0.21  00:00:5e:00:53:33
+                                               show-backup  10.10.0.22  00:00:5e:00:53:34
+```
+
+**Capture traffic** of the lighting desk, with a laptop in port 4 for now, then stop:
+
+```
+unplugged FOH mirror 2 4
+unplugged FOH apply
+unplugged FOH mirror off
+unplugged FOH apply
+```
+
+**Go back to an earlier config:**
+
+```
+unplugged FOH snapshots
+unplugged FOH restore 12
+unplugged FOH apply
+```
+
+**Copy config to another switch**, when adopting it or later:
+
+```
+unplugged adopt 5311 "Stage left" copy FOH
+```
+
+```
+unplugged FOH export > /tmp/foh.json
+unplugged "Stage left" import /tmp/foh.json
+unplugged "Stage left" apply
+```
+
+**Replace a dead switch:** save its config, forget it, and give the config to the new one:
+
+```
+unplugged FOH export > /tmp/foh.json
+unplugged FOH forget
+unplugged adopt 5312 FOH
+unplugged FOH import /tmp/foh.json
+unplugged FOH apply
+```
+
+**Run from your own computer**, with no questions asked:
+
+```
+ssh root@192.168.8.1 unplugged -y FOH reboot
+```
 
 ## Files
 
@@ -52,17 +147,7 @@ The file holds the whole config: `led`, five `ports`, and an optional `mirror`, 
 | `/etc/config/unplugged` | Config, in UCI format |
 | `/etc/unifi-unplugged/` | Management keys, state and snapshots |
 
-You can edit `/etc/config/unplugged` by hand. Then run `reload_config`, and check `unifi-unplugged cli status` for errors. The daemon sends the change at the next check-in. It ignores a config that is not valid, and removes comments when it next writes the file.
-
-**An edit by hand skips the `-confirm` check and takes no snapshot.** Use `config apply` where you can.
-
-## Log
-
-```sh
-logread -e unifi-unplugged
-```
-
-The log level is on the Settings page.
+After editing `/etc/config/unplugged` by hand, run `reload_config`, then check `unplugged` for errors. **An edit by hand goes out without a check for switches it could cut off, and without a snapshot.**
 
 ## Bench tools
 
@@ -75,4 +160,4 @@ These are for development, and are not in the packages:
 | `daemon/cmd/handoff` | Tells a factory-default Flex Mini its controller's address, over port 22 |
 | `daemon/cmd/vlanprobe` | Sends VLAN-tagged test frames, and reports what arrives |
 
-The daemon also has bench commands, which are off unless it is started with `-bench`. See `p2-scope.md`.
+The daemon also has bench commands (`unifi-unplugged bench`), which are off unless it is started with `-bench`. See `p2-scope.md`; the `cli` in its examples is no longer needed.

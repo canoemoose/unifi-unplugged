@@ -279,7 +279,7 @@ func TestService(t *testing.T) {
 			r.holds("192.0.2.1:8080", "60", "/usr/sbin/unifi-unplugged")
 			m, log = r.service("reload")
 			want(t, m, "8080", "")
-			if !strings.Contains(log, "program cli reload") || strings.Contains(log, "dnsmasq") {
+			if !strings.Contains(log, "program reload") || strings.Contains(log, "dnsmasq") {
 				t.Errorf("reload: %s", log)
 			}
 

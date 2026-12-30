@@ -181,15 +181,37 @@ func (c *Controller) StageSnapshot(mac string, seq int) error {
 	if err != nil {
 		return err
 	}
-	d.edits = &stagedEdits{base: d.current().Clone(), config: s.Config}
-	if led := s.Config.LED; led != d.current().LED {
+	d.stageAll(s.Config)
+	return nil
+}
+
+// StageConfig puts a whole config in place of any edits, to look at and apply.
+func (c *Controller) StageConfig(mac string, cfg desired.Config) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d, err := c.editable(mac)
+	if err != nil {
+		return err
+	}
+	if err := cfg.Check(); err != nil {
+		return err
+	}
+	if err := cfg.CheckManagement(d.mgmtPort()); err != nil {
+		return err
+	}
+	d.stageAll(cfg)
+	return nil
+}
+
+func (d *device) stageAll(cfg desired.Config) {
+	d.edits = &stagedEdits{base: d.current().Clone(), config: cfg}
+	if led := cfg.LED; led != d.current().LED {
 		d.edits.led = &led
 	}
 	if d.wantErr == nil {
 		d.forgetEmptyEdits()
 	}
 	d.clearOutcome()
-	return nil
 }
 
 // ApplyStaged applies the staged edits, under the same rules as Apply. They

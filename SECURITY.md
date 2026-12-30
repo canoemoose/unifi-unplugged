@@ -4,7 +4,7 @@ UniFi Unplugged holds the keys that manage your switches, so please report vulne
 
 On GitHub, open the repository's **Security** tab and choose **Report a vulnerability**. Do not open a public issue.
 
-Include the version (Settings page, or `unifi-unplugged version`), the router's firmware, and the steps to reproduce. **Do not include keys, router backups or unedited packet captures.**
+Include the version (Settings page, or `unifi-unplugged version` over SSH), the router's firmware, and the steps to reproduce. **Do not include keys, router backups or unedited packet captures.**
 
 Only the latest release gets fixes.
 

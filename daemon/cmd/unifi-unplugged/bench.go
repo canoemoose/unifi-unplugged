@@ -16,15 +16,15 @@ import (
 
 func benchUsage() error {
 	return fmt.Errorf(`usage:
-  %[1]s cli bench config [flags] <mac> [key=value ...]
+  %[1]s bench config [flags] <mac> [key=value ...]
       send these system_cfg lines with the normal config, in place of any sent
       before; no lines means the normal config
         -undo 60s                      go back this long after sending
         -undo-line key=value           also send this line when going back (repeatable)
         -mgmt led_enabled=false        change a mgmt_cfg line (repeatable)
-  %[1]s cli bench cmd <mac> set-locate       send one command
-  %[1]s cli bench cmd <mac> '{"_type":...}'  the same, as raw JSON
-  %[1]s cli bench interval <mac> <seconds>   check-in interval; 0 is the normal one`, app.Name)
+  %[1]s bench cmd <mac> set-locate       send one command
+  %[1]s bench cmd <mac> '{"_type":...}'  the same, as raw JSON
+  %[1]s bench interval <mac> <seconds>   check-in interval; 0 is the normal one`, app.Name)
 }
 
 // lineList is a flag that can be given more than once.

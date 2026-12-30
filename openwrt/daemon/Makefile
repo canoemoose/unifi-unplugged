@@ -49,6 +49,7 @@ define Package/$(PKG_NAME)/install
 	$(INSTALL_DIR) $(1)/usr/sbin $(1)/usr/lib/$(NAME) $(1)/etc/init.d $(1)/etc/config \
 		$(1)/lib/upgrade/keep.d $(1)/usr/libexec/rpcd $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_BIN) ./bin/daemon $(1)/usr/sbin/$(NAME)
+	$(LN) $(NAME) $(1)/usr/sbin/$(ID)
 	$(INSTALL_BIN) $(F)/watchdog.sh $(F)/keep-package.sh $(1)/usr/lib/$(NAME)/
 	$(INSTALL_BIN) $(F)/init $(1)/etc/init.d/$(NAME)
 	$(INSTALL_CONF) $(F)/config $(1)/etc/config/$(ID)

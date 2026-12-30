@@ -140,7 +140,7 @@ name_off() {
 # procd leaves alone whatever has not changed, and restarts the rest.
 reload_service() {
 	start
-	"$PROG" cli reload >/dev/null 2>&1
+	"$PROG" reload >/dev/null 2>&1
 	return 0
 }
 

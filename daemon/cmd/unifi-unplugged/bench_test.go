@@ -11,7 +11,7 @@ import (
 )
 
 func (r *rig) cli(args ...string) error {
-	return cli(append([]string{"-socket", filepath.Join(r.dir, "sock")}, args...))
+	return cliOn(filepath.Join(r.dir, "sock"), args)
 }
 
 // The command line, socket, daemon and a fake switch together.

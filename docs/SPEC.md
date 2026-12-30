@@ -130,7 +130,7 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 - Subcommands:
   - `unifi-unplugged daemon` — the service;
   - `unifi-unplugged rpc list|call` — the rpcd exec plugin, talks to the daemon over `/var/run/unifi-unplugged.sock`;
-  - `unifi-unplugged cli …` — status, adopt, forget, config, snapshot, locate, reload, and later reset, for SSH debugging.
+  - `unplugged …`, a second name for the same program: the command line, with everything the pages can do. Edits are staged and applied as on the page; what cannot be undone asks y/N (Matt, 30 Dec 2026). See `docs/command-line.md`.
 - Logging: to syslog (`logread -e unifi-unplugged`), levels configurable in UCI.
 
 ### 5.2 rpcd plugin
@@ -536,7 +536,7 @@ Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selecte
   - `docs/quick-start.md` gives the one-line reinstall (`opkg install /etc/unifi-unplugged/pkg/*.ipk`). Removing the package on purpose deletes the copy;
   - while the plugin is missing the switches keep running their last config, and they're managed again as soon as it's reinstalled, because the keys survived;
   - optional experiment X3: a boot script in the keep list that reinstalls automatically.
-- **LuCI presence:** if LuCI isn't installed, the package still works headless via `unifi-unplugged cli`, with a post-install message pointing to GL admin → System → Advanced Settings.
+- **LuCI presence:** if LuCI isn't installed, the package still works headless via `unplugged`, with a post-install message pointing to GL admin → System → Advanced Settings.
 
 ## 9. Packaging and build
 - Repo layout:

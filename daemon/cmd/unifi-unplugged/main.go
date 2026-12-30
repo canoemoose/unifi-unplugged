@@ -1,4 +1,5 @@
-// Command unifi-unplugged is the controller daemon and its command line.
+// Command unifi-unplugged is the controller daemon and its command line. The
+// package installs it under a second, shorter name for people to type.
 package main
 
 import (
@@ -11,9 +12,10 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
-	"text/tabwriter"
 	"time"
 
 	"unifi-unplugged/daemon/internal/app"
@@ -31,25 +33,12 @@ import (
 	"unifi-unplugged/daemon/internal/vlans"
 )
 
-func usage() error {
-	return fmt.Errorf(`usage:
-  %[1]s daemon [flags]            run the controller (-h lists the flags)
-  %[1]s cli status                list switches
-  %[1]s cli adopt <mac>           adopt a waiting switch
-  %[1]s cli forget [-force] <mac> drop a switch: its key, settings and snapshots
-  %[1]s cli config show <mac>     print its settings, to edit and apply
-  %[1]s cli config apply [-confirm] <mac> <file.json>
-  %[1]s cli snapshot list <mac>   list its earlier settings
-  %[1]s cli snapshot restore [-confirm] <mac> <number>
-  %[1]s cli locate <mac> on|off   flash its light, for up to 2 minutes
-  %[1]s cli reload                read the settings file again after editing it
-  %[1]s cli bench ...             bench tests, if the daemon was started with -bench
-  %[1]s rpc list|call <method>    for rpcd, which the web pages go through
-  %[1]s version`, app.Name)
-}
-
 func main() {
-	if err := run(os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
+	do := run
+	if filepath.Base(os.Args[0]) == app.ID && !slices.Equal(os.Args[1:], []string{"version"}) {
+		do = cli // so that a switch can have any name
+	}
+	if err := do(os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -57,22 +46,20 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return usage()
+		return cli(nil)
 	}
 	switch args[0] {
 	case "daemon":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return daemon(ctx, args[1:])
-	case "cli":
-		return cli(args[1:])
 	case "rpc":
 		return rpc(args[1:], os.Stdin, os.Stdout)
 	case "version":
 		fmt.Println(app.Version)
 		return nil
 	}
-	return usage()
+	return cli(args)
 }
 
 func daemon(ctx context.Context, args []string) error {
@@ -264,91 +251,4 @@ func routerMAC(listen string) string {
 		}
 	}
 	return ""
-}
-
-func cli(args []string) error {
-	fs := flag.NewFlagSet("cli", flag.ContinueOnError)
-	socket := fs.String("socket", app.Socket(), "control socket")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if fs.NArg() == 0 {
-		return usage()
-	}
-	c, cmd, rest := control.NewClient(*socket), fs.Arg(0), fs.Args()[1:]
-	switch {
-	case cmd == "status" && len(rest) == 0:
-		list, err := c.Status()
-		if err != nil {
-			return err
-		}
-		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-		fmt.Fprintln(w, "MAC\tNAME\tMODEL\tFIRMWARE\tIP\tSTATE\tLAST CHECK-IN")
-		for _, s := range list {
-			ago := "not since start"
-			if s.SecondsAgo >= 0 {
-				ago = fmt.Sprintf("%ds ago", s.SecondsAgo)
-			}
-			if !s.Online {
-				ago += " (offline)"
-			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", s.MAC, s.Name, s.Model, s.Firmware, s.IP, s.State, ago)
-		}
-		if err := w.Flush(); err != nil {
-			return err
-		}
-		for _, s := range list {
-			if s.Locating {
-				fmt.Printf("%s: locating\n", s.MAC)
-			}
-			for _, m := range s.Warnings {
-				fmt.Printf("%s: %s\n", s.MAC, m)
-			}
-		}
-		return nil
-	case cmd == "adopt" && len(rest) == 1:
-		if err := c.Adopt(rest[0]); err != nil {
-			return err
-		}
-		fmt.Println("adopting: it takes the switch a few check-ins, see status")
-		return nil
-	case cmd == "config" && len(rest) > 0:
-		return configCLI(c, rest)
-	case cmd == "snapshot" && len(rest) > 0:
-		return snapshotCLI(c, rest)
-	case cmd == "locate" && len(rest) == 2 && (rest[1] == "on" || rest[1] == "off"):
-		if err := c.Locate(rest[0], rest[1] == "on"); err != nil {
-			return err
-		}
-		fmt.Printf("locate %s: it takes up to about 10 seconds to reach the switch\n", rest[1])
-		return nil
-	case cmd == "reload" && len(rest) == 0:
-		changed, err := c.Reload()
-		if err != nil {
-			return err
-		}
-		if changed {
-			fmt.Println("the settings were read again: edits go out as switches check in, and status shows any problem")
-		} else {
-			fmt.Println("the settings have not been edited")
-		}
-		return nil
-	case cmd == "bench":
-		return benchCLI(c, rest)
-	case cmd == "forget":
-		ff := flag.NewFlagSet("forget", flag.ContinueOnError)
-		force := ff.Bool("force", false, "forget it even though it is offline, so cannot be reset")
-		if err := ff.Parse(rest); err != nil {
-			return err
-		}
-		if ff.NArg() != 1 {
-			return usage()
-		}
-		if err := c.Forget(ff.Arg(0), *force); err != nil {
-			return err
-		}
-		fmt.Println("forgetting: a switch that is online is reset first, see status")
-		return nil
-	}
-	return usage()
 }

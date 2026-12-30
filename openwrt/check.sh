@@ -87,6 +87,7 @@ files <<EOF
 755 ./usr/lib/$NAME/watchdog.sh
 755 ./usr/libexec/rpcd/$ID
 755 ./usr/sbin/$NAME
+777 ./usr/sbin/$ID
 644 ./usr/share/rpcd/acl.d/$NAME.json
 EOF
 depends libc nftables uci uclient-fetch
