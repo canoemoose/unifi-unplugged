@@ -1,113 +1,172 @@
 # UniFi Unplugged
 
-A lightweight controller for UniFi switches that runs on an OpenWrt router, for kits that work with no internet.
+A lightweight controller for UniFi switches that runs on an OpenWrt router, with no internet, cloud account or separate server.
 
-**Status:** early development. It can adopt a USW-Flex-Mini and set its ports, VLANs, mirror and LED, from web pages on the router or from the command line, and installs as two OpenWrt packages. It has been tried on a Mango 2 with one switch. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+![Status: early release](https://img.shields.io/badge/status-early%20release-orange)
+![OpenWrt 22.03 and 25.12](https://img.shields.io/badge/OpenWrt-22.03%20%7C%2025.12-00B5E2?logo=openwrt&logoColor=white)
+![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
+![Installed size: under 10 MB](https://img.shields.io/badge/installed%20size-%3C%2010%20MB-lightgrey)
 
-UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
+![Page for one switch: a card for each port with its name, mode and VLAN, and a table of connected devices](docs/screenshots/switch.png)
 
-## Build and test
+It is made for portable kits, such as those used at live events: a travel router and a few small switches that need VLANs changed quickly on site.
 
-You need Go 1.27.4 or later (an older Go 1.21+ downloads it by itself). Once per PC, fetch the OpenWrt programs the tests use (a few MB, into `~/openwrt-sdk/host`, no password):
+> UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
 
+## Features
+
+- **Adoption** of factory-default switches, with saved config restored on re-adoption
+- **Port config:** name, access or trunk, VLAN, enable or disable, isolation, mirroring
+- **VLANs read from the router**, so names and numbers are defined once
+- **Staged changes:** edits are reviewed, then applied together, with confirmation from the switch
+- **Snapshots** of earlier config, and an offer to revert if a change cuts a switch off
+- **Connected devices** per port, with hostname, IP address, traffic and errors
+- **Locate, LED, reboot, factory reset and forget**
+- **Web interface** inside the router's own, on desktop and phone, plus a command line over SSH
+
+<p align="center">
+  <img src="docs/screenshots/switches.png" alt="Overview of three switches, with each port coloured by VLAN" width="64%">
+  <img src="docs/screenshots/phone.png" alt="The page for one switch on a phone" width="26%">
+</p>
+
+The screenshots show example data.
+
+## Compatibility
+
+### Switches
+
+| Model | Status |
+|---|---|
+| USW-Flex-Mini | Supported. Tested on firmware 2.1.6.762 |
+| US-8, US-8-60W | Planned |
+| Other UniFi switches | Listed when they check in, but cannot be adopted |
+
+### Routers
+
+| Router | Firmware | Status |
+|---|---|---|
+| GL.iNet Mango 2 (GL-MG1300) | GL.iNet 4.11.2 (OpenWrt 22.03.4) | Tested |
+| `ramips/mt7621`, package architecture `mipsel_24kc` | OpenWrt 25.12 | Packages built and checked, not yet tested on a router |
+
+Other architectures need a build of their own. The daemon uses up to about 15 MB of RAM.
+
+## Limitations
+
+- This is an early release. One real switch has been tested; kits of up to ten switches have been tested with simulated ones.
+- **A switch can have one controller only.** A switch managed by another UniFi controller must be factory reset before adoption.
+- A Flex Mini trunk carries VLAN 1 untagged and all other VLANs tagged. It cannot carry a chosen set.
+- Switches are managed on VLAN 1, which must be untagged on the router's LAN port.
+- Changes are not rolled back automatically. If a change cuts a switch off from the router, it may need a factory reset by button.
+- Firmware upgrades, routing, Wi-Fi and access points are not managed.
+
+## Installation
+
+**Back up the router first.**
+
+Download the two packages for your OpenWrt version from the [Releases](../../releases) page, or [build them](#build-the-packages):
+
+- `unifi-unplugged`: the controller
+- `luci-app-unifi-unplugged`: the web interface
+
+Copy both to the router and install them together. The router needs no internet connection.
+
+GL.iNet firmware (OpenWrt 22.03):
+
+```sh
+scp -O *-openwrt-22.03.ipk root@192.168.8.1:/tmp/
+ssh root@192.168.8.1 'opkg install /tmp/*unifi-unplugged-*.ipk'
 ```
+
+OpenWrt 25.12:
+
+```sh
+scp -O *-openwrt-25.12.apk root@192.168.1.1:/tmp/
+ssh root@192.168.1.1 'apk add --allow-untrusted /tmp/*unifi-unplugged-*.apk'
+```
+
+Then log in to the router and open **Network › Switches**. The [quick start](docs/quick-start.md) covers adoption, port config, troubleshooting, router upgrades and removal. The [command-line reference](docs/command-line.md) covers use over SSH.
+
+## How it works
+
+```mermaid
+flowchart LR
+    browser[Browser] --> web[Router's web interface]
+    web --> daemon[unifi-unplugged daemon]
+    openwrt[OpenWrt VLANs and DHCP] --> daemon
+    daemon <-->|inform protocol, port 8080| switches[UniFi switches]
+```
+
+- Switches check in to the router over HTTP on port 8080, using UniFi's inform protocol. The daemon answers with config and commands.
+- The router resolves the name `unifi` to itself, so a factory-default switch finds the controller.
+- If port 8080 is in use, as on GL.iNet firmware, the daemon listens on 8088 and redirects LAN traffic for 8080 to it. A watchdog removes the redirect if the daemon stops.
+- The daemon listens on the LAN address only, and changes no saved router config except its own file.
+- Switches keep working with their last config when the router is off.
+
+## Security
+
+- Each adopted switch gets its own management key, stored in `/etc/unifi-unplugged/` on the router. Keys are not logged or shown.
+- **Router backups contain these keys.** Anyone who has them can control the switches.
+- To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Development
+
+| Path | Contents |
+|---|---|
+| `daemon/` | Controller and bench tools, in Go |
+| `luci/` | Web interface, in plain JavaScript |
+| `openwrt/` | Package definitions and build script |
+| `test/` | Test fixtures, and a script to fetch test tools |
+| `docs/SPEC.md` | Design |
+| `docs/findings/` | Results of hardware tests |
+
+### Run the tests
+
+Tests run on Linux and need no hardware. Fetch the OpenWrt tools they use once (into `~/openwrt-sdk/host`):
+
+```sh
 test/tools/get-tools.sh
 ```
 
-Then, from `daemon/`:
+Controller, with Go 1.27.4 or later:
 
-```
-go test ./...
-```
-
-That one command runs everything, including adoptions of fake switches. No hardware or network is needed. The settings are tested with the real `uci` of both OpenWrt releases, the service script with their real shell libraries, and the watchdog with real `nftables` in a private network. The `vlanprobe` socket test uses virtual cables; it skips itself where Linux user namespaces or the `ip` command are missing.
-
-The web pages have their own tests. They need [Volta](https://volta.sh) (or the Node version in `luci/package.json`), and `npm install` once. From `luci/`:
-
-```
-npm test
+```sh
+cd daemon && go test ./...
 ```
 
-They run the finished pages in a stand-in browser, against answers saved from the real daemon.
+Web interface, with the Node version in `luci/package.json` ([Volta](https://volta.sh) selects it):
 
-Build the packages (the result goes in `dist/`, which git ignores):
-
+```sh
+cd luci && npm install && npm test
 ```
+
+### Simulate switches
+
+`fakeswitch` acts as one or more Flex Minis, so you can try the controller without hardware:
+
+```sh
+cd daemon && go run ./cmd/fakeswitch -url http://192.168.8.1:8080/inform -n 4
+```
+
+### Build the packages
+
+Put the OpenWrt SDK archives for 22.03.4 and 25.12 (`ramips/mt7621`) in `~/openwrt-sdk`, then run:
+
+```sh
 openwrt/build.sh
 ```
 
-It needs the OpenWrt SDKs for 22.03.4 and 25.12, `ramips/mt7621`, in `~/openwrt-sdk`. For each release it makes two packages: `unifi-unplugged` (the daemon) and `luci-app-unifi-unplugged` (the web pages). It also checks them: files, modes, dependencies and size.
+The packages are written to `dist/`.
 
-## Run
+## Credits
 
-`docs/quick-start.md` covers installing it and using the web pages. On GL.iNet firmware they are in GL's own interface, under Network › Switches, and in LuCI as a fallback. On plain OpenWrt they are in LuCI, under Network › Switches.
+Knowledge of the protocol comes from published community documentation, open-source projects and traffic observed from the author's own switch. This project contains no Ubiquiti code or firmware, and its authors did not disassemble Ubiquiti firmware. One source, Flex Direct, derived its list of Flex Mini config keys from static analysis of the firmware.
 
-The command line does the same jobs. On the router:
+- [unifi-emu](https://pkg.go.dev/oddparts.dev/unifi-emu): inform packet format and simulated devices
+- [Flex Direct](https://github.com/0raculo/usw-flex-mini-direct): Flex Mini adoption and config format
 
-```
-unifi-unplugged cli status
-unifi-unplugged cli adopt <mac>
-unifi-unplugged cli forget <mac>
-```
-
-Then, for an adopted switch that is online:
-
-```
-unifi-unplugged cli config show <mac> > config.json
-unifi-unplugged cli config apply <mac> config.json
-unifi-unplugged cli snapshot list <mac>
-unifi-unplugged cli snapshot restore <mac> <number>
-unifi-unplugged cli locate <mac> on
-```
-
-Edit `config.json` between the first two. It holds the whole config: `led`, five `ports` and an optional `"mirror": {"source": 5, "dest": 3}`. A port is a `trunk` (VLAN 1 untagged, every other VLAN tagged) or `access` with a `vlan`. Add `"manual": true` for a VLAN the router does not have:
-
-```
-{ "port": 2, "name": "FOH", "mode": "access", "vlan": 20, "enabled": true, "isolated": false }
-```
-
-- `apply` waits and says whether the switch confirmed it. If the switch does not check in within 30 seconds, the change is dropped and nothing is saved. There is no automatic undo.
-- The port that leads to the router must stay a trunk that is on, not isolated and not receiving a mirror. A change that could cut off another adopted switch needs `-confirm`.
-- The old config is kept as a snapshot each time, the last 10 per switch.
-- `forget` resets the switch to factory state, then deletes its key, config and snapshots. For one that is offline, `forget -force` deletes them without the reset; it then needs its button pressed before it can be adopted again.
-
-### Settings
-
-They are in `/etc/config/unplugged` (spec 5.4). The daemon writes that file, and drops any comments in it. You can also edit it: run `reload_config` afterwards, then `unifi-unplugged cli status` to see any problem. An edit goes to each switch at its next check-in. A mistake leaves that switch as it is. **An edit skips the "needs `-confirm`" check and takes no snapshot,** so prefer `config apply`.
-
-Keys, state and snapshots are in `/etc/unifi-unplugged/`.
-
-### What the service does
-
-- Listens on the LAN address only, found from `option interface`, and restarts if that address changes.
-- Makes the router answer the name `unifi`, through a file in RAM.
-- Uses port 8080. If LuCI has it, as on GL.iNet firmware, the daemon uses 8088, redirects LAN traffic for 8080 to it and passes LuCI's pages through (spec 6.2.1).
-- A watchdog checks the daemon every 5 seconds. If it stops answering, the redirect goes at once, so LuCI is back on 8080, and after 30 seconds the daemon is restarted.
-
-No saved router setting outside its own file is changed.
-
-`ubus call unplugged status` and the other methods are for the web pages.
-
-`cmd/informlog` (logs what a switch sends), `cmd/handoff` (sends the port 22 message) and `cmd/vlanprobe` (sends VLAN-tagged test frames and reports what arrives) are bench tools. The daemon also has bench commands, off unless it is started with `-bench`. `docs/p2-scope.md` shows how to use them.
-
-## Layout
-
-- `daemon/`: the controller, in Go
-- `luci/`: the web pages, and their tests
-- `openwrt/`: the packages. `openwrt/name` holds the project's names and version
-- `test/tools/`: fetches the programs the tests use
-- `test/golden/`: scrubbed real packets used by the tests
-
-- `brief.md`: the current task for Claude Code
-- `CLAUDE.md`: project conventions
-- `docs/SPEC.md`: the design
-- `docs/mockups/`: planned screens
-- `docs/findings/`: results of hardware checks
-
-## Backups
-
-A backup of the router includes the switches' settings, snapshots and management keys. Keep it somewhere safe: anyone with the keys could control the switches.
+Their licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licence
 
-MIT. See `LICENSE`.
+[MIT](LICENSE)
