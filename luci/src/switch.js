@@ -2,17 +2,16 @@
 
 function drawSwitch(A) {
 	var v = A.data.switch, s = v.switch, networks = v.vlans.networks, place = vlanPlace(A.host.kind, v.gl);
-	var line = layoutNote(v.gl, v.vlans.layout);
+	var line = layoutNote(v.gl, v.vlans.layout), settling = !A.down && isSettling(s), locked = settling ? ' upg-locked' : '';
 	return [
 		crumbs(A, s.name),
-		!A.down && isSettling(s) && h('div', { key: 'settling' }, note('info', 'Provisioning: config locked until complete')),
-		h('header', null,
-			nameField(A, s, 'h2'), status(pill(s, A.down)),
-			h('span', { class: 'upg-weak upg-grow' }, switchLine(s, A.down)),
-			drawActions(A, s)),
+		settling && h('div', { key: 'settling' }, note('info', 'Provisioning: config locked until complete')),
+		h('header', { class: 'upg-switch-top' + locked },
+			h('div', { class: 'upg-head' }, h('div', { class: 'upg-who' }, nameField(A, s, 'h2'), status(pill(s, A.down))), drawActions(A, s)),
+			h('div', { class: 'upg-under upg-weak' }, switchLine(s, A.down))),
 		drawProblems(A, v.vlans.problems, v.gl),
 		otherWarnings(v).map(function (w, i) { return h('div', { key: 'w' + i }, note('edit', sentence(w))); }),
-		h('section', { key: 'ports', class: 'upg-card' },
+		h('section', { key: 'ports', class: 'upg-card' + locked },
 			h('div', { class: 'upg-title' }, h('h3', null, 'Ports'), legend(networks), h('span', { class: 'upg-grow' }),
 				h('span', { class: 'upg-weak' }, 'VLANs: ',
 					place.link ? h('a', { class: 'upg-link', href: A.host.vlanLink }, place.text) : place.text)),

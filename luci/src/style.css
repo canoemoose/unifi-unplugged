@@ -56,6 +56,10 @@
 .upg small { display: block; color: var(--u-weak); font-size: 12px; font-weight: 400; }
 .upg-page > * { margin-bottom: 16px; }
 .upg-stale { opacity: .55; }
+/* While a switch is being adopted, what is locked looks as it does on a stale
+   page. The rest is still live, and stays as it is. */
+.upg-card.upg-locked { opacity: .55; }
+.upg .upg-switch-top.upg-locked .upg-btn:disabled { opacity: .275; }
 .upg-weak { color: var(--u-weak); font-size: 13px; }
 .upg-amber { color: var(--u-warn); font-size: 13px; }
 .upg-green { color: var(--u-good); font-size: 13px; white-space: nowrap; }
@@ -71,6 +75,20 @@
 	padding: 0;
 	background: none;
 }
+/* The name and state of a switch with its buttons, and its details on a line
+   below. The details change length all the time, so they must not share a line
+   with the buttons. A long name wraps in its own space. */
+.upg .upg-switch-top { row-gap: 2px; }
+.upg-head { display: flex; flex: 1 1 100%; align-items: flex-start; justify-content: space-between; gap: 8px 12px; min-width: 0; }
+.upg-who { display: flex; flex: 1 1 0; align-items: center; gap: 12px; min-width: 0; }
+.upg-who > .upg-name { flex: 0 1 auto; }
+.upg-who > .upg-pill { flex: none; }
+.upg-head > .upg-buttons { flex: none; flex-wrap: nowrap; min-height: 40px; }
+.upg-under { flex: 1 1 100%; min-width: 0; line-height: 20px; font-variant-numeric: tabular-nums; }
+.upg-narrow .upg-head { flex-wrap: wrap; }
+.upg-narrow .upg-who { flex: 1 1 100%; }
+.upg-narrow .upg-who > .upg-name { flex: 1 1 0; }
+.upg.upg-narrow .upg-switch-top { row-gap: 8px; }
 .upg-crumbs { color: var(--u-weak); font-size: 13px; overflow-wrap: anywhere; }
 .upg .upg-link {
 	display: inline;

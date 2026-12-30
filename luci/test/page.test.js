@@ -450,6 +450,7 @@ both(test, 'nothing can be changed while a switch is being adopted', async kind 
 	const a = answers({ switch: s });
 	const p = await open(kind, a, { path: A });
 	assert.match(p.text(), /Provisioning: config locked/);
+	assert.equal(p.all('.upg-locked').length, 2, 'the header and the ports do not look locked');
 	for (const name of ['Name of port 2', 'Copy from'])
 		assert.ok(p.all('[aria-label="' + name + '"]').every(x => x.disabled), name);
 	for (const name of ['ACCESS', 'TRUNK', 'Reboot...', 'LED', 'Locate']) {
@@ -459,6 +460,7 @@ both(test, 'nothing can be changed while a switch is being adopted', async kind 
 	s.switch.state = 'in sync';
 	await p.refresh();
 	assert.doesNotMatch(p.text(), /Provisioning: config locked/);
+	assert.equal(p.all('.upg-locked').length, 0);
 	assert.ok(!p.button('Reboot...').disabled);
 	p.end();
 });
