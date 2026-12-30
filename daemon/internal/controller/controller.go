@@ -28,6 +28,7 @@ import (
 const (
 	noopInterval = 10 * time.Second
 	// onlineFor covers two missed check-ins at the factory rate of 30 seconds.
+	// An adopted switch checks in every 10, so applyWithin is enough for it.
 	onlineFor = 90 * time.Second
 	// maxSends is how often a config is sent before giving up (spec 6.3).
 	maxSends = 3
@@ -78,6 +79,7 @@ type Config struct {
 	Names      Names
 	Clock      Clock  // nil means the time is right
 	RouterName string // shown for the port that leads to it
+	RTC        bool   // the router has a clock that runs while it is off
 	LogLevel   *slog.LevelVar
 	Setup      Setup
 	GL         bool // on GL.iNet firmware
@@ -112,6 +114,7 @@ type device struct {
 	uptimeAt   time.Time
 	reboot     rebootState
 	edits      *stagedEdits
+	links      []linkChange
 
 	bench benchState
 }
@@ -499,7 +502,12 @@ func (c *Controller) Forget(mac string, force bool) error {
 	return nil
 }
 
+// online must agree with reachable for an adopted switch, or the pages would
+// call it online and say in the same breath that it is offline.
 func (c *Controller) online(d *device) bool {
+	if d.Adopted && !d.reset && d.bench.interval == 0 {
+		return c.reachable(d)
+	}
 	return d.seen && c.cfg.Now().Sub(d.lastSeen) < onlineFor
 }
 
@@ -540,10 +548,12 @@ type Status struct {
 	Uptime     int  `json:"uptime"` // seconds, or -1
 	Rebooting  bool `json:"rebooting,omitempty"`
 	// LocatePending is set until the switch has started or stopped flashing.
-	LocatePending bool         `json:"locate_pending,omitempty"`
-	Staged        int          `json:"staged"` // how many changes are not applied
-	Devices       int          `json:"devices"`
-	Ports         []PortStatus `json:"ports,omitempty"`
+	LocatePending bool `json:"locate_pending,omitempty"`
+	Staged        int  `json:"staged"` // how many changes are not applied
+	Devices       int  `json:"devices"`
+	// Lost are switches that Revert may bring back.
+	Lost  []Lost       `json:"lost,omitempty"`
+	Ports []PortStatus `json:"ports,omitempty"`
 }
 
 // Status lists every known switch in MAC order.
@@ -582,7 +592,7 @@ func (c *Controller) status(d *device) Status {
 	}
 	if d.stored && !d.reset {
 		s.Adopted, s.MgmtPort = true, d.mgmtPort()
-		s.Ports = c.portStatus(d, nil)
+		s.Ports, s.Lost = c.portStatus(d, nil), c.lost(d)
 		for _, p := range s.Ports {
 			if p.Connected.Kind == Devices {
 				s.Devices += p.Connected.Count

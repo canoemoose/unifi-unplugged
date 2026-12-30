@@ -87,6 +87,7 @@ var Methods = map[string]Method{
 	"apply": {Args: map[string]any{"mac": "", "confirm": false}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error {
 		return c.ApplyStaged(a.MAC, a.Confirm)
 	})},
+	"revert": {Args: map[string]any{"mac": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.Revert(a.MAC) })},
 	"restore": {Args: map[string]any{"mac": "", "seq": 0}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error {
 		return c.StageSnapshot(a.MAC, a.Seq)
 	})},

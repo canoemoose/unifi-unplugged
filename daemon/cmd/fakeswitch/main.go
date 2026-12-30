@@ -37,7 +37,7 @@ func main() {
 	n := flag.Int("n", 1, "how many switches, up to 50")
 	group := flag.Int("group", 0, "0 to 255: a number for this set, so that two sets have different MACs")
 	devices := flag.Int("devices", 4, "devices on each of ports 2 to 4, up to 200")
-	chain := flag.Bool("chain", false, "plug each switch into port 5 of the one before, not all into the router")
+	chain := flag.Bool("chain", false, "plug each switch into port 5 of the one before, not all into the router; a wrong setting there cuts off those behind it")
 	every := flag.Duration("every", 10*time.Second, "time between check-ins")
 	flag.Parse()
 	if *url == "" || *n < 1 || *n > 50 || *group < 0 || *group > 255 || *devices < 0 || *devices > 200 || *every < time.Second || flag.NArg() > 0 {
@@ -51,13 +51,26 @@ func main() {
 			time.Sleep(*every * time.Duration(i) / time.Duration(*n)) // not all at once
 			for start := time.Now(); ; time.Sleep(*every) {
 				f.Uptime = int(time.Since(start).Seconds())
-				f.Post(*url)
+				if !*chain || reaches(all, i) {
+					f.Post(*url)
+				}
 			}
 		}()
 	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
+}
+
+// reaches reports whether the links from the router to switch i of a chain
+// work: port 5 of each before it must be on, and pass untagged traffic.
+func reaches(all []*flexminitest.Switch, i int) bool {
+	for _, f := range all[:i] {
+		if p := f.Port(5); p.Off || p.MirrorOf != 0 || p.PVID > 1 {
+			return false
+		}
+	}
+	return true
 }
 
 // fleet makes the switches. The MACs are of the kind anyone may use.

@@ -4,6 +4,7 @@
 	var host = {
 		kind: 'gl',
 		vlanLink: '#/vlan',
+		logLink: '#/logview',
 		call: function (method, args) {
 			// GL's code puts in the login. Without isCancel it would drop the
 			// answer, and never say so, when another page is opened.

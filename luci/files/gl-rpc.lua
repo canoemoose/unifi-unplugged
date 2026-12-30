@@ -4,7 +4,7 @@ local ubus = require "oui.ubus"
 
 local methods = {
 	"status", "switch", "vlans", "settings", "snapshots",
-	"stage", "discard", "apply", "restore", "adopt", "forget", "rename", "led", "locate",
+	"stage", "discard", "apply", "revert", "restore", "adopt", "forget", "rename", "led", "locate",
 	"reboot", "snapshot_save", "snapshot_delete", "set_clock", "set_log_level"
 }
 

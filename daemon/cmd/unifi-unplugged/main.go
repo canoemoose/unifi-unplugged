@@ -138,7 +138,7 @@ func daemon(ctx context.Context, args []string) error {
 		Store: st, Desired: settings, Snapshots: snapshot.NewFile(*stateDir),
 		InformURL: *informURL, RouterMAC: router, Log: log, OnInform: onInform,
 		VLANs: vlans.NewReader(*configDir, *iface, *uplink), Names: names.New(*configDir, *leases, *arp),
-		Clock: clock.New(*clockFile), RouterName: host, LogLevel: level, GL: notGL == nil,
+		Clock: clock.New(*clockFile), RTC: clock.HasRTC(), RouterName: host, LogLevel: level, GL: notGL == nil,
 		Setup: controller.Setup{Interface: *iface, Listen: *listen},
 	})
 	if err != nil {

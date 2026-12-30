@@ -2,7 +2,7 @@
 
 var METHODS = {
 	status: [], switch: ['mac'], settings: [], snapshots: ['mac'],
-	stage: ['mac', 'edit'], discard: ['mac'], apply: ['mac', 'confirm'], restore: ['mac', 'seq'],
+	stage: ['mac', 'edit'], discard: ['mac'], apply: ['mac', 'confirm'], revert: ['mac'], restore: ['mac', 'seq'],
 	adopt: ['mac', 'name', 'copy_from'], forget: ['mac'], rename: ['mac', 'name'], led: ['mac', 'on'], locate: ['mac', 'on'],
 	reboot: ['mac'], snapshot_save: ['mac', 'name'], snapshot_delete: ['mac', 'seq'], set_clock: ['time'], set_log_level: ['level']
 };
@@ -14,6 +14,7 @@ Object.keys(METHODS).forEach(function (m) {
 var host = {
 	kind: 'luci',
 	vlanLink: L.url('admin/network/network'),
+	logLink: L.url('admin/status/logs'),
 	call: function (method, args) {
 		return calls[method].apply(null, METHODS[method].map(function (k) { return args[k]; }));
 	},

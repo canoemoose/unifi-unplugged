@@ -731,7 +731,7 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 	if m := call("set_clock", `{"time":1}`); m["error"] == nil {
 		t.Errorf("set_clock: %v", m)
 	}
-	for args, method := range map[string]string{"{" + id + "}": "forget", "{" + id + `,"seq":99}`: "restore", "{": "status",
+	for args, method := range map[string]string{"{" + id + "}": "forget", "{" + id + `,"seq":99}`: "restore", "{" + id + `,"confirm":true}`: "revert", "{": "status",
 		"{" + id + `,"edit":{"port":2,"vlam":20}}`: "stage", `{"mac":"x"}`: "adopt", `{}`: "switch", `{"level":"loud"}`: "set_log_level"} {
 		if m := call(method, args); m["error"] == nil {
 			t.Errorf("%s %s was accepted: %v", method, args, m)

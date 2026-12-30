@@ -385,7 +385,8 @@
 .upg th { color: var(--u-weak); font-weight: 600; white-space: nowrap; }
 .upg tbody tr:last-child > * { border-bottom: 0; }
 .upg .upg-right { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.upg-facts th { width: 120px; }
+.upg-facts th { width: 120px; vertical-align: middle; }
+.upg-with-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 
 /* The bar with the unsaved changes stays in sight at the bottom. */
 .upg-bar {

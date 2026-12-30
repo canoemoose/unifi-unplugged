@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"@ID@": [ "stage", "discard", "apply", "restore", "adopt", "forget", "rename", "led", "locate",
+				"@ID@": [ "stage", "discard", "apply", "revert", "restore", "adopt", "forget", "rename", "led", "locate",
 					"reboot", "snapshot_save", "snapshot_delete", "set_clock", "set_log_level" ]
 			}
 		}

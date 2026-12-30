@@ -109,10 +109,11 @@ func (c *Controller) SetClock(t time.Time) error {
 type ClockInfo struct {
 	State clock.State `json:"state"`
 	Time  int64       `json:"time"` // seconds since 1970, as the router has it
+	RTC   bool        `json:"rtc"`  // it has a clock that runs while it is off
 }
 
 func (c *Controller) clockInfo() ClockInfo {
-	i := ClockInfo{State: clock.NTP, Time: time.Now().Unix()}
+	i := ClockInfo{State: clock.NTP, Time: time.Now().Unix(), RTC: c.cfg.RTC}
 	if c.cfg.Clock != nil {
 		c.clockSet()
 		i.State = c.cfg.Clock.State()

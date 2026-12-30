@@ -287,6 +287,9 @@ func (c *Controller) takePending(d *device) {
 			c.drop(d, "config not saved: "+err.Error())
 			return
 		}
+		if !p.ledOnly {
+			c.noteLinks(d, p.config)
+		}
 		cfg := p.config
 		d.want, d.wantErr = &cfg, nil
 	}

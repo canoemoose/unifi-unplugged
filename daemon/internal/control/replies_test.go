@@ -232,6 +232,17 @@ func TestSavedReplies(t *testing.T) {
 	s.save("status-reset", s.rpc("status", nil))
 	_ = c
 
+	// A switch that a change to its link has cut off.
+	s = newStage(t, "gl-page-vlans")
+	a, _ = s.adopt(macA, "Flex-A"), s.adopt(macB, "Flex-B")
+	a.Neighbours = map[int][]string{5: {macB}}
+	s.checkIn(a)
+	s.apply(a, map[string]any{"port": 5, "mode": "access", "vlan": 20})
+	s.now = s.now.Add(31 * time.Second)
+	s.checkIn(a)
+	s.save("status-lost", s.rpc("status", nil))
+	s.save("switch-lost", s.rpc("switch", mac(macA)))
+
 	// The router's untagged network is the wrong one, then a mix, then nothing we know.
 	for name, network := range map[string]string{"blocked": "gl-page-vlans", "mixed": "gl-mixed", "unknown": ""} {
 		text := "config interface 'other'\n"
@@ -253,7 +264,7 @@ func TestSavedReplies(t *testing.T) {
 
 	// Nothing may be saved that no test here makes.
 	files, _ := filepath.Glob(filepath.Join(replies, "*.json"))
-	if len(files) != 18 {
-		t.Errorf("%d saved replies, want 18: %s", len(files), fmt.Sprint(files))
+	if len(files) != 20 {
+		t.Errorf("%d saved replies, want 20: %s", len(files), fmt.Sprint(files))
 	}
 }

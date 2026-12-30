@@ -396,12 +396,16 @@ function problemText(p, place) {
 	var s = sentence(p.text), more = s + (/\.$/.test(s) ? ' ' : '. ');
 	if (p.blocks)
 		return more + 'Port config locked until fixed in ' + place.fix + '.';
-	return p.code === 'none-tagged' ? s : more + 'VLANs configured in ' + place.fix + '.';
+	return more + 'VLANs configured in ' + place.fix + '.';
 }
 
 function layoutNote(gl, layout) {
 	return gl && ['bridge-vlan', '8021q', 'swconfig'].indexOf(layout) >= 0 ?
 		'VLANs configured in LuCI, not shown in GL.iNet pages' : '';
+}
+
+function noOtherVLANs(table) {
+	return table.problems.some(function (p) { return p.code === 'none-tagged'; });
 }
 
 // The banner, if the router's clock was never set and is out by over 2 minutes.

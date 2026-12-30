@@ -6,6 +6,7 @@
     }
   ],
   "clock": {
+    "rtc": false,
     "state": "unset",
     "time": 1797498720
   },

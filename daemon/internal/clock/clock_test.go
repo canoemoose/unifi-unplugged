@@ -2,6 +2,7 @@ package clock
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -44,4 +45,17 @@ func TestClock(t *testing.T) {
 		t.Error("a failure was hidden")
 	}
 	kernelSynced() // must not change anything, so all there is to see is that it runs
+}
+
+func TestHasRTC(t *testing.T) {
+	dir := t.TempDir()
+	if hasRTC(dir) || hasRTC(filepath.Join(dir, "none")) {
+		t.Error("there is none")
+	}
+	if err := os.Mkdir(filepath.Join(dir, "rtc0"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if !hasRTC(dir) {
+		t.Error("not found")
+	}
 }

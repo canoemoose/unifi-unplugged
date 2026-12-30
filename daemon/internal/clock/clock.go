@@ -1,11 +1,12 @@
-// Package clock knows whether the router's time can be trusted. The router has
-// no battery-backed clock, so after a start with no internet it is wrong until
+// Package clock knows whether the router's time can be trusted. Most
+// have no battery-backed clock, so after a start with no internet it is wrong until
 // somebody sets it (spec 5.8).
 package clock
 
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -98,4 +99,13 @@ func kernelSynced() bool {
 func setKernel(t time.Time) error {
 	tv := syscall.NsecToTimeval(t.UnixNano())
 	return syscall.Settimeofday(&tv)
+}
+
+// HasRTC reports whether the router has a clock of its own that runs while it
+// is off.
+func HasRTC() bool { return hasRTC("/sys/class/rtc") }
+
+func hasRTC(dir string) bool {
+	found, _ := filepath.Glob(filepath.Join(dir, "rtc*"))
+	return len(found) > 0
 }

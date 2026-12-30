@@ -569,6 +569,8 @@ both(test, 'settings', async kind => {
 	const p = await open(kind, answers(), { path: 'settings' });
 	assert.match(p.text(), /http:\/\/unifi:8080\/inform/);
 	assert.match(p.text(), /Not set since boot/);
+	const log = [...p.all('a')].find(a => a.textContent === 'View log');
+	assert.equal(log.getAttribute('href'), kind === 'gl' ? '#/logview' : '/cgi-bin/luci/admin/status/logs');
 	await p.pick(p.field('Log level'), 'debug');
 	assert.deepEqual(p.sent('set_log_level'), [{ level: 'debug' }]);
 	p.end();
@@ -653,4 +655,48 @@ test('nothing comes from the internet, and nothing is added as HTML', () => {
 		assert.ok(!/@[A-Z]+@/.test(f), 'a name was not filled in');
 	}
 	assert.match(files.luciFile, /^page-[0-9-]+\.js$/, 'a dot in the name would confuse LuCI');
+});
+
+both(test, 'a switch cut off by a change can be brought back', async kind => {
+	for (const width of [1200, 390])
+		for (const path of ['', A]) {
+			const p = await open(kind, answers({ status: reply('status-lost'), switch: reply('switch-lost') }), { path, width });
+			assert.match(p.text(), /Flex-B offline since change to Flex-A port 5/);
+			await p.press('Revert');
+			assert.deepEqual(p.sent('revert').map(x => x.mac), [MAC.a]);
+			p.end();
+		}
+});
+
+both(test, 'no other VLANs is said where VLANs are, and not as a banner', async kind => {
+	const problems = [{ code: 'none-tagged', text: 'no other VLANs on router uplink port, all switch ports on same network' }];
+	const status = reply('status'), v = reply('switch'), s = reply('settings');
+	status.problems = v.vlans.problems = s.vlans.problems = problems;
+	for (const [path, want] of [['', 0], [A, 1], ['settings', 1]]) {
+		const p = await open(kind, answers({ status, switch: v, settings: s }), { path });
+		assert.equal((p.text().match(/no other VLANs|Add VLANs: .*LAN/gi) || []).length, want, path);
+		assert.ok(![...p.all('.upg-note')].some(x => /VLANs/.test(x.textContent)), path);
+		p.end();
+	}
+});
+
+both(test, 'a router with an RTC keeps its time', async kind => {
+	for (const rtc of [false, true]) {
+		const s = reply('settings');
+		s.clock.rtc = rtc;
+		const p = await open(kind, answers({ settings: s }), { path: 'settings' });
+		assert.equal(/no RTC/.test(p.text()), !rtc);
+		p.end();
+	}
+});
+
+both(test, 'names can have any character in them', async kind => {
+	const name = "Matt's désk (left), A+B";
+	const p = await open(kind, answers(), { path: A });
+	await p.press('Name of port 2: ' + reply('switch').config.ports[1].name);
+	await p.type(p.field('Name of port 2'), name);
+	await p.key(p.field('Name of port 2'), 'Enter');
+	assert.deepEqual(p.sent('stage').map(x => x.edit.name), [name]);
+	assert.doesNotMatch(p.text(), /Invalid params/);
+	p.end();
 });

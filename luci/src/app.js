@@ -60,7 +60,7 @@ function mount(box, host) {
 	A.clock = function () {
 		var c = null;
 		Object.keys(A.data || {}).forEach(function (k) { c = A.data[k].clock || c; });
-		return c && { state: c.state, time: c.time + A.now() - at };
+		return c && { state: c.state, rtc: c.rtc, time: c.time + A.now() - at };
 	};
 	A.age = function () { return A.now() - at; };
 	A.seen = function (mac) { return !!seen[mac]; };
@@ -313,11 +313,22 @@ function link(text, go) {
 }
 
 // problems are about the router's VLANs, and say where to put them right.
-function drawProblems(A, problems, gl) {
+// Having no other VLANs is not a problem: the places that show VLANs say so.
+function drawProblems(A, table, gl, noLink) {
 	var place = vlanPlace(A.host.kind, gl);
-	return problems.map(function (p, i) {
-		return h('div', { key: p.code + i }, note(p.blocks ? 'bad' : p.code === 'none-tagged' ? 'info' : 'edit', problemText(p, place), place.link && vlanLink(A)));
+	return table.problems.filter(function (p) { return p.code !== 'none-tagged'; }).map(function (p, i) {
+		return h('div', { key: p.code + i }, note(p.blocks ? 'bad' : 'edit', problemText(p, place), !noLink && place.link && vlanLink(A)));
 	});
+}
+
+// Switches that went quiet after a change to the port they are behind.
+function drawLost(A, s) {
+	var key = 'revert ' + s.mac;
+	return s.lost && h('div', { key: 'lost ' + s.mac }, note('bad', s.lost.map(function (l) {
+		return h('div', null, h('b', null, l.name), ' offline since change to ' + s.name + ' port ' + l.port);
+	}), button(A.busy[key] || isSending(s) ? 'Reverting...' : 'Revert', function () {
+		A.act(key, 'revert', { mac: s.mac });
+	}, { kind: 'primary', disabled: A.busy[key] || isSending(s) || !s.online || A.down })));
 }
 
 function vlanLink(A) {
