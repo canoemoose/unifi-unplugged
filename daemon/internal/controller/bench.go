@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
-	"unifi-unplugged/daemon/internal/flexmini"
 )
 
 // Everything in this file is for bench tests on a real switch (docs/p2-scope.md).
@@ -270,7 +268,7 @@ func (c *Controller) benchSent(d *device) {
 
 // benchConfigText applies the trial lines to the normal config.
 func (d *device) benchConfigText(system, mgmt string) (string, string) {
-	return flexmini.Override(system, d.bench.System), flexmini.Override(mgmt, d.bench.Mgmt)
+	return override(system, d.bench.System), override(mgmt, d.bench.Mgmt)
 }
 
 // BenchCommand sends one raw reply at the first check-in that finds the

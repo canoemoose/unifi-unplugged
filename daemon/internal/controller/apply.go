@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"unifi-unplugged/daemon/internal/desired"
-	"unifi-unplugged/daemon/internal/flexmini"
 	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/vlans"
 )
@@ -119,8 +118,8 @@ func (d *device) current() desired.Config {
 
 // configText builds what the switch should be sent, without the bench lines.
 func (c *Controller) configText(d *device, version string) (system, mgmt string) {
-	return flexmini.SystemConfig(c.host, d.want, d.mgmtPort()),
-		flexmini.MgmtConfig(version, c.cfg.InformURL, "", d.current().LED)
+	return d.driver().SystemConfig(c.host, d.want, d.mgmtPort()),
+		d.driver().MgmtConfig(version, c.cfg.InformURL, "", d.current().LED)
 }
 
 // configHash covers every line but the version.
@@ -157,7 +156,7 @@ func (c *Controller) checkChange(d *device, cfg desired.Config, confirm bool) er
 	}
 	now := d.current()
 	for _, p := range d.ports {
-		if p.Idx < 1 || p.Idx > desired.Ports || p.Idx == mgmt || slices.Equal(linkLines(now, p.Idx, mgmt), linkLines(cfg, p.Idx, mgmt)) {
+		if p.Idx < 1 || p.Idx > desired.Ports || p.Idx == mgmt || slices.Equal(d.linkLines(now, p.Idx, mgmt), d.linkLines(cfg, p.Idx, mgmt)) {
 			continue
 		}
 		for _, other := range slices.Sorted(maps.Keys(c.devices)) {
@@ -171,10 +170,10 @@ func (c *Controller) checkChange(d *device, cfg desired.Config, confirm bool) er
 
 // linkLines are the settings of a port that could break a link through it:
 // all but its name and isolation.
-func linkLines(cfg desired.Config, n, mgmt int) []string {
+func (d *device) linkLines(cfg desired.Config, n, mgmt int) []string {
 	cfg.Ports = slices.Clone(cfg.Ports)
 	cfg.Ports[n-1].Name, cfg.Ports[n-1].Isolated = "", false
-	return flexmini.PortLines(cfg, n, mgmt)
+	return d.driver().PortLines(cfg, n, mgmt)
 }
 
 // ready finds an adopted switch that is checking in. Call with mu held.

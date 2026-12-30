@@ -40,21 +40,21 @@ func TestPortLines(t *testing.T) {
 		for _, l := range tc.want {
 			want = append(want, "switch.port.2."+l)
 		}
-		got := PortLines(c, 2, 1)
+		got := flex.PortLines(c, 2, 1)
 		slices.Sort(got)
 		slices.Sort(want)
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: got %q, want %q", name, got, want)
 		}
 	}
-	if got := PortLines(desired.Default(), 2, 1); len(got) != 1 || got[0] != "switch.port.2.opmode=switch" {
+	if got := flex.PortLines(desired.Default(), 2, 1); len(got) != 1 || got[0] != "switch.port.2.opmode=switch" {
 		t.Errorf("back to normal: %q", got)
 	}
 }
 
 func TestLED(t *testing.T) {
 	for _, on := range []bool{true, false} {
-		if cfg := MgmtConfig("v", "http://unifi:8080/inform", "", on); !strings.Contains(cfg, fmt.Sprintf("\nled_enabled=%t\n", on)) {
+		if cfg := flex.MgmtConfig("v", "http://unifi:8080/inform", "", on); !strings.Contains(cfg, fmt.Sprintf("\nled_enabled=%t\n", on)) {
 			t.Errorf("LED %t:\n%s", on, cfg)
 		}
 	}
@@ -71,7 +71,7 @@ func TestManagementPortNeverGetsAForbiddenLine(t *testing.T) {
 			if dest > 0 {
 				c.Mirror = &desired.Mirror{Source: dest%desired.Ports + 1, Dest: dest}
 			}
-			cfg := SystemConfig("unifi", &c, mgmt)
+			cfg := flex.SystemConfig("unifi", &c, mgmt)
 			if err := flexminitest.CheckUplink(cfg, mgmt); err != nil {
 				t.Errorf("mirror to %d: %v", dest, err)
 			}
@@ -83,7 +83,9 @@ func TestManagementPortNeverGetsAForbiddenLine(t *testing.T) {
 }
 
 func TestNoWantedConfigSaysNothingAboutPorts(t *testing.T) {
-	if cfg := SystemConfig("unifi", nil, 1); strings.Contains(cfg, "switch.port.") {
+	if cfg := flex.SystemConfig("unifi", nil, 1); strings.Contains(cfg, "switch.port.") {
 		t.Error(cfg)
 	}
 }
+
+var flex Driver

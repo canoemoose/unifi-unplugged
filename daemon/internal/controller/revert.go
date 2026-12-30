@@ -64,11 +64,11 @@ func (c *Controller) noteLinks(d *device, next desired.Config) {
 	now, mgmt := d.current(), d.mgmtPort()
 	for _, was := range now.Ports {
 		n := was.Port
-		if n == mgmt || slices.Equal(linkLines(now, n, mgmt), linkLines(next, n, mgmt)) {
+		if n == mgmt || slices.Equal(d.linkLines(now, n, mgmt), d.linkLines(next, n, mgmt)) {
 			continue
 		}
 		if i := slices.IndexFunc(d.links, func(l linkChange) bool { return l.was.Port == n }); i >= 0 {
-			if l := d.links[i]; c.isLost(l) && !slices.Equal(linkLines(l.undone(next), n, mgmt), linkLines(next, n, mgmt)) {
+			if l := d.links[i]; c.isLost(l) && !slices.Equal(d.linkLines(l.undone(next), n, mgmt), d.linkLines(next, n, mgmt)) {
 				continue
 			}
 			d.links = slices.Delete(d.links, i, i+1)

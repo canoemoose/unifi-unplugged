@@ -111,7 +111,7 @@ func (c *Controller) cautions(d *device, cfg desired.Config, t vlans.Table) []Li
 			devices = len(r.MACTable)
 		}
 		other := c.leadsTo(d, p.Port)
-		if other != nil && !slices.Equal(linkLines(now, p.Port, mgmt), linkLines(cfg, p.Port, mgmt)) {
+		if other != nil && !slices.Equal(d.linkLines(now, p.Port, mgmt), d.linkLines(cfg, p.Port, mgmt)) {
 			add(p.Port, "Link to switch %s: change may cut it off", other.title())
 		}
 		moved := was.Mode != p.Mode || was.VLAN != p.VLAN

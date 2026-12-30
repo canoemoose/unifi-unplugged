@@ -59,13 +59,13 @@ If it is cut off, its reset button puts it right.
 
 ## Building it
 
-1. Put what is particular to the Flex Mini behind a driver: model, port lines, capabilities. Seven places in `controller` and one in the daemon's `main.go` name `flexmini` now. No change in behaviour, so the present tests cover it.
+1. Done 30 Dec 2026, in 0.5.0-36: how config is written is behind a driver (`daemon/internal/controller/driver.go`). The real Flex Mini gets the same config as before, byte for byte. The number of ports is still fixed at five, in `desired`.
 2. The `usw` driver, and a simulated US-8-60W in `flexminitest` and `fakeswitch`.
 3. Page: eight cards, two rows of four where narrow; a table above 8 ports. A trunk's chosen VLANs. PoE.
 4. Its hostname in the wrong-VLAN hint, and memory measured again.
 5. A US-8-60W and the Flex Mini together.
 
-Step 1 does not depend on the bench session.
+The number of ports and the page (step 3) do not depend on the bench session.
 
 ## Open questions for Matt
 

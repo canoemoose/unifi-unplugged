@@ -10,12 +10,15 @@ import (
 // Model is the model string a Flex Mini reports.
 const Model = "USMINI"
 
+// Driver writes config for a Flex Mini.
+type Driver struct{}
+
 // MgmtConfig builds mgmt_cfg. authKey is only given during adoption. Every
 // entry must start its own line: the switch ignores authkey= and cfgversion=
 // anywhere else (spec section 4).
 //
 // The entries are those Flex Direct (MIT) sends, from src/policy.mjs.
-func MgmtConfig(cfgVersion, informURL, authKey string, led bool) string {
+func (Driver) MgmtConfig(cfgVersion, informURL, authKey string, led bool) string {
 	lines := []string{
 		"capability=notif,fastapply-bg,notif-assoc-stat",
 		"selfrun_guest_mode=pass",
@@ -38,7 +41,7 @@ func MgmtConfig(cfgVersion, informURL, authKey string, led bool) string {
 // mgmt is the port that leads to the router (see PortLines). ntpServer is the
 // router, not a public pool, because the kit is usually offline (spec 5.8).
 // The fixed lines are based on defaultSystemConfig in Flex Direct (MIT).
-func SystemConfig(ntpServer string, want *desired.Config, mgmt int) string {
+func (Driver) SystemConfig(ntpServer string, want *desired.Config, mgmt int) string {
 	lines := []string{
 		"users.status=disabled",
 		"vlan.status=disabled",
@@ -66,7 +69,7 @@ func SystemConfig(ntpServer string, want *desired.Config, mgmt int) string {
 	}
 	if want != nil {
 		for n := 1; n <= desired.Ports; n++ {
-			lines = append(lines, PortLines(*want, n, mgmt)...)
+			lines = append(lines, Driver{}.PortLines(*want, n, mgmt)...)
 		}
 	}
 	return strings.Join(lines, "\n") + "\n"
@@ -78,7 +81,7 @@ func SystemConfig(ntpServer string, want *desired.Config, mgmt int) string {
 // Port mgmt leads to the router. It only ever gets a name and
 // opmode=switch, whatever the config says: even pvid=1 would cut every other
 // VLAN off from the router, and nothing could undo it.
-func PortLines(c desired.Config, n, mgmt int) []string {
+func (Driver) PortLines(c desired.Config, n, mgmt int) []string {
 	p := c.Ports[n-1]
 	var out []string
 	add := func(k string, v any) { out = append(out, fmt.Sprintf("switch.port.%d.%s=%v", n, k, v)) }
@@ -106,22 +109,4 @@ func PortLines(c desired.Config, n, mgmt int) []string {
 		add("status", "disabled")
 	}
 	return out
-}
-
-// Override returns cfg with each key=value line put in place of the one that
-// has the same key, or added at the end.
-func Override(cfg string, lines []string) string {
-	out := strings.Split(strings.TrimSuffix(cfg, "\n"), "\n")
-next:
-	for _, l := range lines {
-		k, _, _ := strings.Cut(l, "=")
-		for i := range out {
-			if strings.HasPrefix(out[i], k+"=") {
-				out[i] = l
-				continue next
-			}
-		}
-		out = append(out, l)
-	}
-	return strings.Join(out, "\n") + "\n"
 }

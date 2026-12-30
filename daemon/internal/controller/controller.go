@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"unifi-unplugged/daemon/internal/desired"
-	"unifi-unplugged/daemon/internal/flexmini"
 	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/store"
 	"unifi-unplugged/daemon/internal/vlans"
@@ -204,8 +203,8 @@ func (c *Controller) saveChange(d *device, edit func()) error {
 // startAdoption makes and saves a new key. The switch gets it on its next
 // check-in. Call with mu held.
 func (c *Controller) startAdoption(d *device) error {
-	if d.Model != flexmini.Model {
-		return fmt.Errorf("%w: %q", ErrModel, d.Model)
+	if err := d.supported(); err != nil {
+		return err
 	}
 	if !d.stored {
 		// Normally there is none. There can be if the keys were lost.
@@ -361,7 +360,7 @@ func (c *Controller) onDefaultKey(d *device, b informBody, x informExtras) map[s
 	return map[string]any{
 		"_type":      "setparam",
 		"cfgversion": adoptingCfgVersion,
-		"mgmt_cfg":   flexmini.MgmtConfig(adoptingCfgVersion, c.cfg.InformURL, d.Key, d.current().LED),
+		"mgmt_cfg":   d.driver().MgmtConfig(adoptingCfgVersion, c.cfg.InformURL, d.Key, d.current().LED),
 	}
 }
 
@@ -474,8 +473,9 @@ func (c *Controller) canAdopt(mac string) (*device, error) {
 			return nil, ErrAdopted
 		}
 		return nil, nil // already under way
-	case d.Model != flexmini.Model:
-		return nil, fmt.Errorf("%w: %q", ErrModel, d.Model)
+	}
+	if err := d.supported(); err != nil {
+		return nil, err
 	}
 	return d, nil
 }
