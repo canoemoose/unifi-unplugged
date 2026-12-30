@@ -57,6 +57,10 @@ func changes(old, now desired.Config, t vlans.Table) []Line {
 			add(n, "from %s to %s", label(t, a.VLAN), label(t, b.VLAN))
 		} else if a.Mode != b.Mode {
 			add(n, "from %s to %s", carries(t, a), carries(t, b))
+		} else if b.Manual && !a.Manual {
+			add(n, "%s set manually", label(t, b.VLAN))
+		} else if a.Manual && !b.Manual {
+			add(n, "%s from router", label(t, b.VLAN))
 		}
 		if a.Enabled != b.Enabled {
 			add(n, "turned %s", onOff(b.Enabled))
@@ -112,18 +116,10 @@ func (c *Controller) cautions(d *device, cfg desired.Config, t vlans.Table) []Li
 		}
 		moved := was.Mode != p.Mode || was.VLAN != p.VLAN
 		switch {
-		case was.Enabled && !p.Enabled && devices > 0:
-			add(p.Port, "%s will lose connection", plural(devices, "device"))
-		case moved && p.Enabled && devices > 0 && other == nil:
-			add(p.Port, "%s will drop briefly and get new address", plural(devices, "device"))
+		case devices > 0 && (was.Enabled && !p.Enabled || moved && p.Enabled && other == nil):
+			add(p.Port, "Drops %s", plural(devices, "device"))
 		case moved && p.Enabled:
 			add(p.Port, "Port drops for about 3 s")
-		}
-		if was.Mode != p.Mode && p.Mode == desired.Trunk {
-			add(p.Port, "Carries all VLANs tagged")
-		}
-		if t.Layout != vlans.Unknown && gone(t, p) {
-			add(p.Port, "VLAN %d not on router", p.VLAN)
 		}
 	}
 	if cfg.Mirror != nil {
@@ -132,8 +128,9 @@ func (c *Controller) cautions(d *device, cfg desired.Config, t vlans.Table) []Li
 	return out
 }
 
+// gone reports a VLAN that is not on the router, and was not typed in as such.
 func gone(t vlans.Table, p desired.Port) bool {
-	return p.Mode == desired.Access && t.Find(p.VLAN) == nil
+	return p.Mode == desired.Access && !p.Manual && t.Find(p.VLAN) == nil
 }
 
 func plural(n int, what string) string {

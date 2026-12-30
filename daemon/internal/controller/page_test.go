@@ -96,6 +96,23 @@ func TestVLANChecks(t *testing.T) {
 		t.Errorf("a VLAN the router does not have: %v", err)
 	}
 
+	// The same one typed in is fine, and is no reason to warn, even when it has
+	// been on the router for a while.
+	manual := access(2, 40)
+	manual.Ports[1].Manual = true
+	b.apply(manual)
+	b.settle(f)
+	if f.Port(2).PVID != 40 {
+		t.Error("a VLAN that was typed in did not reach the switch")
+	}
+	b.wantWarning("")
+	v.t = routerHas(20, 30, 40).t
+	b.wantWarning("")
+	v.t = routerHas(20, 30).t
+	b.wantWarning("")
+	b.apply(access(2, 20))
+	b.settle(f)
+
 	// VLAN 20 goes from the router.
 	v.t = routerHas(30).t
 	b.wantWarning("port 2 uses VLAN 20, no longer on router")
@@ -427,15 +444,15 @@ func TestCautions(t *testing.T) {
 		edits []Edit
 		want  string
 	}{
-		"VLAN with devices":  {[]Edit{onVLAN(2, 30)}, "2:2 devices will drop briefly and get new address"},
+		"VLAN with devices":  {[]Edit{onVLAN(2, 30)}, "2:Drops 2 devices"},
 		"nothing there":      {[]Edit{onVLAN(3, 30)}, "3:Port drops for about 3 s"},
-		"off":                {[]Edit{{Port: 4, Enabled: ptr(false)}}, "4:1 device will lose connection"},
-		"new trunk":          {[]Edit{{Port: 2, Mode: ptr(desired.Trunk)}}, "2:2 devices will drop briefly and get new address\n2:Carries all VLANs tagged"},
+		"off":                {[]Edit{{Port: 4, Enabled: ptr(false)}}, "4:Drops 1 device"},
+		"new trunk":          {[]Edit{{Port: 2, Mode: ptr(desired.Trunk)}}, "2:Drops 2 devices"},
 		"link to a switch":   {[]Edit{onVLAN(5, 20)}, "5:Link to Flex-B: change may cut it off\n5:Port drops for about 3 s"},
 		"mirror, access":     {[]Edit{{Mirror: &desired.Mirror{Source: 1, Dest: 2}}}, "2:Mirror destination still has access to show (VLAN 20)"},
 		"mirror, trunk":      {[]Edit{{Mirror: &desired.Mirror{Source: 1, Dest: 3}}}, "3:Mirror destination still has access to all VLANs"},
 		"a name is harmless": {[]Edit{{Port: 5, Name: ptr("x")}}, ""},
-		"no such VLAN":       {[]Edit{onVLAN(3, 40)}, "3:Port drops for about 3 s\n3:VLAN 40 not on router"},
+		"no such VLAN":       {[]Edit{onVLAN(3, 40)}, "3:Port drops for about 3 s"},
 	} {
 		for _, e := range tc.edits {
 			b.ok(b.Stage(mac1, e))
@@ -723,4 +740,53 @@ func TestNamedSnapshotsDoNotPushOutOthers(t *testing.T) {
 	if err := b.SaveSnapshot(mac1, "x"); !errors.Is(err, snapshot.ErrTooMany) {
 		t.Errorf("got %v", err)
 	}
+}
+
+func TestTypedVLANs(t *testing.T) {
+	v := routerHas(20, 30)
+	b, f := pagesBench(t, v)
+	port := func() desired.Port { return b.view().Staged.Config.Ports[1] }
+	typed := func(vlan int) Edit { return Edit{Port: 2, VLAN: &vlan, Manual: true} }
+
+	b.ok(b.Stage(mac1, Edit{Port: 2, Mode: ptr(desired.Access)}))
+	b.ok(b.Stage(mac1, typed(30)))
+	if p := port(); p.VLAN != 30 || p.Manual {
+		t.Errorf("one that is on the router counts as manual: %+v", p)
+	}
+	b.ok(b.Stage(mac1, typed(40)))
+	if p := port(); p.VLAN != 40 || !p.Manual {
+		t.Errorf("typed: %+v", p)
+	}
+	if got := text(b.view().Cautions); strings.Contains(got, "not on router") {
+		t.Errorf("a caution about a VLAN that was meant: %s", got)
+	}
+	b.ok(b.ApplyStaged(mac1, false))
+	b.settle(f)
+	if f.Port(2).PVID != 40 {
+		t.Errorf("the switch has %+v", f.Port(2))
+	}
+	// To trunk and back gives the same again.
+	b.ok(b.Stage(mac1, Edit{Port: 2, Mode: ptr(desired.Trunk)}))
+	b.ok(b.Stage(mac1, Edit{Port: 2, Mode: ptr(desired.Access)}))
+	if b.view().Staged != nil {
+		t.Errorf("not what it was: %+v", b.view().Staged)
+	}
+
+	// One that went from the router can be kept on purpose. The switch has
+	// nothing to change, but the warning goes.
+	b.ok(b.Stage(mac1, onVLAN(2, 20)))
+	b.ok(b.ApplyStaged(mac1, false))
+	b.settle(f)
+	v.t = routerHas(30).t
+	b.wantWarning("VLAN 20, no longer on router")
+	b.ok(b.Stage(mac1, typed(20)))
+	if got := text(b.view().Staged.Changes); got != "2:Port 2: VLAN 20 set manually" {
+		t.Errorf("changes: %s", got)
+	}
+	b.ok(b.ApplyStaged(mac1, false))
+	b.settle(f)
+	if s := b.status(); s.State != InSync || s.Change != ChangeApplied {
+		t.Errorf("state %s, change %s", s.State, s.Change)
+	}
+	b.wantWarning("")
 }

@@ -2,7 +2,7 @@
 
 A lightweight controller for UniFi switches that runs on an OpenWrt router, for kits that work with no internet.
 
-**Status:** early development. It can adopt a USW-Flex-Mini and set its ports, VLANs, mirror and LED, from web pages on the router or from the command line, and installs as two OpenWrt packages. The web pages (M5) have not been tried on a router yet. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
+**Status:** early development. It can adopt a USW-Flex-Mini and set its ports, VLANs, mirror and LED, from web pages on the router or from the command line, and installs as two OpenWrt packages. It has been tried on a Mango 2 with one switch. The design is in `docs/SPEC.md`. "UniFi Unplugged" is a working title.
 
 UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
 
@@ -60,7 +60,7 @@ unifi-unplugged cli snapshot restore <mac> <number>
 unifi-unplugged cli locate <mac> on
 ```
 
-Edit `config.json` between the first two. It holds the whole config: `led`, five `ports` and an optional `"mirror": {"source": 5, "dest": 3}`. A port is a `trunk` (VLAN 1 untagged, every other VLAN tagged) or `access` with a `vlan`:
+Edit `config.json` between the first two. It holds the whole config: `led`, five `ports` and an optional `"mirror": {"source": 5, "dest": 3}`. A port is a `trunk` (VLAN 1 untagged, every other VLAN tagged) or `access` with a `vlan`. Add `"manual": true` for a VLAN the router does not have:
 
 ```
 { "port": 2, "name": "FOH", "mode": "access", "vlan": 20, "enabled": true, "isolated": false }

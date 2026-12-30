@@ -1,6 +1,7 @@
 package desired
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -280,4 +281,24 @@ func TestUCINames(t *testing.T) {
 			t.Errorf("main section:\n%s", s)
 		}
 	})
+}
+
+func TestManualVLANIsKept(t *testing.T) {
+	c := full()
+	c.Ports[1] = Port{Port: 2, Mode: Access, VLAN: 40, Manual: true, Enabled: true}
+	eachUCI(t, "", func(t *testing.T, u *UCI) {
+		save(t, u, mac, c)
+		wantConfig(t, u, mac, c)
+		if s := u.text(t); strings.Count(s, "option manual '1'") != 1 {
+			t.Errorf("it is only for the port it is about:\n%s", s)
+		}
+	})
+	b, _ := json.Marshal(c)
+	if got, err := Parse(b); err != nil || !got.Equal(c) {
+		t.Errorf("as JSON: %+v, %v", got, err)
+	}
+	c.Ports[1].Mode, c.Ports[1].VLAN = Trunk, 0
+	if c.Check() == nil {
+		t.Error("a trunk took it")
+	}
 }

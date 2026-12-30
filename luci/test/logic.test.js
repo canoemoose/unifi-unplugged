@@ -80,8 +80,13 @@ test('VLANs of a port', () => {
 	assert.equal(L.vlanLabel(n, 20), 'show \u00b7 VLAN 20');
 	assert.equal(L.vlanLabel(n, 40), 'VLAN 40');
 	assert.equal(L.networkLabel({ vlan: 5, name: '' }), 'VLAN 5');
-	same(L.vlanChoices(n, 20).map(c => c.vlan), [1, 20, 30]);
-	assert.equal(L.vlanChoices(n, 40)[3].text, 'VLAN 40 (not on router)');
+	same(L.vlanChoices(n, 20).map(c => c.vlan), [1, 20, 30, 'other']);
+	assert.equal(L.vlanChoices(n, 40, true)[3].text, 'VLAN 40 (manual)');
+	const typed = { mode: 'access', vlan: 40, manual: true };
+	const gl = { layout: 'gl', networks: n };
+	for (const [vlans, p, want] of [[gl, typed, 'manual'], [gl, { ...typed, manual: false }, 'gone'], [gl, { ...typed, vlan: 20 }, ''], [gl, { mode: 'trunk' }, ''], [{ layout: 'unknown', networks: [] }, typed, '']])
+		assert.equal(L.missingVLAN(vlans, p), want);
+	assert.equal(L.vlanChoices(n, 40)[3].text, 'VLAN 40');
 	assert.equal(L.portSummary(v.config.ports[0], n), 'TRUNK \u00b7 all VLANs');
 	assert.equal(L.portSummary(v.config.ports[2], n), 'ACCESS \u00b7 lighting \u00b7 VLAN 30 \u00b7 isolated');
 	assert.match(L.portSummary(v.config.ports[3], n), /^OFF/);

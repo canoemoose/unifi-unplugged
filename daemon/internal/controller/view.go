@@ -63,7 +63,7 @@ func (c *Controller) checkVLANs(d *device, cfg desired.Config, confirm bool) err
 	}
 	for i, p := range cfg.Ports {
 		was := now.Ports[i]
-		if t.Layout != vlans.Unknown && gone(t, p) && (was.Mode != p.Mode || was.VLAN != p.VLAN) {
+		if t.Layout != vlans.Unknown && gone(t, p) && (was.Mode != p.Mode || was.VLAN != p.VLAN || was.Manual) {
 			return fmt.Errorf("port %d: VLAN %d not on router", p.Port, p.VLAN)
 		}
 	}

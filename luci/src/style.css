@@ -269,8 +269,12 @@
 	font-size: 11px;
 }
 .upg-tag-on { border-color: rgba(0, 0, 0, .2); background: var(--u-main); color: var(--u-main-text); font-weight: 600; }
-.upg-tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.upg-tags .upg-tag { margin: 0; }
+.upg-label { display: flex; justify-content: space-between; gap: 6px; line-height: 20px; }
+/* These two keep the cards the same height, whatever a port is set to, and leave
+   a line for a short message. */
+.upg-port-vlan { min-height: 54px; }
+.upg-port-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 20px; line-height: 20px; }
+.upg-port-foot .upg-tag { margin: 0; }
 .upg-swatch { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; }
 .upg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
 .upg-legend + p { margin-top: 6px; }

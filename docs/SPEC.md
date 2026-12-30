@@ -237,6 +237,7 @@ config port
 	option name 'FOH'
 	option mode 'access'
 	option vlan '20'                 # access ports only: the VLAN number (5.5)
+	# option manual '1'              # the VLAN was typed in and is not on the router (5.5)
 	option enabled '1'
 	option isolated '0'
 
@@ -261,6 +262,8 @@ Checked by the daemon and shown in the UI:
 
 ### 5.5 VLANs: one source of truth
 OpenWrt's network config is the single source of truth for VLANs. The plugin never keeps its own VLAN ID list.
+
+**A port may also use a VLAN the router does not have** (30 Dec 2026), for traffic only between switch ports or switches. It is typed in with "Other..." and saved with `option manual '1'`, so it can be told from a VLAN that was deleted from the router: the typed one is marked "not on router" in plain text, and the deleted one gets a warning. Choosing a VLAN from the list clears the mark. Without it, Apply refuses a VLAN the router lacks.
 
 **VLAN numbers are the same in OpenWrt and on the switch; nothing is translated** (decided 28 Dec 2026). A Flex Mini trunk is always untagged on VLAN 1, so the network the router sends untagged on `uplink_device` must be VLAN 1 in OpenWrt too. A plain LAN with no VLAN number counts as VLAN 1. If another number is untagged there, or VLAN 1 is tagged, the plugin says what to fix and refuses to apply (built in M5).
 

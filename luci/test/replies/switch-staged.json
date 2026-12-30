@@ -2,7 +2,7 @@
   "cautions": [
     {
       "port": 2,
-      "text": "3 devices will drop briefly and get new address"
+      "text": "Drops 3 devices"
     },
     {
       "port": 5,

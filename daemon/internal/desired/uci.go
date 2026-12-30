@@ -210,6 +210,9 @@ func toSections(head uci.Section, mac string, c Config) []uci.Section {
 		s = s.With("mode", string(p.Mode))
 		if p.Mode == Access {
 			s = s.With("vlan", strconv.Itoa(p.VLAN))
+			if p.Manual {
+				s = s.With("manual", flag(true))
+			}
 		}
 		out = append(out, s.With("enabled", flag(p.Enabled)).With("isolated", flag(p.Isolated)))
 	}
@@ -238,9 +241,9 @@ func fromSections(all []uci.Section, mac string) (*Config, error) {
 			r.allow("mac", "name", "led", "mgmt_port")
 			c.LED = r.flag("led", true)
 		case "port":
-			r.allow("switch", "idx", "name", "mode", "vlan", "enabled", "isolated")
+			r.allow("switch", "idx", "name", "mode", "vlan", "manual", "enabled", "isolated")
 			p := Port{Port: r.number("idx", true), Name: r.text("name", false), Mode: Mode(r.text("mode", true)),
-				VLAN: r.number("vlan", false), Enabled: r.flag("enabled", true), Isolated: r.flag("isolated", false)}
+				VLAN: r.number("vlan", false), Manual: r.flag("manual", false), Enabled: r.flag("enabled", true), Isolated: r.flag("isolated", false)}
 			if r.Has("vlan") && p.VLAN == 0 {
 				r.fail("VLAN 0 is not between 1 and %d", maxVLAN)
 			}

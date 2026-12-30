@@ -39,12 +39,15 @@ type Config struct {
 
 // Port is one port's settings.
 type Port struct {
-	Port     int    `json:"port"` // 1 to Ports
-	Name     string `json:"name"`
-	Mode     Mode   `json:"mode"`
-	VLAN     int    `json:"vlan,omitempty"` // access ports only
-	Enabled  bool   `json:"enabled"`
-	Isolated bool   `json:"isolated"`
+	Port int    `json:"port"` // 1 to Ports
+	Name string `json:"name"`
+	Mode Mode   `json:"mode"`
+	VLAN int    `json:"vlan,omitempty"` // access ports only
+	// Manual is a VLAN that was typed in although the router does not have it.
+	// Without it, a VLAN the router lacks is one that has gone from there.
+	Manual   bool `json:"manual,omitempty"`
+	Enabled  bool `json:"enabled"`
+	Isolated bool `json:"isolated"`
 }
 
 // Mirror copies the traffic of one port to another.
@@ -76,6 +79,7 @@ func Parse(b []byte) (Config, error) {
 			Name     string `json:"name"`
 			Mode     Mode   `json:"mode"`
 			VLAN     *int   `json:"vlan"`
+			Manual   bool   `json:"manual"`
 			Enabled  *bool  `json:"enabled"`
 			Isolated bool   `json:"isolated"`
 		} `json:"ports"`
@@ -96,7 +100,7 @@ func Parse(b []byte) (Config, error) {
 		if p.Enabled == nil {
 			return Config{}, fmt.Errorf(`port %d: "enabled" is missing`, p.Port)
 		}
-		out := Port{Port: p.Port, Name: p.Name, Mode: p.Mode, Enabled: *p.Enabled, Isolated: p.Isolated}
+		out := Port{Port: p.Port, Name: p.Name, Mode: p.Mode, Manual: p.Manual, Enabled: *p.Enabled, Isolated: p.Isolated}
 		if p.VLAN != nil {
 			if out.VLAN = *p.VLAN; out.VLAN == 0 {
 				return Config{}, fmt.Errorf("port %d: VLAN 0 is not between 1 and %d", p.Port, maxVLAN)
@@ -139,7 +143,7 @@ func (p Port) check() error {
 			return fmt.Errorf("access port needs VLAN from 1 to %d", maxVLAN)
 		}
 	case Trunk:
-		if p.VLAN != 0 {
+		if p.VLAN != 0 || p.Manual {
 			return errors.New("trunk takes no VLAN: VLAN 1 untagged, all others tagged")
 		}
 	default:

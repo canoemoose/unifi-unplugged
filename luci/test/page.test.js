@@ -400,8 +400,48 @@ both(test, 'typing a VLAN number when the router\'s are not known', async kind =
 	assert.equal(f.value, '20');
 	await p.type(f, '40');
 	await p.key(f, 'Enter');
-	assert.deepEqual(p.sent('stage').map(x => x.edit), [{ port: 2, vlan: 40 }]);
+	assert.deepEqual(p.sent('stage').map(x => x.edit), [{ port: 2, vlan: 40, manual: true }]);
 	p.end();
+});
+
+both(test, 'a VLAN that is not on the router', async kind => {
+	for (const width of [1200, 390]) {
+		const s = reply('switch');
+		Object.assign(s.config.ports[1], { mode: 'access', vlan: 20 });
+		const p = await open(kind, answers({ switch: s }), { path: A, width });
+		if (width === 390) {
+			p.all('.upg-row-top')[1].click();
+			await settle();
+		}
+		const field = () => p.field('VLAN of port 2');
+		await p.pick(field(), 'other');
+		assert.equal(field().tagName, 'INPUT');
+		assert.equal(p.document.activeElement === field() || p.window.document.activeElement.shadowRoot?.activeElement === field(), true, 'it has to be clicked first');
+		await p.refresh();
+		assert.equal(field().tagName, 'INPUT', 'the timer closed it');
+		await p.key(field(), 'Escape');
+		assert.equal(field().tagName, 'SELECT');
+		assert.equal(field().value, '20');
+		assert.equal(p.sent('stage').length, 0);
+
+		await p.pick(field(), 'other');
+		await p.type(field(), '40');
+		await p.key(field(), 'Enter');
+		assert.deepEqual(p.sent('stage').map(x => x.edit), [{ port: 2, vlan: 40, manual: true }]);
+
+		Object.assign(s.config.ports[1], { vlan: 40, manual: true });
+		await p.refresh();
+		assert.equal(field().value, '40');
+		assert.match(p.text(), /VLAN 40 \(manual\)/);
+		assert.match(p.text(), /VLANnot on router/);
+		assert.equal(p.all('.upg-label .upg-amber').length, 0, 'a VLAN that was meant is shown as a warning');
+		s.config.ports[1].manual = false;
+		await p.refresh();
+		assert.match(p.one('.upg-label .upg-amber').textContent, /no longer on router/);
+		await p.pick(field(), 20);
+		assert.deepEqual(p.sent('stage')[1].edit, { port: 2, vlan: 20 });
+		p.end();
+	}
 });
 
 both(test, 'nothing can be changed while a switch is being adopted', async kind => {

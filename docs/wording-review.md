@@ -43,7 +43,7 @@ For Matt to edit. The reader is a technician who knows VLANs, trunks and DHCP. R
 | Cannot reach other isolated ports on this switch (under Isolate) | Blocks traffic to other isolated ports |
 | The light on the front of the switch (tooltip) | Cut |
 | A VLAN is a number from 1 to 4094. | VLAN ID must be 1 to 4094 |
-| VLAN 20 is not on the router | Not on router: no gateway or DHCP |
+| VLAN 20 is not on the router | Beside the VLAN label: "not on router" if typed by hand, "no longer on router" in amber if deleted |
 | Nothing is known until the switch checks in. | No data yet |
 | These VLANs were made in LuCI. They work, but the GL.iNet pages do not list them. | VLANs configured in LuCI, not shown in GL.iNet pages |
 | Everything plugged into it loses its connection for about 10 seconds. The switch reports back after about 15. | Drops all ports for about 10 s |

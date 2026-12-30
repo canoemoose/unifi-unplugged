@@ -89,20 +89,38 @@ function modeButtons(A, p, lock) {
 function vlanField(A, v, p, lock) {
 	if (p.mode !== 'access')
 		return h('p', { key: 'trunk', class: 'upg-weak' }, TRUNK);
-	var key = 'vlan ' + p.port, value = key in A.draft ? A.draft[key] : p.vlan, off = lock.all || A.down;
-	var save = function (n) {
-		A.draft[key] = n;
-		A.stage(key, { port: p.port, vlan: n });
+	var key = 'vlan ' + p.port, name = 'VLAN of port ' + p.port, off = lock.all || A.down, drafted = key in A.draft;
+	var value = drafted ? A.draft[key].vlan : p.vlan, manual = drafted ? A.draft[key].manual : p.manual;
+	var typing = A.edit === key, missing = missingVLAN(v.vlans, p);
+	var save = function (n, typed) {
+		A.draft[key] = { vlan: n, manual: typed };
+		A.stage(key, typed ? { port: p.port, vlan: n, manual: true } : { port: p.port, vlan: n });
 	};
-	return h('label', { key: 'access' }, 'VLAN', typeVLAN(v.vlans) ?
-		textField({ key: 'n', label: 'VLAN of port ' + p.port, value: value, max: 4, inputmode: 'numeric', disabled: off, cancel: A.draw, save: function (text) {
-			if (parseVLAN(text))
-				save(parseVLAN(text));
-			else
-				A.set({ notice: { kind: 'bad', text: 'VLAN ID must be 1 to 4094' } });
-		} }) :
-		choice({ label: 'VLAN of port ' + p.port, value: value, disabled: off, closed: A.draw, save: function (x) { save(Number(x)); },
-			options: vlanChoices(v.vlans.networks, p.vlan).map(function (c) { return { value: c.vlan, text: c.text }; }) }));
+	return h('label', { key: 'access' },
+		h('span', { class: 'upg-label' }, 'VLAN', missing && h('span', { class: missing === 'gone' ? 'upg-amber' : '', title: 'No gateway or DHCP' },
+			missing === 'gone' ? 'no longer on router' : A.narrow ? 'not on router: no gateway or DHCP' : 'not on router')),
+		typing || typeVLAN(v.vlans) ?
+		textField({ key: 'n', label: name, value: typing ? '' : value, placeholder: 'VLAN ID', max: 4, inputmode: 'numeric', disabled: off,
+			onmount: typing && function (el) { el.focus(); },
+			cancel: function () {
+				A.edit = typing ? '' : A.edit;
+				A.draw();
+			},
+			save: function (text) {
+				A.edit = typing ? '' : A.edit;
+				if (parseVLAN(text))
+					save(parseVLAN(text), true);
+				else
+					A.set({ notice: { kind: 'bad', text: 'VLAN ID must be 1 to 4094' } });
+			} }) :
+		choice({ label: name, value: value, disabled: off, closed: A.draw,
+			save: function (x) {
+				if (x === OTHER)
+					A.set({ edit: key });
+				else
+					save(Number(x), !!manual && Number(x) === value);
+			},
+			options: vlanChoices(v.vlans.networks, value, manual).map(function (c) { return { value: c.vlan, text: c.text }; }) }));
 }
 
 function portSwitches(A, p, lock) {
@@ -131,10 +149,10 @@ function drawPort(A, v, p) {
 		h('div', { class: 'upg-port-top' }, h('span', { class: 'upg-grow' }, 'PORT ' + p.port), light(live),
 			p.port !== v.switch.mgmt_port && menu(A, 'port ' + p.port, 'More for port ' + p.port, portSwitches(A, p, lock))),
 		h('div', { class: 'upg-stripe', style: 'background:' + portColour(p, v.vlans.networks) }),
-		portNameField(A, p, lock), modeButtons(A, p, lock), vlanField(A, v, p, lock),
-		(!p.enabled || p.isolated || copy) && h('p', { class: 'upg-tags' }, !p.enabled && h('span', { class: 'upg-tag' }, 'Off'), p.isolated && h('span', { class: 'upg-tag' }, 'Isolated'), copy && h('span', { class: 'upg-tag upg-tag-on' }, copy)),
-		lock.why && h('p', { class: 'upg-weak' }, lock.why),
-		portCautions(v, p.port));
+		portNameField(A, p, lock), modeButtons(A, p, lock), h('div', { class: 'upg-port-vlan' }, vlanField(A, v, p, lock)),
+		h('div', { class: 'upg-port-foot' }, !p.enabled && h('span', { class: 'upg-tag' }, 'Off'), p.isolated && h('span', { class: 'upg-tag' }, 'Isolated'), copy && h('span', { class: 'upg-tag upg-tag-on' }, copy),
+			lock.why && h('p', { class: 'upg-weak' }, lock.why),
+			portCautions(v, p.port)));
 }
 
 // ---- the phone's rows ----

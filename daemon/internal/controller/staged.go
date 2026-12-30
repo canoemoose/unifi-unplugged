@@ -54,6 +54,7 @@ type Edit struct {
 	Name     *string       `json:"name"`
 	Mode     *desired.Mode `json:"mode"`
 	VLAN     *int          `json:"vlan"`
+	Manual   bool          `json:"manual"` // with VLAN: it need not be on the router
 	Enabled  *bool         `json:"enabled"`
 	Isolated *bool         `json:"isolated"`
 	// Mirror with no ports in it turns mirroring off.
@@ -81,13 +82,14 @@ func (c *Controller) Stage(mac string, e Edit) error {
 			p.Name = *e.Name
 		}
 		if e.Mode != nil && *e.Mode != p.Mode {
-			p.Mode, p.VLAN = *e.Mode, 0
+			p.Mode, p.VLAN, p.Manual = *e.Mode, 0, false
 			if p.Mode == desired.Access {
-				p.VLAN = c.startVLAN(d.current().Ports[e.Port-1])
+				p.VLAN, p.Manual = startVLAN(d.current().Ports[e.Port-1])
 			}
 		}
 		if e.VLAN != nil {
 			p.VLAN = *e.VLAN
+			p.Manual = e.Manual && c.vlans().Find(p.VLAN) == nil
 		}
 		if e.Enabled != nil {
 			p.Enabled = *e.Enabled
@@ -121,11 +123,11 @@ func (c *Controller) Stage(mac string, e Edit) error {
 
 // startVLAN is what a port gets when it is made an access port: what it had, or
 // the network the router sends untagged.
-func (c *Controller) startVLAN(saved desired.Port) int {
+func startVLAN(saved desired.Port) (vlan int, manual bool) {
 	if saved.Mode == desired.Access {
-		return saved.VLAN
+		return saved.VLAN, saved.Manual
 	}
-	return 1
+	return 1, false
 }
 
 func (d *device) forgetEmptyEdits() {

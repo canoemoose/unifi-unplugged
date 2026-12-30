@@ -289,7 +289,7 @@ function changedPorts(view) {
 	var was = view.config, now = view.staged.config, out = [];
 	now.ports.forEach(function (p, i) {
 		var o = was.ports[i];
-		if (p.name !== o.name || p.mode !== o.mode || (p.vlan || 0) !== (o.vlan || 0) || p.enabled !== o.enabled || p.isolated !== o.isolated)
+		if (p.name !== o.name || p.mode !== o.mode || (p.vlan || 0) !== (o.vlan || 0) || !p.manual !== !o.manual || p.enabled !== o.enabled || p.isolated !== o.isolated)
 			out.push(p.port);
 	});
 	var a = was.mirror || {}, b = now.mirror || {};
@@ -320,12 +320,23 @@ function portLock(view, port) {
 	return { name: false, all: view.vlans.problems.some(function (p) { return p.blocks; }), why: '' };
 }
 
+var OTHER = 'other';
+
+// Whether the VLAN of a port is missing from the router: 'manual' if it was typed
+// in as such, 'gone' if it used to be there.
+function missingVLAN(vlans, p) {
+	if (p.mode !== 'access' || vlans.layout === 'unknown' || findNetwork(vlans.networks, p.vlan))
+		return '';
+	return p.manual ? 'manual' : 'gone';
+}
+
 // The choices for an access port. One the router no longer has stays in the
 // list, so the page shows what the switch really does.
-function vlanChoices(networks, current) {
+function vlanChoices(networks, current, manual) {
 	var out = networks.map(function (n) { return { vlan: n.vlan, text: networkLabel(n) }; });
 	if (current && !findNetwork(networks, current))
-		out.push({ vlan: current, text: 'VLAN ' + current + ' (not on router)' });
+		out.push({ vlan: current, text: 'VLAN ' + current + (manual ? ' (manual)' : '') });
+	out.push({ vlan: OTHER, text: 'Other...' });
 	return out;
 }
 
