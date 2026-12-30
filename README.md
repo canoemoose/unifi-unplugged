@@ -23,7 +23,7 @@ It is made for portable kits, such as those used at live events: a travel router
 - **Snapshots** of earlier config, and an offer to revert if a change cuts a switch off
 - **Connected devices** per port, with hostname, IP address, traffic and errors
 - **Locate, LED, reboot, factory reset and forget**
-- **Firmware upgrades and downgrades** from a copy on the router, so they work offline (experimental: on a real switch, only a reinstall of the same version has been tested)
+- **Firmware upgrades and downgrades** from a copy on the router, so they work offline (tested on one real switch, between 2.1.6 and 2.1.3)
 - **Web interface** inside the router's own, on desktop and phone, plus a command line over SSH
 
 <p align="center">

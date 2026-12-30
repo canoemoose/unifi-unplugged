@@ -94,7 +94,7 @@ This leaves the settings (`/etc/config/unplugged`) and the keys (`/etc/unifi-unp
 
 ## Switch firmware
 
-Experimental: on a real switch, only a reinstall of the same version has been tested.
+Tested on one real USW-Flex-Mini, between 2.1.6 and 2.1.3. It took up to 80 seconds.
 
 1. In **Settings**, **Firmware**, download a version while the router has internet, or upload the file from [ui.com](https://www.ui.com/download/software/usw-flex-mini). It stays on the router.
 2. Open the switch, then **⋯**, **Firmware...**, and choose the version. All its ports drop while it restarts. Do not power it off meanwhile.

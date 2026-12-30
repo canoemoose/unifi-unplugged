@@ -51,9 +51,25 @@ The 35 seconds come from the simulator, not from a real switch.
 - Key, adoption and config were kept. No config was sent again.
 - The second request is from a different, very small network program. It is probably the switch's loader, which would mean that the running firmware checks the file and the loader then fetches and writes it. **So the file must still be there after the first fetch.** From 0.5.0-41 the daemon offers it until the switch checks in again, also after a restart of the daemon or router.
 
+## The real Flex Mini, to 2.1.3 and back
+
+30 Dec 2026, 23:14 to 23:17, package 0.5.0-41, with Matt's go-ahead. One run each way. Times are from when the command was sent.
+
+| Event | 2.1.6.762 to 2.1.3.755 | 2.1.3.755 to 2.1.6.762 |
+|---|---|---|
+| File fetched by `AirControl Agent` (now twice in a row) | 1 to 3 s | 1 to 3 s |
+| File requested by `uIP` | 11 s | 11 s |
+| Router's link to the switch first drops | 63 s | 28 s |
+| Link up for good | 72 s | 34 s |
+| Checks in on the new version | **78 s** | **42 s** |
+
+- Adoption and config version were kept both ways. The exported config was identical before, on 2.1.3 and after.
+- Only the link of port 1 was watched. How long traffic through the switch stops was not measured.
+- Why the way down took longer is not known.
+- The test files were removed from the Mango 2. The switch is on 2.1.6.762 again.
+
 ## Not known
 
-- Going to another version, and back.
 - What the switch does if the second fetch fails.
 
 ## Controller stopped in the middle

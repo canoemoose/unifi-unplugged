@@ -432,7 +432,7 @@ The switch then informs to that URL with the default key and adoption continues 
 - locate: see 6.4.2.
 
 #### 6.4.1 Firmware upgrades
-Rewritten on 30 Dec 2026 to match what was built (M7). The real Flex Mini has reinstalled the version it had; another version has not been tried on it. See `docs/findings/M7-firmware.md`.
+Rewritten on 30 Dec 2026 to match what was built (M7). Tested on the real Flex Mini from 2.1.6.762 to 2.1.3.755 and back, one run each way, 42 to 78 s. See `docs/findings/M7-firmware.md`.
 
 The switch updates itself: the controller sends `{"_type":"upgrade","version":…,"md5sum":…,"url":…}` once, and the switch downloads, flashes and restarts on its own. The Flex Mini accepts that form over plain HTTP, and fetches the file twice, 5 to 8 seconds apart (30 Dec 2026).
 
