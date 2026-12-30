@@ -1,6 +1,6 @@
 # M7: firmware upgrades
 
-30 Dec 2026. Mango 2, GL firmware 4.11.2, package 0.5.0-40, WAN unplugged. **Simulated switches only: nothing was sent to the real Flex Mini.**
+30 Dec 2026. Mango 2, GL firmware 4.11.2, package 0.5.0-40, WAN unplugged. Simulated switches first, then the real Flex Mini.
 
 ## Ubiquiti's files
 
@@ -35,6 +35,31 @@ The 35 seconds come from the simulator, not from a real switch.
 - Images 2.1.6.762 and 2.1.3.755 kept in `/etc/unifi-unplugged/firmware/`, ready for the test on the real switch.
 - Two simulated switches adopted, upgraded and forgotten.
 
+## The real Flex Mini, same version
+
+30 Dec 2026, 23:02, with Matt's go-ahead. 2.1.6.762 installed over 2.1.6.762, from the copy on the router.
+
+| Time | Event |
+|---|---|
+| 0 s | Command sent, at a check-in |
+| 1 to 3 s | File fetched over plain HTTP. Client: `AirControl Agent v1.0` |
+| 8 s | **File requested again.** Client: `uIP/1.0` |
+| 24 to 30 s | The router's link to the switch drops twice, for 3 s and 2 s |
+| 38 s | Checks in again, restarted, on 2.1.6.762 |
+
+- It accepts the command in the form we send, and finds the router by the name in the URL.
+- Key, adoption and config were kept. No config was sent again.
+- The second request is from a different, very small network program. It is probably the switch's loader, which would mean that the running firmware checks the file and the loader then fetches and writes it. **So the file must still be there after the first fetch.** From 0.5.0-41 the daemon offers it until the switch checks in again, also after a restart of the daemon or router.
+
 ## Not known
 
-Everything about the real switch: whether it accepts the command, downloads over plain HTTP, how long its ports are down, and whether it keeps its config. The steps are in `docs/m7-scope.md`.
+- Going to another version, and back.
+- What the switch does if the second fetch fails.
+
+## Controller stopped in the middle
+
+30 Dec 2026, package 0.5.0-41, one simulated switch that fetches the file twice, as the real one does. The daemon was stopped after the first fetch and started 21 s later.
+
+- It carried on, offered the file again, and noticed the new version.
+- While the daemon is stopped on GL firmware, the switch gets a 404 from LuCI, not silence. What the real loader makes of that is not known. The simulated one tries again every 7 seconds, which is a guess.
+- The simulated switch was forgotten afterwards.

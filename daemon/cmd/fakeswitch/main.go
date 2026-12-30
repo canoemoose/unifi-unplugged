@@ -9,6 +9,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -66,6 +67,9 @@ func main() {
 				if _, reply := f.Post(*address); reply == "setdefault" || reply == "upgrade" {
 					// It takes this long to start again, and passes nothing on.
 					away[i].Store(true)
+					if reply == "upgrade" {
+						fetchAgain(f)
+					}
 					time.Sleep(25 * time.Second)
 					away[i].Store(false)
 					start = time.Now()
@@ -81,6 +85,9 @@ func main() {
 // fetcher gets the file of an upgrade from the daemon's address: the name that
 // switches are given only works behind the router.
 func fetcher(inform string) func(string) ([]byte, error) {
+	// A new connection each time: on GL firmware an old one can lead to LuCI, if
+	// it was made while the daemon was stopped.
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 	return func(address string) ([]byte, error) {
 		file, err := url.Parse(address)
 		if err != nil {
@@ -91,7 +98,7 @@ func fetcher(inform string) func(string) ([]byte, error) {
 			return nil, err
 		}
 		file.Host = daemon.Host
-		resp, err := http.Get(file.String())
+		resp, err := client.Get(file.String())
 		if err != nil {
 			return nil, err
 		}
@@ -102,6 +109,19 @@ func fetcher(inform string) func(string) ([]byte, error) {
 		}
 		log.Printf("fetched %s: %d bytes, %v", file, len(b), err)
 		return b, err
+	}
+}
+
+// fetchAgain is the loader, which gets the file for itself about 7 seconds after
+// the running firmware did (seen on 30 Dec 2026). That it keeps trying is a guess.
+func fetchAgain(f *flexminitest.Switch) {
+	var command struct{ URL string }
+	json.Unmarshal([]byte(f.Reply), &command)
+	for {
+		time.Sleep(7 * time.Second)
+		if _, err := f.Fetch(command.URL); err == nil {
+			return
+		}
 	}
 }
 

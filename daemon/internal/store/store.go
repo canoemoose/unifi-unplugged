@@ -32,6 +32,17 @@ type Device struct {
 	// MgmtPort is the port that led to the router when this was last saved, 0
 	// if not known. The live value wins (spec 5.3.4).
 	MgmtPort int `json:"mgmt_port,omitempty"`
+	// Upgrade is a firmware upgrade that the switch was told to do and has not
+	// come back from, so that a restart of the router does not end it.
+	Upgrade *Upgrade `json:"upgrade,omitempty"`
+}
+
+// Upgrade is what is needed to carry on. There is no time in it, because the
+// router's clock may be wrong after a restart.
+type Upgrade struct {
+	Version string `json:"version"`
+	From    string `json:"from"`
+	Uptime  int    `json:"uptime"` // of the switch, when it was told
 }
 
 // Store loads and saves the whole set. Save must be atomic.

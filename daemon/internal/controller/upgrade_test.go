@@ -154,6 +154,9 @@ func TestUpgradesThatFail(t *testing.T) {
 			b, f := upgradeBench(t)
 			b.ok(b.Upgrade(mac1, newer))
 			c.do(b, f)
+			if _, err := b.fetch("http://unifi:8080/fw/USMINI/" + newer + ".bin"); (err == nil) != (name == "never comes back") {
+				t.Errorf("fetching the file afterwards: %v", err)
+			}
 			b.wantStep(UpgradeFailed)
 			b.wantWarning(c.want)
 			// Nothing goes out late, and the switch can be used again.
@@ -164,6 +167,78 @@ func TestUpgradesThatFail(t *testing.T) {
 			b.ok(b.Stage(mac1, onVLAN(3, 20)))
 		})
 	}
+}
+
+// The router loses power after the switch has begun: the file is still there for
+// the loader, and the result is still noticed.
+func TestUpgradeOutlivesARestart(t *testing.T) {
+	const file = "http://unifi:8080/fw/USMINI/" + newer + ".bin"
+	for _, from := range []string{"2.1.6.762", newer} {
+		b, f := upgradeBench(t)
+		f.Version = from
+		b.checkIn(f)
+		b.ok(b.Upgrade(mac1, newer))
+		b.checkIn(f)
+		old := b
+		b = newBenchIn(t, old.st, old.dir)
+		if _, err := b.fetch(file); err != nil {
+			t.Fatal("the file is gone")
+		}
+		if err := b.Forget(mac1, true); !errors.Is(err, ErrUpgrading) {
+			t.Errorf("forgetting it: %v", err)
+		}
+		// Even after we gave up waiting, and another restart.
+		b.tick(11 * time.Minute)
+		b.wantStep(UpgradeFailed)
+		b.wantWarning("not come back")
+		if _, err := b.fetch(file); err != nil {
+			t.Error("the file is gone after 11 minutes")
+		}
+		b = newBenchIn(t, old.st, old.dir)
+		b.wantStep(UpgradeSent)
+		b.checkIn(f)
+		b.wantStep(UpgradeDone)
+		if s := b.status(); s.Firmware != newer || b.st.saved[0].Upgrade != nil {
+			t.Errorf("%+v %+v", s, b.st.saved)
+		}
+		if _, err := b.fetch(file); err == nil {
+			t.Error("the file is still offered")
+		}
+		b = newBenchIn(t, old.st, old.dir)
+		if b.status().Upgrade != nil {
+			t.Error("it was taken up again")
+		}
+	}
+}
+
+// After a restart, one that never took any notice ends as a failure.
+func TestIgnoredUpgradeAfterARestart(t *testing.T) {
+	b, f := upgradeBench(t)
+	f.Fetch = func(string) ([]byte, error) { return nil, errors.New("no") }
+	b.ok(b.Upgrade(mac1, newer))
+	b.checkIn(f)
+	b = newBenchIn(t, b.st, b.dir)
+	for range 18 {
+		b.tick(10 * time.Second)
+		f.Uptime += 10
+		b.checkIn(f)
+	}
+	b.wantStep(UpgradeFailed)
+	b.checkIn(f)
+	if b.st.saved[0].Upgrade != nil {
+		t.Error("it would be taken up again")
+	}
+}
+
+// The command must not go out if it cannot be remembered.
+func TestUpgradeThatCannotBeSaved(t *testing.T) {
+	b, f := upgradeBench(t)
+	b.ok(b.Upgrade(mac1, newer))
+	b.st.err = errors.New("disk full")
+	if r := b.checkIn(f); r == "upgrade" {
+		t.Error("it was sent")
+	}
+	b.wantStep(UpgradeFailed)
 }
 
 // One that comes back after we gave up on it was upgraded all the same.

@@ -158,6 +158,7 @@ func New(cfg Config) (*Controller, error) {
 	for _, d := range saved {
 		c.devices[d.MAC] = &device{Device: d, stored: true, uptime: -1}
 		c.loadWanted(c.devices[d.MAC])
+		c.resumeUpgrade(c.devices[d.MAC])
 	}
 	c.clockSet()
 	return c, nil

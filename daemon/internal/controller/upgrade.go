@@ -9,6 +9,7 @@ import (
 
 	"unifi-unplugged/daemon/internal/firmware"
 	"unifi-unplugged/daemon/internal/snapshot"
+	"unifi-unplugged/daemon/internal/store"
 )
 
 const (
@@ -51,11 +52,13 @@ type Upgrade struct {
 	Error   string `json:"error,omitempty"`
 }
 
-// upgradeState is not saved. If the daemon restarts, the switch carries on by
-// itself, or cannot fetch its file and stays as it is.
+// upgradeState is what is known of an upgrade. A real Flex Mini fetches its file
+// twice: first the running firmware, then, it seems, the loader that writes it. So
+// the file is offered until the switch has checked in again, however long that
+// takes, and also after a restart of the daemon (store.Upgrade).
 type upgradeState struct {
 	release firmware.Release
-	image   []byte // until it is over
+	image   []byte // while it is offered
 	from    string
 	step    Step
 	err     string
@@ -128,13 +131,44 @@ func (c *Controller) Upgrade(mac, version string) error {
 
 func (c *Controller) upgradeEnded(d *device, why string) {
 	u := d.upgrade
-	u.step, u.err, u.image = UpgradeDone, why, nil
+	u.step, u.err = UpgradeDone, why
+	if u.sent.IsZero() {
+		u.image = nil // the switch was never told
+	}
 	if why != "" {
 		u.step = UpgradeFailed
 		c.cfg.Log.Warn("firmware upgrade failed", "mac", d.MAC, "version", u.release.Version, "why", why)
 		return
 	}
 	c.cfg.Log.Info("firmware upgraded", "mac", d.MAC, "from", u.from, "version", u.release.Version)
+}
+
+// withdraw stops offering the file: the switch is running, so its loader does not
+// need it any more. Call with mu held.
+func (c *Controller) withdraw(d *device) {
+	d.upgrade.image = nil
+	if d.Device.Upgrade == nil {
+		return
+	}
+	if err := c.saveChange(d, func() { d.Device.Upgrade = nil }); err != nil {
+		c.cfg.Log.Error("recording the end of an upgrade", "mac", d.MAC, "err", err)
+	}
+}
+
+// resumeUpgrade carries on with an upgrade from before the daemon started.
+func (c *Controller) resumeUpgrade(d *device) {
+	p := d.Device.Upgrade
+	if p == nil || c.cfg.Firmware == nil {
+		return
+	}
+	r, b, err := c.cfg.Firmware.Read(d.Model, p.Version)
+	d.upgrade = &upgradeState{release: r, image: b, from: p.From, step: UpgradeSent, sent: c.cfg.Now(), uptime: p.Uptime}
+	d.upgrade.release.Version = p.Version
+	if err != nil {
+		c.upgradeEnded(d, err.Error())
+		return
+	}
+	c.cfg.Log.Info("carrying on with a firmware upgrade", "mac", d.MAC, "version", p.Version)
 }
 
 // checkUpgrade gives up on one that takes too long. Call with mu held.
@@ -146,7 +180,7 @@ func (c *Controller) checkUpgrade(d *device) {
 		if now.After(u.by) {
 			c.upgradeEnded(d, "no check-in from switch")
 		}
-	case u.step == UpgradeSent && now.Sub(u.sent) >= fetchWithin && u.served == 0:
+	case u.step == UpgradeSent && now.Sub(u.sent) >= fetchWithin && u.served == 0 && c.reachable(d):
 		c.upgradeEnded(d, "switch did not fetch the file")
 	case now.Sub(u.sent) < upgradeFor:
 	case c.reachable(d):
@@ -161,7 +195,7 @@ func (c *Controller) checkUpgrade(d *device) {
 func (c *Controller) upgradeReport(d *device, version string, up *seconds) {
 	c.checkUpgrade(d)
 	u := d.upgrade
-	if u == nil || u.sent.IsZero() || u.step == UpgradeDone {
+	if u == nil || u.sent.IsZero() || u.image == nil && u.step == UpgradeDone {
 		return
 	}
 	// As in readUptime: a restart may be too quick to be seen as offline.
@@ -171,6 +205,9 @@ func (c *Controller) upgradeReport(d *device, version string, up *seconds) {
 		c.upgradeEnded(d, "") // even if we had given up on it
 	case u.active() && restarted:
 		c.upgradeEnded(d, "switch restarted on "+version)
+	}
+	if !u.active() {
+		c.withdraw(d)
 	}
 }
 
@@ -190,6 +227,10 @@ func (c *Controller) upgradeReply(d *device) map[string]any {
 			return nil
 		}
 	}
+	if err := c.saveChange(d, func() { d.Device.Upgrade = &store.Upgrade{Version: u.release.Version, From: u.from, Uptime: d.uptime} }); err != nil {
+		c.upgradeEnded(d, err.Error())
+		return nil
+	}
 	u.step, u.sent, u.uptime = UpgradeSent, c.cfg.Now(), d.uptime
 	c.cfg.Log.Info("sending the firmware upgrade", "mac", d.MAC, "from", u.from, "version", u.release.Version)
 	return map[string]any{
@@ -204,8 +245,8 @@ func (u *upgradeState) path(model string) string {
 	return firmwarePath + model + "/" + u.release.Version + ".bin"
 }
 
-// ServeFirmware answers a request for the file of an upgrade that is under way.
-// It reports false for any other.
+// ServeFirmware answers a request for the file of an upgrade that has not ended
+// with the switch checking in. It reports false for any other.
 func (c *Controller) ServeFirmware(w http.ResponseWriter, r *http.Request) bool {
 	if !strings.HasPrefix(r.URL.Path, firmwarePath) || r.Method != http.MethodGet && r.Method != http.MethodHead {
 		return false
@@ -215,7 +256,8 @@ func (c *Controller) ServeFirmware(w http.ResponseWriter, r *http.Request) bool 
 	var u *upgradeState
 	var image []byte
 	for _, o := range c.devices {
-		if c.upgrading(o) && o.upgrade.step != UpgradeWaiting && o.upgrade.path(o.Model) == r.URL.Path {
+		c.checkUpgrade(o)
+		if o.upgrade != nil && o.upgrade.image != nil && o.upgrade.step != UpgradeWaiting && o.upgrade.path(o.Model) == r.URL.Path {
 			d, u, image = o, o.upgrade, o.upgrade.image
 		}
 	}

@@ -432,9 +432,9 @@ The switch then informs to that URL with the default key and adoption continues 
 - locate: see 6.4.2.
 
 #### 6.4.1 Firmware upgrades
-Rewritten on 30 Dec 2026 to match what was built (M7). Tested on simulated switches only so far: see `docs/findings/M7-firmware.md`.
+Rewritten on 30 Dec 2026 to match what was built (M7). The real Flex Mini has reinstalled the version it had; another version has not been tried on it. See `docs/findings/M7-firmware.md`.
 
-The switch updates itself: the controller sends `{"_type":"upgrade","version":…,"md5sum":…,"url":…}` once, and the switch downloads, flashes and restarts on its own. That form is confirmed for full-firmware switches, **not yet for the Flex Mini**.
+The switch updates itself: the controller sends `{"_type":"upgrade","version":…,"md5sum":…,"url":…}` once, and the switch downloads, flashes and restarts on its own. The Flex Mini accepts that form over plain HTTP, and fetches the file twice, 5 to 8 seconds apart (30 Dec 2026).
 
 **The file always comes from a copy on the router** (Matt, 30 Dec 2026). It is kept in `/etc/unifi-unplugged/firmware/<model>/<version>.bin` with its facts in a `.json` beside it, and served on the inform port at `/fw/<model>/<version>.bin` only while an upgrade that uses it is under way. Handing the switch Ubiquiti's own link was planned as the default when online, and is not built: the copy works with and without internet.
 
@@ -450,6 +450,7 @@ Rules:
 - a snapshot first, if there is saved config;
 - its config is locked meanwhile, and nothing else is sent to it;
 - older versions can be installed, and so can the current one again;
+- the file is offered until the switch checks in again, even after 10 minutes or a restart of the router: the unfinished upgrade is recorded in `devices.json` before the command goes out. A Flex Mini fetches the file twice, and the second time it is probably its loader asking;
 - success only when the switch reports the new version, and for the same version also a restart;
 - failure when it does not check in within 30 s, does not fetch the file within 3 min, restarts on the old version, or is not done within 10 min. If it comes back on the new version later, that counts as success. `docs/recovery.md` has the next steps.
 

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"unifi-unplugged/daemon/internal/desired"
+	"unifi-unplugged/daemon/internal/firmware"
 	"unifi-unplugged/daemon/internal/flexminitest"
 	"unifi-unplugged/daemon/internal/hosttools"
 	"unifi-unplugged/daemon/internal/snapshot"
@@ -66,7 +67,7 @@ func newBenchIn(t *testing.T, st *memStore, dir string) *bench {
 		t.Fatal(err)
 	}
 	b := &bench{t: t, st: st, dir: dir, log: &bytes.Buffer{}, now: time.Now()}
-	c, err := New(Config{Store: st, Desired: settings, Snapshots: snapshot.NewFile(dir), RouterMAC: flexminitest.RouterMAC, InformURL: "http://unifi:8080/inform",
+	c, err := New(Config{Store: st, Desired: settings, Firmware: firmware.New(dir, slog.New(slog.NewTextHandler(b.log, nil))), Snapshots: snapshot.NewFile(dir), RouterMAC: flexminitest.RouterMAC, InformURL: "http://unifi:8080/inform",
 		Log: slog.New(slog.NewTextHandler(b.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Now: func() time.Time { return b.now }})
 	if err != nil {
