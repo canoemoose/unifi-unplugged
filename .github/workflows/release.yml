@@ -67,7 +67,7 @@ jobs:
   build:
     name: Build packages
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +81,14 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends cmake libjson-c-dev gawk python3-setuptools rsync unzip zstd
           test/tools/get-tools.sh
-          openwrt/get-sdks.sh
+      # Their server is slow. get-sdks.sh checks the checksums of a kept copy too.
+      - name: Keep the OpenWrt SDKs between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/openwrt-sdk/*.tar.*
+          key: sdks-${{ hashFiles('openwrt/get-sdks.sh') }}
+      - name: Get the OpenWrt SDKs
+        run: openwrt/get-sdks.sh
       - run: openwrt/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
