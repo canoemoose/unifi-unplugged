@@ -66,13 +66,13 @@ func main() {
 				if *chain && !reaches(all[:i], away[:i]) {
 					continue
 				}
-				if _, reply := f.Post(*address); reply == "setdefault" || reply == "upgrade" {
+				if _, reply := f.Post(*address); reply == "setdefault" || reply == "upgrade" || reply == "reboot" {
 					// It takes this long to start again, and passes nothing on.
 					away[i].Store(true)
 					if reply == "upgrade" {
 						fetchAgain(f)
 					}
-					time.Sleep(25 * time.Second)
+					time.Sleep(startTime[reply])
 					away[i].Store(false)
 					start = time.Now()
 				}
@@ -166,3 +166,6 @@ func fleet(n, group, devices int, chain bool) []*flexminitest.Switch {
 	}
 	return all
 }
+
+// startTime is how long each command keeps a switch away, about as on a real one.
+var startTime = map[string]time.Duration{"reboot": 15 * time.Second, "setdefault": 25 * time.Second, "upgrade": 25 * time.Second}
