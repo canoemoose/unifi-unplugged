@@ -1,11 +1,12 @@
 #!/bin/sh
 # Fetches the OpenWrt SDKs that build.sh uses into ~/openwrt-sdk (or $OPENWRT_SDKS),
-# and checks them. About 400 MB, from a slow server that sometimes breaks off, so
-# it goes on from where it stopped. What is there already is not fetched again.
+# and checks them. About 400 MB. OpenWrt's server can be very slow or break off, so
+# each new try goes on from where the last one stopped, from the next server. What is there already is not fetched again.
 set -eu
 
 sdks=${OPENWRT_SDKS:-$HOME/openwrt-sdk}
-site=${OPENWRT_SITE:-https://downloads.openwrt.org}
+# OpenWrt's own, and two public mirrors. The checksums below decide what is good.
+sites=${OPENWRT_SITES:-https://downloads.openwrt.org https://ftp.halifax.rwth-aachen.de/openwrt https://ftp.snt.utwente.nl/pub/software/openwrt}
 mkdir -p "$sdks"
 cd "$sdks"
 
@@ -13,20 +14,29 @@ good() { # checksum, file
 	[ -f "$2" ] && echo "$1  $2" | sha256sum --status -c -
 }
 
+# site prints the server for a try.
+site() {
+	# shellcheck disable=SC2086 # a list
+	set -- "$1" $sites
+	shift $((1 + ($1 - 1) % ($# - 1)))
+	echo "$1"
+}
+
 while read -r sum release file; do
 	try=0
 	until good "$sum" "$file"; do
 		try=$((try + 1))
-		[ "$try" -le 20 ] || { echo "$file could not be fetched" >&2; exit 1; }
-		echo "fetching $file, try $try"
-		# Gives up on a connection that is as good as dead for 30 seconds.
-		if curl -sSf --http1.1 --connect-timeout 20 --speed-limit 10000 --speed-time 30 -C - -o "$file.part" \
-			"$site/releases/$release/targets/ramips/mt7621/$file"; then
+		[ "$try" -le 40 ] || { echo "$file could not be fetched" >&2; exit 1; }
+		from=$(site "$try")
+		echo "fetching $file from $from, try $try"
+		# Leaves a server that gives less than 300 kB/s for 30 seconds.
+		if curl -sSf --http1.1 --connect-timeout 20 --speed-limit 300000 --speed-time 30 -C - -o "$file.part" \
+			"$from/releases/$release/targets/ramips/mt7621/$file"; then
 			mv "$file.part" "$file"
 			good "$sum" "$file" || { echo "$file has the wrong checksum" >&2; rm "$file"; exit 1; }
 		else
 			# Nothing to go on from: the server has no more, but it was not moved.
-			if good "$sum" "$file.part"; then mv "$file.part" "$file"; else sleep "${RETRY_WAIT:-5}"; fi
+			if good "$sum" "$file.part"; then mv "$file.part" "$file"; else sleep "${RETRY_WAIT:-2}"; fi
 		fi
 	done
 	echo "$file: OK"

@@ -81,14 +81,22 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends cmake libjson-c-dev gawk python3-setuptools rsync unzip zstd
           test/tools/get-tools.sh
-      # Their server is slow. get-sdks.sh checks the checksums of a kept copy too.
-      - name: Keep the OpenWrt SDKs between runs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # OpenWrt's server can be slow, so a copy is kept between runs. get-sdks.sh
+      # checks the checksums of that copy too.
+      - name: Look for kept OpenWrt SDKs
+        id: sdks
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/openwrt-sdk/*.tar.*
           key: sdks-${{ hashFiles('openwrt/get-sdks.sh') }}
       - name: Get the OpenWrt SDKs
         run: openwrt/get-sdks.sh
+      - name: Keep the OpenWrt SDKs
+        if: steps.sdks.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/openwrt-sdk/*.tar.*
+          key: ${{ steps.sdks.outputs.cache-primary-key }}
       - run: openwrt/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
