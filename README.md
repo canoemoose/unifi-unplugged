@@ -44,8 +44,8 @@ The screenshots show example data.
 
 | Model | Status |
 |---|---|
-| USW-Flex-Mini | Supported. Tested on firmware 2.1.6.762, and updated from 2.1.3.755 |
-| US-8, US-8-60W | Planned |
+| USW-Flex-Mini | Supported. Tested on firmware 2.1.6.762 and 2.1.3.755. Other versions can be installed, and are marked as not tested |
+| US-8, US-8-60W | Planned. Larger switches are expected to follow, as they share a config format |
 | Other UniFi switches | Listed when they check in, but cannot be adopted |
 
 ### Routers
@@ -54,8 +54,8 @@ The screenshots show example data.
 |---|---|---|
 | GL.iNet Mango 2 (GL-MG1300) | GL.iNet 4.11.2 (OpenWrt 22.03.4) | Tested |
 | `x86_64` | OpenWrt 25.12 | Tested in a virtual machine, with simulated switches |
-| `mipsel_24kc` (such as `ramips/mt7621`) | OpenWrt 25.12 | Packages built and checked, not yet tested on a router |
-| `aarch64_cortex-a53` (such as `mediatek/filogic`) | OpenWrt 25.12 | Packages built and checked, not yet tested on a router |
+| `mipsel_24kc` (such as `ramips/mt7621`) | OpenWrt 25.12 | Tested in a virtual machine, with simulated switches |
+| `aarch64_cortex-a53` (such as `mediatek/filogic`) | OpenWrt 25.12 | Tested in a virtual machine, with simulated switches |
 
 To see the package architecture of a router with OpenWrt 25.12: `cat /etc/apk/arch`. Others need [a build of their own](#build-the-packages). The daemon uses up to about 15 MB of RAM.
 

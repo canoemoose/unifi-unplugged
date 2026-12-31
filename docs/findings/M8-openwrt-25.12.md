@@ -36,7 +36,9 @@ The list now names itself. With 0.5.0-53, two upgrades in a row kept the keys, n
 ## Other architectures
 
 - `aarch64_cortex-a53` and `x86_64` packages are built and checked like the others: 8.2 MB and 8.9 MB installed.
-- The arm64 program was started under QEMU and answered two simulated switches. The arm64 package has not been installed on anything.
+- Both were then tried in virtual machines with OpenWrt 25.12.7, and so was `mipsel_24kc` (31 Dec 2026, packages 0.5.0-55 and -56): install without internet, adoption of two simulated switches in a chain, port changes, firmware from a file and an upgrade with it, a killed daemon, a package upgrade, a router restart and removal. All worked. Peak memory 9.2 to 9.7 MB in normal use, and 14.2 MB with a firmware upload and upgrade.
+- The `mipsel_24kc` VM is OpenWrt's `malta/le` with an emulated MIPS 24Kc, so the architecture is the real one. For arm64, OpenWrt's `armsr/armv8` image was used with an emulated Cortex-A53. That image is `aarch64_generic`, so `aarch64_cortex-a53` had to be added to `/etc/apk/arch` by hand.
+- LuCI was not opened in a browser on these two. The page is the same file as on x86-64.
 - OpenWrt has several arm64 package architectures, and apk only installs the matching one. Another one needs its SDK and a line in `openwrt/build.sh`.
 
 ## Outcome
@@ -44,5 +46,14 @@ The list now names itself. With 0.5.0-53, two upgrades in a row kept the keys, n
 OpenWrt 25.12 works, in a VM with simulated switches. Not known:
 
 - a real switch on a 25.12 router;
-- any arm64 or `mipsel_24kc` router on 25.12;
+- any real arm64 or `mipsel_24kc` router on 25.12;
 - a GL firmware upgrade with "keep settings". The same list is used, but GL's own upgrade page was not tried.
+
+## What is in a switch firmware file
+
+31 Dec 2026, on a PC, with the 10 releases on Ubiquiti's public list. The layout is described by Flex Direct: components, segments with a CRC-32 each, and a signature at the end.
+
+- Releases 2.0.9, 2.1.0, 2.1.3 and 2.1.6: every CRC is right, the version inside is the one on the list, and the size of the image is exact.
+- One changed bit at about 1000 places in 2.1.3 and 2.1.6, outside the signature: found every time.
+- Releases 2.0.0 and older have another layout, and are only recognised by checksum.
+- Whether the switch checks the signature is not known.

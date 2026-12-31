@@ -72,7 +72,18 @@ These are in the **⋯** menu on the switch's page. Each one drops all ports for
 
 **Settings** lists every saved switch, online or not, with **Forget...** for each, **Reset all...** and **Forget all...**. An offline switch cannot be wiped: Forget deletes what the router holds, and the switch then needs a factory reset by button.
 
-## After a router firmware upgrade
+## When something has an update
+
+| What | What to do |
+|---|---|
+| **Switch firmware** | See [Switch firmware](#switch-firmware). It needs no new version of UniFi Unplugged |
+| **UniFi Unplugged** | Install both new packages over the old ones, as in [Install](#install). Settings and adoption are kept. Ports stay up |
+| **Router firmware, same series** (such as 25.12.6 to 25.12.7) | Upgrade the router, then put the packages back as below |
+| **Router firmware, new series** (such as 25.12 to the next, or a GL.iNet version on a newer OpenWrt) | First check that there is a [release](../../../releases) for it. The copy on the router may not install |
+
+Do not upgrade a router just before a show.
+
+### After a router firmware upgrade
 
 The upgrade removes the packages but keeps the settings, the switch keys and a copy of both packages. Put them back, no internet needed:
 
@@ -100,8 +111,10 @@ This leaves the settings (`/etc/config/unplugged`) and the keys (`/etc/unifi-unp
 
 Tested on one real USW-Flex-Mini, between 2.1.6 and 2.1.3. It took up to 80 seconds.
 
-1. In **Settings**, **Cached firmware**, download a version while the router has internet, or upload the file from [ui.com](https://www.ui.com/download/software/usw-flex-mini). It stays on the router.
+1. In **Settings**, **Cached firmware**, download a version while the router has internet, or upload the file from [ui.com](https://www.ui.com/download/software/usw-flex-mini), which needs no internet on the router. It stays there.
 2. In **Settings**, **Switches**, press **Update...** beside a switch, or **Update all...** to take them in turn, the furthest from the router first. All ports of a switch drop while it restarts. Do not power it off meanwhile.
 3. For an older version, open the switch, then **⋯**, **Firmware...**.
+
+A version marked **not tested** has not been tried on a real switch by this project. Try it on one switch first, and check its ports.
 
 If the switch does not come back, see [recovery.md](recovery.md).
