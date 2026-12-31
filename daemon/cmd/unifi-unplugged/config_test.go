@@ -238,6 +238,12 @@ func TestCommandLineAsksBeforeCuttingOff(t *testing.T) {
 	r.says("5311", "rename", "twin")
 	r.refused("use MAC", "TWIN")
 	contains(t, r.says("twin"), mac2)
+	// One is called what the other's MAC ends in, or all of it.
+	r.says(mac2, "rename", "5310")
+	r.refused("use MAC", "5310")
+	contains(t, r.says(mac1), mac1)
+	r.says(mac2, "rename", mac1)
+	contains(t, r.says(mac1), "Twin")
 	r.says("-y", "all", "reset")
 	r.waitFor(mac1, controller.Waiting)
 	r.waitFor(mac2, controller.Waiting)

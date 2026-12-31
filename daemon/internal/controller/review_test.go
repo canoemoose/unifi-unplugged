@@ -134,3 +134,17 @@ func TestFullFlashAfterANewVersion(t *testing.T) {
 		t.Errorf("shown on %s", s.Firmware)
 	}
 }
+
+// "unplugged all forget" must never be about one switch.
+func TestCommandWordsAreNoNames(t *testing.T) {
+	b, f := adoptedSwitch(t)
+	if b.Rename(mac1, "All") == nil {
+		t.Error("renamed")
+	}
+	b.checkIn(flexminitest.New(t, mac2))
+	if b.AdoptAs(mac2, "firmware", "") == nil {
+		t.Error("adopted")
+	}
+	b.ok(b.Rename(mac1, "Allotment"))
+	_ = f
+}

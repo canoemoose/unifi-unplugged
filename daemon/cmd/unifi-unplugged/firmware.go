@@ -105,7 +105,7 @@ func (c *session) listFirmware() error {
 			if r.Kept {
 				kept = "yes"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", m.Model, r.Version, r.Released, kept)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", m.Model, r.Version, clean(r.Released), kept)
 		}
 	}
 	return w.Flush()

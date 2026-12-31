@@ -139,7 +139,7 @@ func (f *Switch) portTable() []map[string]any {
 		row := map[string]any{"port_idx": n, "enable": !p.Off, "is_uplink": n == f.Uplink, "up": len(macs) > 0 && !p.Off}
 		if row["up"] == true {
 			row["speed"], row["full_duplex"] = 1000, true
-			row["rx_bytes"], row["tx_bytes"], row["rx_errors"], row["tx_dropped"] = 5_000_000_000*n, 1500*n, n-1, 0
+			row["rx_bytes"], row["tx_bytes"], row["rx_errors"], row["tx_dropped"] = int64(5_000_000_000)*int64(n), 1500*n, n-1, 0
 		}
 		if len(macs) > 0 { // the real one leaves out an empty table
 			row["mac_table"] = macs

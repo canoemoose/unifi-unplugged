@@ -297,12 +297,14 @@ func (c *session) find(name string) (controller.SavedSwitch, error) {
 	digits := strings.ToLower(strings.NewReplacer(":", "", "-", "", ".", "").Replace(name))
 	_, notHex := hex.DecodeString(digits + strings.Repeat("0", len(digits)%2))
 	var found []controller.SavedSwitch
+	byMAC := func(s controller.SavedSwitch) bool {
+		return len(digits) >= 4 && notHex == nil && strings.HasSuffix(strings.ReplaceAll(s.MAC, ":", ""), digits)
+	}
 	for _, match := range []func(controller.SavedSwitch) bool{
+		func(s controller.SavedSwitch) bool { return len(digits) == 12 && byMAC(s) },
 		func(s controller.SavedSwitch) bool { return s.Name == name },
 		func(s controller.SavedSwitch) bool { return strings.EqualFold(s.Name, name) },
-		func(s controller.SavedSwitch) bool {
-			return len(digits) >= 4 && notHex == nil && strings.HasSuffix(strings.ReplaceAll(s.MAC, ":", ""), digits)
-		},
+		byMAC,
 	} {
 		for _, s := range all {
 			if match(s) {
@@ -311,6 +313,12 @@ func (c *session) find(name string) (controller.SavedSwitch, error) {
 		}
 		if len(found) > 0 {
 			break
+		}
+	}
+	// The name of one can be the end of another's MAC.
+	for _, s := range all {
+		if len(digits) < 12 && byMAC(s) && !slices.ContainsFunc(found, func(o controller.SavedSwitch) bool { return o.MAC == s.MAC }) {
+			found = append(found, s)
 		}
 	}
 	switch len(found) {

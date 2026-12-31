@@ -3,6 +3,8 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"unifi-unplugged/daemon/internal/desired"
@@ -260,6 +262,17 @@ func (c *Controller) SetLED(mac string, on bool) error {
 	return nil
 }
 
+// commandWords begin a command of the command line. "unplugged all forget" must
+// never be about one switch.
+var commandWords = []string{"all", "adopt", "firmware", "help", "list", "log", "reload", "vlans"}
+
+func checkSwitchName(name string) error {
+	if slices.Contains(commandWords, strings.ToLower(name)) {
+		return fmt.Errorf("%q is a command, choose another name", name)
+	}
+	return desired.CheckName(name)
+}
+
 // Rename changes what a switch is called here. The switch is not told.
 func (c *Controller) Rename(mac, name string) error {
 	c.mu.Lock()
@@ -278,6 +291,9 @@ func (c *Controller) rename(d *device, name string) error {
 	if name == d.name {
 		return nil
 	}
+	if err := checkSwitchName(name); err != nil {
+		return err
+	}
 	if err := c.cfg.Desired.SaveName(d.MAC, name); err != nil {
 		return err
 	}
@@ -288,7 +304,7 @@ func (c *Controller) rename(d *device, name string) error {
 // AdoptAs adopts a switch under a name, with the settings of another switch if
 // copyFrom is not empty. One with saved settings gets those back instead.
 func (c *Controller) AdoptAs(mac, name, copyFrom string) error {
-	if err := desired.CheckName(name); err != nil {
+	if err := checkSwitchName(name); err != nil {
 		return err
 	}
 	mac, err := normMAC(mac)
