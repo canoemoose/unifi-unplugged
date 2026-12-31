@@ -53,6 +53,7 @@ There is no automatic undo. If a change cuts a switch off from the router, the p
 | What you see | What to do |
 |---|---|
 | "Controller not responding" | Wait a minute. Then, over SSH: `/etc/init.d/unifi-unplugged restart`. The switches carry on meanwhile |
+| A new switch does not appear | Wait a minute. The router must be the DHCP and DNS server on that network. If the switch was used before, factory-reset it |
 | "Offline" | Check its power and cable. Its settings are kept |
 | "Other controller" | Another controller has the switch. Factory-reset it |
 | A warning about VLAN 1 | The router's untagged network must be VLAN 1. The message says where to change it |

@@ -57,6 +57,7 @@ A portable network kit has a GL.iNet Mango 2 as router and one or more USW-Flex-
 
 ### Later (v1.x)
 - "Add VLAN" helper that creates the router side (VLAN device, interface, DHCP, firewall zone) through UCI (section 5.5.3).
+- Discovery on UDP 10001 (section 6.2), if a need for it shows up.
 
 ### v2: other small UniFi switches
 More likely than adding APs. The candidates are the Flex, Ultra and Lite lines and the older Switch 8 / Switch 8 60W (US-8, US-8-60W). These run Ubiquiti's full switch firmware (Linux-based), not the Flex Mini's embedded one, so they need a second device driver (section 5.7). v1 must keep the device layer pluggable so that driver can be added without UI or config changes.
@@ -390,6 +391,8 @@ The only open question is **how a factory Flex Mini comes to inform to this rout
 The switch then informs to that URL with the default key and adoption continues from step 1. To use Path B the daemon must find the switch's IP: UDP :10001 discovery, a DHCP lease lookup by MAC in `/tmp/dhcp.leases`, or manual entry.
 
 **Decision (P1, 28 Dec 2026): Path A works on firmware 2.1.6.762, so it's the default, with Path B as the automatic fallback.** Path B was also seen working, with another port. See `docs/development/findings/P1-adoption-path.md`.
+
+**Discovery on UDP 10001 is not used (31 Dec 2026).** New UniFi devices are said to announce themselves by broadcast and by multicast to 233.89.188.1, and Ubiquiti's controller listens for that. Here the name `unifi` does the job, and Path B finds a Flex Mini in the DHCP leases. Discovery would help only where something else is the DHCP or DNS server, or perhaps to list a switch that belongs to a controller at a fixed address. Not checked: whether a Flex Mini sends these announcements. Check that on a real switch before building it.
 
 **Decision rule used for P1 (section 13):**
 - Path A works: ship Path A as the default and Path B as an automatic fallback (if a factory Flex Mini has a DHCP lease but hasn't informed within 60s, try the handoff).

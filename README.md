@@ -68,6 +68,7 @@ The [test results](docs/development/findings/M9-more-routers.md) list each versi
 - **A switch can have one controller only.** A switch managed by another UniFi controller must be factory reset before adoption.
 - A Flex Mini trunk carries VLAN 1 untagged and all other VLANs tagged. It cannot carry a chosen set.
 - Switches are managed on VLAN 1, which must be untagged on the router's LAN port.
+- The router must be the DHCP and DNS server for the switches. A new switch finds it by looking up the name `unifi`. UniFi's broadcast and multicast discovery is not used.
 - Changes are not rolled back automatically. If a change cuts a switch off from the router, it may need a factory reset by button.
 - Routing, Wi-Fi and access points are not managed.
 
