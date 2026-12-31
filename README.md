@@ -178,10 +178,23 @@ The packages are written to `dist/`. For another architecture, add a line to the
 
 Knowledge of the protocol comes from published community documentation, open-source projects and traffic observed from the author's own switch. This project contains no Ubiquiti code or firmware, and its authors did not disassemble Ubiquiti firmware. One source, Flex Direct, derived its list of Flex Mini config keys from static analysis of the firmware.
 
-- [unifi-emu](https://pkg.go.dev/oddparts.dev/unifi-emu): inform packet format and simulated devices
-- [Flex Direct](https://github.com/0raculo/usw-flex-mini-direct): Flex Mini adoption and config format
+This project uses code from:
+
+- [unifi-emu](https://github.com/oddparts/unifi-emu) by James Braid (MIT): inform packet format, and simulated devices for the tests
+- [Flex Direct](https://github.com/0raculo/usw-flex-mini-direct) by 0raculo (MIT): Flex Mini config format, and adoption over port 22, rewritten in Go
 
 Their licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The design also draws on facts published by these projects. No code was taken from them:
+
+- [dragoman](https://github.com/wmcparla/dragoman) by wmcparla (GPL-3.0): what a UniFi controller sends, and in what order
+- [disunified](https://github.com/TechBlueprints/disunified) by TechBlueprints (MIT): what larger UniFi switches send and accept
+- [open-unifi](https://github.com/lucavb/open-unifi) by lucavb (MIT): how a controller changes a device's key
+- [unifi-openwrt](https://github.com/antoniocosta/unifi-openwrt) by antoniocosta (GPL-2.0): controller commands
+- [The unofficial guide to UniFi](https://jrjparks.github.io/unofficial-unifi-guide/) by jrjparks (Apache-2.0): packet layout
+- [Exploring the Ubiquiti USW Flex Mini](https://jade.wtf/tech-notes/usw-mini/) on Jade.WTF: hardware, and how the switch looks for a controller
+- [usw-flex-mini](https://github.com/finngineering/usw-flex-mini) by finngineering: hardware, and how the switch keeps its config
+- [RTLPlayground](https://github.com/andrebrait/RTLPlayground/pull/30), adoption work by andrebrait (MIT): details of the management config
 
 ## Licence
 

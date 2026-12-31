@@ -98,12 +98,12 @@ Resource budget on the Mango 2 (128MB RAM, 128MB NAND):
 | **Flex Direct** — github.com/0raculo/usw-flex-mini-direct | MIT | The only Flex Mini-specific controller. Source read 28 Dec 2026. Use: the port-22 adoption message (`src/controller-channel.mjs`), `mgmt_cfg`/`system_cfg` builders (`src/policy.mjs`), and the firmware key list and image layout in `docs/firmware-feasibility.md`. Node.js, no deps; four commits, all within one hour on 20 Oct 2026; no stars, forks or issues. **Single source for the port-22 handoff** (section 0). Port logic to Go; don't run it in production. |
 | **disunified** — github.com/TechBlueprints/disunified | MIT | Read 28 Dec 2026. A Go bridge that presents non-UniFi devices (Arista, SONiC, Proxmox, PDUs, UPSes) to a real controller; built on unifi-emu. The device end again, so not a controller, and it has nothing on the Flex Mini. Useful for the v2 driver: `internal/unificfg/parse.go` parses the full-firmware `system_cfg` a controller sends, so it's the grammar our builder must produce, and can serve as a **test oracle** (build a config, parse it with their parser, compare). It's in an `internal/` package, so it can't be imported; copy it into `test/` with its MIT notice. Also `docs/wire-shapes.md` (what a real switch's inform values look like) and reply captures from Network 10.6 and 11.0. Its own prior-art survey found only device-side projects, no lightweight controller. |
 | open-unifi — github.com/lucavb/open-unifi | MIT | An earlier Go controller attempt for APs. Reference for controller-side key rotation; its codec is superseded by unifi-emu's. |
-| unifi-openwrt — github.com/antoniocosta/unifi-openwrt `docs/internals.md` | check | Device-side notes; agrees with the above on commands. |
+| unifi-openwrt — github.com/antoniocosta/unifi-openwrt `docs/internals.md` | GPL-2.0 | Device-side notes; agrees with the above on commands. Facts only. |
 | jade.wtf/tech-notes/usw-mini | — | Flex Mini teardown: Nuvoton Cortex-M, Mbed OS, RTL8367RB; a `system_cfg` from firmware 1.x; TLS listener on port 22; serial console commands (locate, LED). |
 | finngineering/usw-flex-mini | — | Flex Mini hardware notes. Confirms the config persists across power cycles even with management traffic physically cut. |
 | Unofficial UniFi guide — jrjparks.github.io/unofficial-unifi-guide | Apache-2.0 | Older packet-layout notes; superseded by unifi-emu's spec. |
-| andrebrait/RTLPlayground PR #30 | — | Gotcha: `authkey=` and `cfgversion=` must start a line of `mgmt_cfg`. |
-| OpenInform — github.com/open-inform/openinform | check | C#/.NET controller. Read-only reference. |
+| andrebrait/RTLPlayground PR #30 | MIT | Gotcha: `authkey=` and `cfgversion=` must start a line of `mgmt_cfg`. |
+| OpenInform — github.com/open-inform/openinform | AGPL-3.0 | C#/.NET controller. Read-only reference. |
 
 Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. unifi-emu's dependencies (it uses a snappy library) come along with it; list them too.
 
