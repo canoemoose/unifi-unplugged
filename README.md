@@ -59,7 +59,7 @@ Other architectures need a build of their own. The daemon uses up to about 15 MB
 - A Flex Mini trunk carries VLAN 1 untagged and all other VLANs tagged. It cannot carry a chosen set.
 - Switches are managed on VLAN 1, which must be untagged on the router's LAN port.
 - Changes are not rolled back automatically. If a change cuts a switch off from the router, it may need a factory reset by button.
-- Firmware upgrades, routing, Wi-Fi and access points are not managed.
+- Routing, Wi-Fi and access points are not managed.
 
 ## Installation
 

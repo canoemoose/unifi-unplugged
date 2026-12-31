@@ -5,7 +5,7 @@ var METHODS = {
 	stage: ['mac', 'edit'], discard: ['mac'], apply: ['mac', 'confirm'], revert: ['mac'], restore: ['mac', 'seq'],
 	adopt: ['mac', 'name', 'copy_from'], forget: ['mac', 'force'], rename: ['mac', 'name'], led: ['mac', 'on'], locate: ['mac', 'on'],
 	reboot: ['mac'], factory_reset: ['mac'], reset_all: [], forget_all: [], snapshot_save: ['mac', 'name'], snapshot_delete: ['mac', 'seq'], set_clock: ['time'], set_log_level: ['level'],
-	upgrade: ['mac', 'version'], firmware_check: [], firmware_get: ['model', 'version'], firmware_delete: ['model', 'version'],
+	upgrade: ['mac', 'version'], upgrade_all: [], firmware_check: [], firmware_get: ['model', 'version'], firmware_delete: ['model', 'version'],
 	firmware_upload: ['model', 'offset', 'data', 'last']
 };
 var calls = {};

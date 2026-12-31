@@ -30,7 +30,7 @@ const cliHelp = `usage: %[1]s [-y] [command]
   %[1]s vlans                    list router VLANs
   %[1]s log [-f]                 show log
   %[1]s log level <level>        error, warn, info or debug
-  %[1]s all reset | forget       every online switch
+  %[1]s all reset | forget | upgrade   every online switch
   %[1]s firmware                 list firmware versions
   %[1]s firmware check           look for new versions (needs internet)
   %[1]s firmware get [version]   download to router (needs internet)
@@ -113,6 +113,8 @@ func cliOn(socket string, args []string) error {
 		return c.Call("set_log_level", fields{"level": rest[1]}, nil)
 	case name == "firmware":
 		return c.firmware(rest)
+	case name == "all" && is("upgrade"):
+		return c.upgradeAll()
 	case name == "all" && (is("reset") || is("forget")):
 		return c.all(rest[0])
 	case name == "reload" && is(): // for the service script

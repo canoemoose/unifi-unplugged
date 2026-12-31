@@ -156,7 +156,7 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
    - A front-panel row of port cards, each editable in place: name as click-to-edit text, Access/Trunk toggle styled as a chip, VLAN dropdown on its own line (access ports only: a trunk has nothing to choose, 6.7), and a "â‹¯" menu holding only what the model supports (5.7): port enabled, isolate.
    - "Connected devices": a full-width table of what is on each port, with its counters (6.6).
    - Mirroring is one line under the port cards, and each port in it is labelled ("Copied to port 4", "Copy of port 2").
-3. **Firmware** (built 30 Dec 2026 as a card in Settings, and "Firmware..." in the menu of a switch): the versions known, which of them are on the router, Download, Upload and Delete. An upgrade shows states, not a percentage.
+3. **Firmware** (built 30 Dec 2026, in Settings): the "Cached firmware" card has the versions on the router and the newest one, with Download, Upload and Delete. The "Switches" card has Update for each online switch with a newer version, and Update all. "Firmware..." in the menu of a switch can also install an older one. An upgrade shows states, not a percentage.
 4. **Snapshots**: per switch, ordered by sequence; reason (before apply / before reset / before upgrade / manual, with a name); time with a "clock not set" marker where relevant. Those taken by hand do not count towards the 10 (5.6). **Restore loads the snapshot as staged changes** on the switch page, to be applied from the usual bar.
 5. **Settings**: router clock status and "Set from this device" (5.8); log level; backup note; the inform address (6.2.1), port and interface, shown but not editable until it is known how to tell an adopted switch (section 16, question 7); the saved switches, with Forget for each, Reset all and Forget all (M6). **Cut down on 30 Dec 2026 (Matt):** three cards, for the router's VLANs, its clock, and the controller (inform URL, listening address, log level with a link to the log, version). The backup note is in the README instead. Having no other VLANs is not a banner any more: the Ports card says it, with a link to add some.
 6. **Adopt dialog** (from the Switches page): name (defaults to model plus the last 4 of the MAC); starting config (every port a trunk, as from the factory / copy from another switch). A switch with saved settings gets those back, and the dialog says so.
@@ -370,7 +370,7 @@ Add golden-file tests from real Flex Mini packets once P2 has captured some.
 ### 6.2 Adoption
 Adoption itself always happens over inform. That part is common to every UniFi device and well supported (section 0):
 
-1. A factory device informs to its URL about every 30 seconds (P1) using the default key. Until someone adopts it, the daemon answers HTTP 404 with no body, as the official controller does, and lists it as waiting.
+1. A factory device informs to its URL about every 30 seconds (P1) using the default key. Until someone adopts it, the daemon answers HTTP 404 with no body, as the official controller does, and lists it as waiting, for as long as it keeps checking in (30 Dec 2026).
 2. On Adopt, the daemon answers the next default-key inform with `setparam` containing only `mgmt_cfg`, encrypted with the default key. `mgmt_cfg` is newline-separated `key=value` text carrying `authkey=<32 hex>` (16 random bytes), `cfgversion=`, `use_aes_gcm=true`, `led_enabled=` and the inform URL. `authkey=` and `cfgversion=` must start a line.
 3. The next inform arrives under the new key. The daemon answers with `setparam` carrying `system_cfg` (and `mgmt_cfg`) and a new cfgversion.
 4. When the device reports that cfgversion, it's adopted and in sync.
@@ -445,7 +445,7 @@ The switch updates itself: the controller sends `{"_type":"upgrade","version":â€
 - Nothing contacts Ubiquiti unless someone presses a button. The request holds only the model.
 
 Rules:
-- one switch at a time;
+- one switch at a time. "Update all" (30 Dec 2026) takes them in turn, the furthest from the router first, so that none is cut off while it fetches its file. It waits for each to confirm its config, and stops at the first failure. The queue is not saved: after a restart of the router only the one under way carries on;
 - the switch must be online, in sync, and up for over 60 s;
 - a snapshot first, if there is saved config;
 - its config is locked meanwhile, and nothing else is sent to it;

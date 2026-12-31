@@ -4,7 +4,7 @@ function drawSnapshots(A) {
 	var all = groupSwitches(A.data.status.switches).adopted, mac = A.page.mac;
 	var s = all.find(function (s) { return s.mac === mac; }), snaps = A.data.snapshots;
 	return [
-		crumbs(A, 'Snapshots'),
+		top(A, 'Snapshots'),
 		h('header', null, h('h2', null, 'Snapshots'),
 			h('div', { class: 'upg-buttons upg-grow' }, all.map(function (o) {
 				return h('span', { key: o.mac }, button(o.name, function () { A.go('snapshots/' + o.mac); }, { kind: o.mac === mac ? 'on' : '', pressed: String(o.mac === mac) }));

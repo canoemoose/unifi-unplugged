@@ -734,6 +734,9 @@ func TestRPCAndNoKeyAnywhere(t *testing.T) {
 	f.Uptime = 3600
 	wait("upgrade", func() bool { return call("upgrade", "{"+id+`,"version":"2.9.0.950"}`)["error"] == nil })
 	wait("the new version", func() bool { return strings.Contains(fmt.Sprint(r.rpc("status", "")), "firmware:2.9.0.950") })
+	wait("the end of it", func() bool {
+		return strings.Contains(fmt.Sprint(call("upgrade_all", "")["error"]), "no online switch has an update")
+	})
 	ok("firmware_delete", `{"model":"USMINI","version":"2.9.0.950"}`)
 	for at := 0; at < len(image); at += 24000 {
 		end := min(at+24000, len(image))

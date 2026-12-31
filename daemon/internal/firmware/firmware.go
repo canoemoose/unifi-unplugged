@@ -160,6 +160,22 @@ func (l *Library) kept(model string, r Release) bool {
 	return err == nil && i.Size() == int64(r.Size)
 }
 
+// Newest is the newest version on the router and the newest that is known. Either
+// may be empty.
+func (l *Library) Newest(model string) (kept, known string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for i, r := range l.releases[model] { // newest first
+		if i == 0 {
+			known = r.Version
+		}
+		if l.kept(model, r) {
+			return r.Version, known
+		}
+	}
+	return "", known
+}
+
 // ReleaseView is a release as the page shows it.
 type ReleaseView struct {
 	Version     string `json:"version"`

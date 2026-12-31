@@ -274,6 +274,7 @@ func TestCommandLineFirmware(t *testing.T) {
 	contains(t, r.says("-y", "5310", "upgrade"), "done, switch on 2.9.0.950") // the newest there is
 	contains(t, r.says("5310"), "firmware 2.9.0.950")
 	r.refused("just started", "-y", "5310", "upgrade", "2.0.1")
+	r.refused("no online switch has an update", "-y", "all", "upgrade")
 	contains(t, r.says("firmware", "delete", "2.0.1"), "2.0.1.500 deleted")
 	for _, a := range [][]string{{"firmware", "x"}, {"firmware", "delete"}, {"firmware", "delete", "2.0"}, {"firmware", "delete", "2.0.1"}, {"firmware", "add"}, {"5310", "upgrade", "2.0.1"}} {
 		if out, err := r.output(a...); err == nil {

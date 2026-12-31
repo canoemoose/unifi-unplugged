@@ -751,19 +751,24 @@ both(test, 'forget a switch from its page', async kind => {
 
 both(test, 'switches in settings', async kind => {
 	const s = reply('settings');
-	const p = await open(kind, answers({ settings: s, reset_all: { ok: true }, forget_all: { ok: true }, forget: { ok: true } }), { path: 'settings' });
+	const p = await open(kind, answers({ settings: s, reset_all: { ok: true }, forget_all: { ok: true }, forget: { ok: true }, factory_reset: { ok: true } }), { path: 'settings' });
 	for (const [text, yes, method, says] of [['Reset all...', 'Reset all', 'reset_all', /Saved config kept/], ['Forget all...', 'Forget all', 'forget_all', /Deletes saved config/]]) {
+		await p.press('More for all switches');
 		await p.press(text);
+		assert.ok(!p.button('Reset all...'), 'the menu has closed');
 		assert.match(p.text(p.one('dialog')), /Factory resets 2 online switches/);
 		assert.match(p.text(p.one('dialog')), says);
 		assert.match(p.text(p.one('dialog')), /Offline, skipped: USW-Flex-Mini 5312/);
 		await p.press(yes, p.one('dialog'));
 		assert.equal(p.sent(method).length, 1);
 	}
+	await p.press('More for switch USW-Flex-Mini 5312');
+	assert.ok(p.button('Factory reset switch USW-Flex-Mini 5312').disabled, 'it is offline');
 	await p.press('Forget switch USW-Flex-Mini 5312');
 	assert.match(p.text(p.one('dialog')), /Switch offline/);
 	await p.press('Forget', p.one('dialog'));
 	assert.deepEqual(p.sent('forget'), [{ mac: MAC.c, force: true }]);
+	await p.press('More for all switches');
 	assert.ok(p.button('Reset all...'), 'it stays in settings');
 
 	s.saved.forgetting = true;
@@ -774,8 +779,19 @@ both(test, 'switches in settings', async kind => {
 	s.saved.list = [{ mac: MAC.a, name: 'Flex-A', state: 'saved' }, { mac: MAC.b, name: 'Flex-B', state: 'resetting' }, { mac: MAC.c, name: 'x', state: 'offline' }];
 	await p.refresh();
 	assert.deepEqual(p.all('.upg-pill').slice(0, 3).map(x => x.textContent), ['Config saved', 'Resetting...', 'Offline']);
-	assert.ok(p.button('Forget switch Flex-B').disabled && !p.button('Forget switch x').disabled);
 	assert.ok(p.button('Reset all...').disabled && !p.button('Forget all...').disabled);
+	await p.press('More for switch Flex-B');
+	assert.ok(p.button('Forget switch Flex-B').disabled);
+	await p.press('More for switch x');
+	assert.ok(!p.button('Forget switch x').disabled);
+
+	s.saved.list = [{ mac: MAC.a, name: 'Flex-A', state: 'online' }];
+	await p.refresh();
+	await p.press('More for switch Flex-A');
+	await p.press('Factory reset switch Flex-A');
+	await p.press('Factory reset', p.one('dialog'));
+	assert.deepEqual(p.sent('factory_reset'), [{ mac: MAC.a }]);
+	assert.match(p.text(), /Cached firmware/, 'it stays in settings');
 	p.end();
 });
 
@@ -783,10 +799,11 @@ both(test, 'switches in settings', async kind => {
 
 both(test, 'firmware in Settings', async kind => {
 	const p = await open(kind, answers(), { path: 'settings' });
-	assert.match(p.text(), /2\.9\.0\.950.*On router/);
+	assert.match(p.text(), /Cached firmware.*2\.9\.0\.950.*On router/);
 	assert.ok(!p.text().includes('1.6.3.574'), 'old ones are folded away');
-	await p.press('Show all 11');
+	await p.press('Show older versions');
 	assert.ok(p.text().includes('1.6.3.574'));
+	assert.ok(p.text().includes('Hide older versions'));
 	await p.press('Download firmware 2.1.3.755');
 	assert.deepEqual(p.sent('firmware_get'), [{ model: 'USMINI', version: '2.1.3.755' }]);
 	await p.press('Check for new versions');
@@ -800,7 +817,62 @@ both(test, 'firmware in Settings', async kind => {
 	p.answers.firmware.failed = 'no answer from Ubiquiti server';
 	await p.refresh();
 	assert.ok(p.button('Checking...').disabled && p.button('Download firmware 2.1.3.755').disabled);
-	assert.match(p.text(), /No answer from Ubiquiti server/);
+	p.answers.firmware.checking = false;
+	await p.refresh();
+	const card = () => p.text([...p.all('.upg-card')].find(x => /^Cached firmware/.test(p.text(x))));
+	assert.match(card(), /No answer from Ubiquiti server/);
+	await p.press('Close');
+	await p.refresh();
+	assert.ok(!/No answer/.test(p.text()), 'it is said once');
+	await p.press('Check for new versions'); // fails before the page can see it under way
+	assert.match(card(), /No answer from Ubiquiti server/);
+	p.end();
+
+	const later = await open(kind, p.answers, { path: 'settings' });
+	assert.ok(!/No answer/.test(later.text()), 'not after a reload');
+	later.end();
+});
+
+both(test, 'updating from the Switches card', async kind => {
+	const s = reply('settings'), sw = (mac, name, more) => ({ mac, name, state: 'online', model: 'USMINI', firmware: '2.1.3.755', ...more });
+	const ready = { update: '2.9.0.950', update_ready: true };
+	s.saved.list = [sw(MAC.a, 'Flex-A', ready), sw(MAC.b, 'Flex-B', { firmware: '2.9.0.950' }), sw(MAC.c, 'Flex-C', { ...ready, state: 'offline' })];
+	const p = await open(kind, answers({ settings: s, upgrade: { ok: true }, upgrade_all: { ok: true }, firmware_get: { ok: true } }), { path: 'settings' });
+	assert.ok(!p.button('Update switch Flex-B') && !p.button('Update switch Flex-C'), 'only where there is something to do');
+	await p.press('Update switch Flex-A');
+	assert.match(p.text(p.one('dialog')), /switch Flex-A.*Current2\.1\.3\.755New2\.9\.0\.950.*drops all ports/);
+	await p.press('Update', p.one('dialog'));
+	assert.deepEqual(p.sent('upgrade'), [{ mac: MAC.a, version: '2.9.0.950' }]);
+	await p.press('Update all...');
+	assert.match(p.text(p.one('dialog')), /Updates 1 switch, one at a time, furthest from router first.*Offline, skipped: Flex-C/);
+	await p.press('Update all', p.one('dialog'));
+	assert.equal(p.sent('upgrade_all').length, 1);
+
+	s.saved.list[0].updating = 'updating';
+	Object.assign(s.saved.list[1], ready, { updating: 'queued' });
+	await p.refresh();
+	assert.match(p.text(), /Flex-A.*Updating\.\.\..*Flex-B.*Update queued/);
+	await p.press('More for all switches');
+	assert.ok(p.button('Reset all...').disabled && !p.button('Update switch Flex-A'));
+	await p.press('More for switch Flex-A');
+	assert.ok(p.button('Forget switch Flex-A').disabled && p.button('Factory reset switch Flex-A').disabled);
+
+	Object.assign(s.saved.list[0], { updating: 'failed', update_error: 'switch did not fetch the file' });
+	s.saved.list[1] = sw(MAC.b, 'Flex-B', { firmware: '2.9.0.950' });
+	await p.refresh();
+	assert.match(p.text(), /Flex-A.*Switch did not fetch the file.*Update failed/);
+
+	s.saved.list = [sw(MAC.a, 'Flex-A', { update: '2.1.6.762' })];
+	await p.refresh();
+	await p.press('Update all...');
+	assert.match(p.text(p.one('dialog')), /2\.1\.6\.762 not on router/);
+	await p.press('Download', p.one('dialog'));
+	assert.deepEqual(p.sent('firmware_get'), [{ model: 'USMINI', version: '2.1.6.762' }]);
+	assert.equal(p.sent('upgrade_all').length, 1);
+
+	s.saved.list = [sw(MAC.b, 'Flex-B', {})];
+	await p.refresh();
+	assert.ok(!/Update all/.test(p.text()), 'nothing to update');
 	p.end();
 });
 
@@ -838,16 +910,16 @@ both(test, 'installing firmware', async kind => {
 
 	p.answers.switch = reply('switch-upgrading');
 	await p.refresh();
-	assert.match(p.text(), /Installing firmware 2\.9\.0\.950: waiting for switch to fetch file\. Do not power off\..*Upgrading\.\.\./);
+	assert.match(p.text(), /Installing firmware 2\.9\.0\.950: waiting for switch to fetch file\. Do not power off\..*Updating\.\.\./);
 	assert.ok(p.button('LED').disabled && p.button('TRUNK', p.all('.upg-port')[1]).disabled);
 	p.answers.switch.switch.online = false; // while it restarts
 	await p.refresh();
-	assert.match(p.text(), /Upgrading\.\.\./);
+	assert.match(p.text(), /Updating\.\.\./);
 
 	p.answers.switch = reply('switch-upgrading');
 	Object.assign(p.answers.switch.switch, { firmware: '2.9.0.950' }).upgrade.step = 'done';
 	await p.refresh();
-	assert.match(p.text(), /✓ Switch Flex-A on firmware 2\.9\.0\.950/);
+	assert.match(p.text(), /Switches › Flex-A✓ Switch Flex-A on firmware 2\.9\.0\.950/, 'below the breadcrumb');
 	await p.press('Close');
 	await p.refresh();
 	assert.ok(!/✓ Switch/.test(p.text()), 'it is said once');

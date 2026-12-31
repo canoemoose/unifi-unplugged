@@ -60,6 +60,7 @@ unplugged FOH apply
 | `reset` | Factory reset. Saved config is kept, and restored on re-adoption |
 | `forget` | Factory reset, and delete all saved config |
 | `upgrade [version]` | Install firmware that is on the router, by default the newest there. Can also go back to an older version |
+| `unplugged all upgrade` | Install the newest firmware on the router on every online switch that has an older one. One at a time, the furthest from the router first. Stops if one fails |
 | `unplugged all reset` \| `forget` | Factory reset or forget every online switch |
 
 `reboot`, `reset`, `forget` and `upgrade` ask first, and so does `apply` if it could cut off another switch. For scripts, `-y` at the start or end answers yes. Without it, a script that gives no answer changes nothing. A command that fails exits with status 1.

@@ -96,7 +96,8 @@ This leaves the settings (`/etc/config/unplugged`) and the keys (`/etc/unifi-unp
 
 Tested on one real USW-Flex-Mini, between 2.1.6 and 2.1.3. It took up to 80 seconds.
 
-1. In **Settings**, **Firmware**, download a version while the router has internet, or upload the file from [ui.com](https://www.ui.com/download/software/usw-flex-mini). It stays on the router.
-2. Open the switch, then **⋯**, **Firmware...**, and choose the version. All its ports drop while it restarts. Do not power it off meanwhile.
+1. In **Settings**, **Cached firmware**, download a version while the router has internet, or upload the file from [ui.com](https://www.ui.com/download/software/usw-flex-mini). It stays on the router.
+2. In **Settings**, **Switches**, press **Update...** beside a switch, or **Update all...** to take them in turn, the furthest from the router first. All ports of a switch drop while it restarts. Do not power it off meanwhile.
+3. For an older version, open the switch, then **⋯**, **Firmware...**.
 
 If the switch does not come back, see [recovery.md](recovery.md).

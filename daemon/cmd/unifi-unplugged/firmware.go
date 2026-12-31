@@ -210,3 +210,76 @@ func (c *session) upgrade(version string) error {
 	}
 	return errors.New("no news from switch")
 }
+
+// upgradeAll updates every online switch that has an update on the router, and
+// follows it to the end.
+func (c *session) upgradeAll() error {
+	list := func() ([]controller.SavedSwitch, error) {
+		var set struct{ Saved controller.SavedView }
+		err := c.Call("settings", nil, &set)
+		return set.Saved.List, err
+	}
+	all, err := list()
+	if err != nil {
+		return err
+	}
+	todo := map[string]bool{}
+	for _, s := range all {
+		if s.State == "online" && s.UpdateReady {
+			todo[s.MAC] = true
+		} else if s.Update != "" {
+			why := "not on router"
+			if s.State != "online" {
+				why = "switch offline"
+			}
+			fmt.Printf("skipping %s: firmware %s, %s\n", clean(s.Name), s.Update, why)
+		}
+	}
+	if len(todo) == 0 {
+		return controller.ErrNoUpdates
+	}
+	if err := c.ask("Update firmware on %d online, one at a time, furthest from router first? Each restart drops all ports of that switch. Do not power off meanwhile.", len(todo)); err != nil {
+		return err
+	}
+	if err := c.Call("upgrade_all", nil, nil); err != nil {
+		return err
+	}
+	said, quiet := map[string]string{}, time.Now()
+	for time.Since(quiet) < upgradeTimeout {
+		all, err := list()
+		if err != nil {
+			return err
+		}
+		busy, failed := false, ""
+		for _, s := range all {
+			if !todo[s.MAC] {
+				continue
+			}
+			now := s.Updating
+			busy = busy || now == "queued" || now == "updating"
+			switch {
+			case now == "" && !s.UpdateReady:
+				now = "done, on " + clean(s.Firmware)
+			case now == "":
+				now = "not updated"
+			case now == "failed":
+				now = "failed: " + clean(s.UpdateError)
+			}
+			if s.Updating == "failed" || now == "not updated" {
+				failed = "not all switches updated"
+			}
+			if now != said[s.MAC] {
+				said[s.MAC], quiet = now, time.Now()
+				fmt.Printf("%s: %s\n", clean(s.Name), now)
+			}
+		}
+		if !busy {
+			if failed != "" {
+				return errors.New(failed)
+			}
+			return nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return errors.New("no news from switches")
+}

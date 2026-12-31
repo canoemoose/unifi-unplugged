@@ -132,6 +132,7 @@ type Controller struct {
 
 	mu          sync.Mutex
 	clockWasSet bool
+	queue       *upgradeQueue // nil unless all are being updated
 	all         *allState
 	devices     map[string]*device
 }
@@ -380,6 +381,7 @@ func (c *Controller) onOwnKey(d *device, b informBody, x informExtras, key strin
 		if m := c.wipeReply(d); m != nil {
 			return m
 		}
+		c.nextUpgrade()
 		if m := c.upgradeReply(d); m != nil {
 			return m
 		}
@@ -607,13 +609,18 @@ type Status struct {
 	Ports []PortStatus `json:"ports,omitempty"`
 }
 
-// Status lists every known switch in MAC order.
+// Status lists the switches in MAC order. One that is not adopted and has gone
+// quiet is left out, as nothing can be done with it here. If it has saved config,
+// the Settings page lists that.
 func (c *Controller) Status() []Status {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	out := []Status{}
 	for _, mac := range slices.Sorted(maps.Keys(c.devices)) {
 		s := c.status(c.devices[mac])
+		if !s.Adopted && !s.Online && !s.Resetting {
+			continue
+		}
 		for i := range s.Ports {
 			s.Ports[i].Connected.Devices = nil // names are only looked up for a View
 		}

@@ -209,3 +209,20 @@ func TestResetAllWithOneThatDoesNotComeBack(t *testing.T) {
 	b.tick(allWithin + time.Second)
 	b.wantAll("none done", "offline failed")
 }
+
+// A switch that nobody adopted is only waiting while it checks in.
+func TestWaitingSwitchThatLeaves(t *testing.T) {
+	b, f := newBench(t, &memStore{}), flexminitest.New(t, mac1)
+	b.checkIn(f)
+	if s := b.Status(); len(s) != 1 || s[0].State != Waiting {
+		t.Fatalf("%+v", s)
+	}
+	b.tick(10 * time.Minute)
+	if s := b.Status(); len(s) != 0 {
+		t.Errorf("still listed: %+v", s)
+	}
+	b.checkIn(f)
+	if s := b.Status(); len(s) != 1 || s[0].State != Waiting {
+		t.Errorf("not listed again: %+v", s)
+	}
+}

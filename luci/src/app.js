@@ -28,10 +28,11 @@ function mount(box, host) {
 		data: null, // the replies, by method
 		down: '', // why there is no answer, if there is none
 		error: '', // why this page cannot be shown
+		fwNote: null, // the same as notice, in the Firmware card, which is far down its page
 		notice: null, busy: {}, draft: {}, dialog: null, menu: '', row: 0, list: {}, edit: '', editWidth: 0, refocus: '', matched: false,
 		showChanges: false, mirror: null, narrow: false, noClock: false
 	};
-	var ended = false, timer = 0, turn = 0, at = 0, run = '', hadStaged = {}, seen = {}, upgrading = {}, greenOver = 0;
+	var ended = false, timer = 0, turn = 0, at = 0, run = '', hadStaged = {}, seen = {}, upgrading = {}, fwBusy = false, greenOver = 0;
 	var queue = Promise.resolve();
 
 	// ---- drawing ----
@@ -110,6 +111,8 @@ function mount(box, host) {
 		names.forEach(function (m, i) {
 			A.data[m] = replies[i];
 			notice(replies[i]);
+			if (m === 'firmware')
+				firmwareNews(replies[i]);
 			// It was the right page once, so the router has been updated since.
 			if (replies[i].version === VERSION)
 				A.matched = true;
@@ -122,6 +125,17 @@ function mount(box, host) {
 					if (!ended && A.page.name === 'snapshots' && !A.page.mac)
 						host.go('snapshots/' + first.mac);
 				}, 0);
+		}
+	}
+
+	// The router remembers why its last check or download failed. That is only
+	// news to a page that saw it under way.
+	function firmwareNews(f) {
+		if (isFetching(f))
+			fwBusy = true;
+		else if (fwBusy) {
+			fwBusy = false;
+			A.fwNote = f.failed ? { kind: 'bad', text: sentence(f.failed) } : null;
 		}
 	}
 
@@ -161,10 +175,9 @@ function mount(box, host) {
 	function soon() {
 		if (A.down || !A.data)
 			return false;
-		if (A.data.settings && A.data.settings.saved.list.some(function (s) { return s.result === 'waiting' || s.state === 'resetting'; }))
+		if (A.data.settings && A.data.settings.saved.list.some(function (s) { return s.result === 'waiting' || s.state === 'resetting' || isUpdating(s); }))
 			return true;
-		var f = A.data.firmware;
-		if (f && (f.checking || f.models.some(function (m) { return m.releases.some(function (r) { return r.downloading; }); })))
+		if (A.data.firmware && isFetching(A.data.firmware))
 			return true;
 		var d = A.data, all = d.status ? d.status.switches : d.switch ? [d.switch.switch] : [];
 		return all.some(function (s) { return inProgress(s) || seen[s.mac]; });
@@ -176,7 +189,7 @@ function mount(box, host) {
 	A.act = function (key, method, args, o) {
 		o = o || {};
 		A.busy[key] = true;
-		A.notice = null;
+		A.notice = A.fwNote = null;
 		A.draw();
 		var done = queue.then(function () {
 			if (ended)
@@ -191,6 +204,8 @@ function mount(box, host) {
 					} };
 				else if (r.error)
 					A.notice = { kind: 'bad', text: sentence(r.error) };
+				else if (method === 'firmware_check' || method === 'firmware_get')
+					fwBusy = true; // it may have ended before the next reply
 				else if (o.done)
 					o.done();
 				return A.refresh();
@@ -218,8 +233,9 @@ function mount(box, host) {
 		var to = parsePath(host.path());
 		if (to.name === A.page.name && to.mac === A.page.mac)
 			return;
-		Object.assign(A, { page: to, data: null, error: '', notice: A.keep || null, keep: null, dialog: null, menu: '', row: 0, edit: '',
+		Object.assign(A, { page: to, data: null, error: '', notice: A.keep || null, keep: null, fwNote: null, dialog: null, menu: '', row: 0, edit: '',
 			list: {}, showChanges: false, mirror: null });
+		fwBusy = false;
 		A.draw();
 		if (root.scrollIntoView && root.getBoundingClientRect().top < 0)
 			root.scrollIntoView();
@@ -277,10 +293,19 @@ function mount(box, host) {
 
 // ---- the parts every page has ----
 
+// Above the breadcrumb is what concerns the controller, and below it what concerns
+// the page. The page of all switches has no breadcrumb, so there it all goes on top.
+
 function drawPage(A) {
 	var body = null, d = A.data;
+	// Said once, when the switch's page first knows. A later Discard must not change it.
+	if (A.notice && A.notice.same && d && d.switch) {
+		if (!d.switch.staged)
+			A.notice.text = A.notice.same;
+		A.notice.same = '';
+	}
 	if (A.error)
-		body = h('div', { key: 'error' }, crumbs(A, ''), note('bad', sentence(A.error)));
+		body = h('div', { key: 'error' }, top(A, ''), h('div', { key: 'why' }, note('bad', sentence(A.error))));
 	else if (d)
 		body = h('div', { key: A.page.name + A.page.mac, class: 'upg-page' + (A.down ? ' upg-stale' : '') }, {
 			switches: drawSwitches, switch: drawSwitch, snapshots: drawSnapshots, settings: drawSettings
@@ -290,12 +315,6 @@ function drawPage(A) {
 
 	var version = d && Object.keys(d).map(function (k) { return d[k].version; }).find(Boolean);
 	var clock = clockBanner(A.clock(), A.now());
-	// Said once, when the switch's page first knows. A later Discard must not change it.
-	if (A.notice && A.notice.same && d && d.switch) {
-		if (!d.switch.staged)
-			A.notice.text = A.notice.same;
-		A.notice.same = '';
-	}
 	return [
 		A.down && note('bad', [h('b', null, 'Controller not responding, retrying.'),
 			d ? ' Data ' + duration(A.age()) + ' old.' : '']),
@@ -306,7 +325,7 @@ function drawPage(A) {
 			button('Not now', function () { A.set({ noClock: true }); }),
 			setClockButton(A)
 		]),
-		A.notice && note(A.notice.kind, A.notice.text, button('\u00d7', function () { A.set({ notice: null }); }, { label: 'Close', kind: 'plain' })),
+		d && !A.error && A.page.name === 'switches' && result(A),
 		body,
 		A.dialog && drawDialog(A)
 	];
@@ -318,8 +337,20 @@ function setClockButton(A) {
 	}, { kind: 'primary', disabled: A.busy.clock });
 }
 
-function crumbs(A, here) {
-	return h('div', { class: 'upg-crumbs' }, link('Switches', function () { A.go(''); }), here && ' \u203a ' + here);
+// top is the breadcrumb, with the result of the last action below it.
+function top(A, here) {
+	return [
+		h('div', { class: 'upg-crumbs' }, link('Switches', function () { A.go(''); }), here && ' \u203a ' + here),
+		A.notice && h('div', { key: 'result' }, result(A))
+	];
+}
+
+function result(A) {
+	return closable(A.notice, function () { A.set({ notice: null }); });
+}
+
+function closable(n, close) {
+	return n && note(n.kind, n.text, button('\u00d7', close, { label: 'Close', kind: 'plain' }));
 }
 
 function link(text, go) {
@@ -409,7 +440,7 @@ var DIALOGS = {
 		return {
 			title: 'Factory reset switch ' + d.name + '?', yes: 'Factory reset', danger: true,
 			body: [h('p', null, 'Drops all ports for about 30 s. Saved config kept, restored on re-adoption.'), h('p', null, OPEN)],
-			go: function () { A.act('reset', 'factory_reset', { mac: d.mac }, { done: function () { A.go(''); } }); }
+			go: function () { A.act('reset', 'factory_reset', { mac: d.mac }, { done: function () { if (!d.stay) A.go(''); } }); }
 		};
 	},
 	reset_all: function (A, d) {
@@ -429,6 +460,8 @@ var DIALOGS = {
 		};
 	},
 	install: drawInstall,
+	update: drawUpdate,
+	update_all: drawUpdateAll,
 	delete_firmware: function (A, d) {
 		return {
 			title: 'Delete firmware ' + d.version + ' from router?', yes: 'Delete', danger: true,

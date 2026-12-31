@@ -233,7 +233,7 @@ function pill(s, down) {
 	if (s.resetting)
 		return { kind: 'busy', text: 'Resetting...' };
 	if (isUpgrading(s))
-		return { kind: 'busy', text: 'Upgrading...' };
+		return { kind: 'busy', text: 'Updating...' };
 	if (!s.online)
 		return { kind: 'off', text: 'Offline' };
 	if (s.rebooting)

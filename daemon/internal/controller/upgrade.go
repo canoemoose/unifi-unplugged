@@ -99,6 +99,13 @@ func (c *Controller) anyUpgrading() bool {
 func (c *Controller) Upgrade(mac, version string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.queue != nil {
+		return ErrOtherFirst
+	}
+	return c.beginUpgrade(mac, version)
+}
+
+func (c *Controller) beginUpgrade(mac, version string) error {
 	d, err := c.ready(mac)
 	if err != nil {
 		return err
@@ -332,7 +339,7 @@ func (c *Controller) DeleteFirmware(model, version string) error {
 		return errNoFirmware
 	}
 	for _, d := range c.devices {
-		if c.upgrading(d) && d.Model == model && d.upgrade.release.Version == version {
+		if d.Model == model && (c.upgrading(d) && d.upgrade.release.Version == version || c.queue != nil && c.queue.version[d.MAC] == version) {
 			return ErrInUse
 		}
 	}

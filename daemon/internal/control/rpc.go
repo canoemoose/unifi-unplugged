@@ -121,6 +121,7 @@ var Methods = map[string]Method{
 	"snapshot_save":   {Args: map[string]any{"mac": "", "name": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.SaveSnapshot(a.MAC, a.Name) })},
 	"snapshot_delete": {Args: map[string]any{"mac": "", "seq": 0}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.RemoveSnapshot(a.MAC, a.Seq) })},
 	"upgrade":         {Args: map[string]any{"mac": "", "version": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.Upgrade(a.MAC, a.Version) })},
+	"upgrade_all":     {Writes: true, call: act(func(c *controller.Controller, _ rpcArgs) error { return c.UpgradeAll() })},
 	"firmware_check":  {Writes: true, call: act(func(c *controller.Controller, _ rpcArgs) error { return c.CheckFirmware() })},
 	"firmware_get":    {Args: map[string]any{"model": "", "version": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.GetFirmware(a.Model, a.Version) })},
 	"firmware_delete": {Args: map[string]any{"model": "", "version": ""}, Writes: true, call: act(func(c *controller.Controller, a rpcArgs) error { return c.DeleteFirmware(a.Model, a.Version) })},

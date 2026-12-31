@@ -4,7 +4,7 @@ function drawSwitch(A) {
 	var v = A.data.switch, s = v.switch, networks = v.vlans.networks, place = vlanPlace(A.host.kind, v.gl);
 	var line = layoutNote(v.gl, v.vlans.layout), settling = !A.down && isSettling(s), locked = settling ? ' upg-locked' : '';
 	return [
-		crumbs(A, s.name),
+		top(A, s.name),
 		settling && h('div', { key: 'settling' }, note('info', s.resetting ? 'Factory reset in progress: config locked' : isUpgrading(s) ? upgradeText(s.upgrade) : 'Provisioning: config locked until complete')),
 		h('header', { class: 'upg-switch-top' + locked },
 			h('div', { class: 'upg-head' }, h('div', { class: 'upg-who' }, nameField(A, s, 'h2'), status(pill(s, A.down))), drawActions(A, s)),

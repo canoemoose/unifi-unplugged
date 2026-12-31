@@ -175,6 +175,15 @@ type SavedSwitch struct {
 	State string `json:"state"`
 	// Result is how it fared when all were last reset, if that was not long ago.
 	Result string `json:"result,omitempty"`
+
+	Model    string `json:"model,omitempty"`
+	Firmware string `json:"firmware,omitempty"`
+	// Update is a newer version, and UpdateReady whether it is on the router.
+	Update      string `json:"update,omitempty"`
+	UpdateReady bool   `json:"update_ready,omitempty"`
+	// Updating is "queued", "updating" or "failed", and UpdateError why it failed.
+	Updating    string `json:"updating,omitempty"`
+	UpdateError string `json:"update_error,omitempty"`
 }
 
 // SavedView is the switches on the settings page.
@@ -218,7 +227,16 @@ func (c *Controller) saved() []SavedSwitch {
 
 // savedView describes them. Call with mu held.
 func (c *Controller) savedView() SavedView {
+	c.nextUpgrade()
 	v := SavedView{List: c.saved()}
+	for i := range v.List {
+		s := &v.List[i]
+		if d := c.devices[s.MAC]; d != nil && (s.State == savedOnline || s.State == savedOffline) {
+			s.Model, s.Firmware = d.Model, d.Firmware
+			s.Update, s.UpdateReady = c.update(d)
+			s.Updating, s.UpdateError = c.updateState(d)
+		}
+	}
 	defer func() {
 		for i, s := range v.List {
 			if s.State == savedOnline && s.Result == "" && c.wiping(c.devices[s.MAC]) {
@@ -257,7 +275,7 @@ func (c *Controller) ResetAll(forget bool) error {
 	r := &allState{at: c.cfg.Now(), forget: forget, result: map[string]string{}, names: map[string]string{}}
 	var online []*device
 	some := false
-	if c.anyUpgrading() {
+	if c.queue != nil || c.anyUpgrading() {
 		return ErrUpgrading
 	}
 	for _, s := range c.saved() {

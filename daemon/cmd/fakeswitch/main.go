@@ -45,6 +45,7 @@ func main() {
 	devices := flag.Int("devices", 4, "devices on each of ports 2 to 4, up to 200")
 	chain := flag.Bool("chain", false, "plug each switch into port 5 of the one before, not all into the router; a wrong setting there cuts off those behind it")
 	every := flag.Duration("every", 10*time.Second, "time between check-ins")
+	version := flag.String("firmware", "2.1.6.762", "firmware version they start with")
 	flag.Parse()
 	if *address == "" || *n < 1 || *n > 50 || *group < 0 || *group > 255 || *devices < 0 || *devices > 200 || *every < time.Second || flag.NArg() > 0 {
 		flag.Usage()
@@ -56,6 +57,7 @@ func main() {
 	}
 	away := make([]atomic.Bool, len(all))
 	for i, f := range all {
+		f.Version = *version
 		fmt.Println(f.MAC)
 		go func() {
 			time.Sleep(*every * time.Duration(i) / time.Duration(*n)) // not all at once

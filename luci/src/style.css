@@ -392,10 +392,35 @@
 .upg .upg-file:focus-within { outline: 2px solid var(--u-main); outline-offset: 1px; }
 .upg .upg-off { opacity: .5; }
 .upg .upg-model { margin: 12px 0 4px; }
+/* Clear of the table above it. */
+.upg .upg-older { margin: 12px 0 0; }
+/* Buttons in these cards are all as wide, and so are the "..." ones, so that those
+   in the title stand right above those in the rows. */
+.upg .upg-even .upg-btn:not(.upg-item):not(.upg-plain) { width: 112px; padding: 0 4px; }
+.upg .upg-even .upg-menu > .upg-btn.upg-btn, .upg .upg-even .upg-btn.upg-icon.upg-icon { width: 36px; }
+.upg .upg-even .upg-btn.upg-get { margin-right: 44px; } /* where the others have their small one */
+.upg-reload, .upg-bin {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	background: var(--u-text);
+	-webkit-mask: var(--u-shape) center / contain no-repeat;
+	mask: var(--u-shape) center / contain no-repeat;
+}
+.upg-reload { --u-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 8A5.5 5.5 0 1 1 11.6 3.8L13.5 5.5M13.5 2v3.5H10'/%3E%3C/svg%3E"); }
+.upg-bin { --u-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4h11M6 4V2h4v2M3.8 4l.7 10h7l.7-10M6.6 6.8v4.4M9.4 6.8v4.4'/%3E%3C/svg%3E"); }
+.upg-turning { animation: upg-turn 1s linear infinite; }
+@keyframes upg-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .upg-turning { animation: none; } }
+.upg .upg-even .upg-buttons { gap: 8px; }
+.upg .upg-saved .upg-buttons { flex-wrap: nowrap; justify-content: flex-end; }
 /* The buttons end where those in the card's title do. */
 .upg .upg-saved td { vertical-align: middle; }
+/* The pills stand at the same place in both cards. */
 .upg .upg-saved td:nth-child(2) { width: 25%; }
 .upg .upg-saved td:last-child { width: 1%; padding-right: 0; text-align: right; white-space: nowrap; }
+.upg:not(.upg-narrow) .upg-saved { table-layout: fixed; }
+.upg:not(.upg-narrow) .upg-saved td:last-child { width: 164px; }
 .upg .upg-saved tr:last-child td { border-bottom: 0; padding-bottom: 0; }
 .upg-devices th:nth-child(3) { width: 50%; }
 .upg .upg-devices small { display: inline-block; margin-left: 10px; }

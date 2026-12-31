@@ -79,3 +79,14 @@ The 35 seconds come from the simulator, not from a real switch.
 - It carried on, offered the file again, and noticed the new version.
 - While the daemon is stopped on GL firmware, the switch gets a 404 from LuCI, not silence. What the real loader makes of that is not known. The simulated one tries again every 7 seconds, which is a guess.
 - The simulated switch was forgotten afterwards.
+
+## Update all
+
+30 Dec 2026, package 0.5.0-44, from the command line. Three simulated switches in a chain on 2.1.3.755, and the real Flex Mini on 2.1.6.762.
+
+- They were updated one at a time, the furthest from the router first, in 2 min 21 s.
+- The real switch had no update and was left alone.
+- Memory of the daemon: peak 14.3 MB.
+- Not tried with more than one real switch.
+
+Packages 0.5.0-42 to 0.5.0-52 were installed on the Mango 2 while the pages were worked on. The simulated switches were forgotten on 31 Dec 2026.
