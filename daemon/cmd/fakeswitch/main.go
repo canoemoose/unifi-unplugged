@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -46,7 +47,15 @@ func main() {
 	chain := flag.Bool("chain", false, "plug each switch into port 5 of the one before, not all into the router; a wrong setting there cuts off those behind it")
 	every := flag.Duration("every", 10*time.Second, "time between check-ins")
 	version := flag.String("firmware", "2.1.6.762", "firmware version they start with")
+	image := flag.String("image", "", "write a made-up firmware file for a version such as 2.9.2.952 to standard output, and stop")
 	flag.Parse()
+	if *image != "" {
+		if strings.Count(*image, ".") != 3 {
+			log.Fatal("a version has four numbers, such as 2.9.2.952")
+		}
+		os.Stdout.Write(flexminitest.Image(*image))
+		return
+	}
 	if *address == "" || *n < 1 || *n > 50 || *group < 0 || *group > 255 || *devices < 0 || *devices > 200 || *every < time.Second || flag.NArg() > 0 {
 		flag.Usage()
 		os.Exit(2)

@@ -11,9 +11,7 @@
    | Packages | Where |
    |---|---|
    | `.ipk` | Mango 2 with GL.iNet firmware and a real switch. The other GL.iNet routers in the README, if they are at hand |
-   | `.ipk` | Virtual machines: 21.02 (it has iptables, not nftables), 23.05 and 24.10 |
-   | `.apk` | Virtual machine with 25.12 |
-   | Each architecture | Once, in a virtual machine or on a router |
+   | All | Virtual machines: `test/vm/check.sh` does most of the list below, for each architecture and OpenWrt version |
 
 6. Bring the README's compatibility tables up to date.
 7. In `CHANGELOG.md`, put the date in place of "not released yet". Commit and push.
@@ -42,7 +40,7 @@ Nothing has to be released here: the version can be downloaded or uploaded strai
 
 ## When OpenWrt has a release
 
-- **Same series** (25.12.x): the same packages should do. Try them in a VM.
+- **Same series** (25.12.x): the same packages should do. Change the version in `test/vm/check.sh`, and run it.
 - **New series:** see if the packages install and work as they are. If not, add its SDK to the list in `openwrt/build.sh`, build, and go through the list above. Look first at what we depend on: the package format, nftables, rpcd and LuCI.
 
 ## When GL.iNet has a release

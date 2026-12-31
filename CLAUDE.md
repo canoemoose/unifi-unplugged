@@ -22,6 +22,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 | `.github/workflows/release.yml` | A version tag runs the tests, builds, and makes a draft release. Steps in `docs/development/releasing.md`. |
 | `luci/` | The web pages. `src/` is shared, `wrappers/` holds the part for GL's interface and the part for LuCI, `build.sh` joins them. |
 | `docs/development/findings/M8-openwrt-25.12.md` | How OpenWrt 25.12 was tested in a VM. |
+| `test/vm/` | `vm.sh` runs OpenWrt in a VM to try a build. `check.sh` is the release check in 13 VMs. |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |
 | `test/captures/raw/` | Unscrubbed captures. Git-ignored. Never commit. |
 

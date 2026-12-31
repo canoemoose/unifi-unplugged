@@ -65,3 +65,5 @@ Peak memory with a firmware upload and update: 13240 to 15488 kB. The limit is 1
 ## On the Mango 2
 
 0.5.0-59 was installed on 31 Dec 2026 over 0.5.0-55, after a backup. The daemon was stopped for 10 s, and the real switch was in sync 4 s after it started. The switch's exported config and the router's settings were the same before and after. The redirect to 8088 is in place, and LuCI and GL's pages answer. Nothing else on the router was changed.
+
+0.5.0-60, the packages that GitHub built for the 0.5.0 release, was installed on 31 Dec 2026 over 0.5.0-59, after a backup.

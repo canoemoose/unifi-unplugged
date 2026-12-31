@@ -134,43 +134,47 @@ Changes in each version are in the [changelog](CHANGELOG.md).
 | `daemon/` | Controller and bench tools, in Go |
 | `luci/` | Web interface, in plain JavaScript |
 | `openwrt/` | Package definitions and build script |
-| `test/` | Test fixtures, and a script to fetch test tools |
+| `test/` | Test fixtures, virtual machines, and a script to fetch test tools |
 | `docs/` | User guides |
 | `docs/development/` | Design, test results and work notes |
 
 To find your way around the code, start with [how it fits together](docs/development/README.md).
 
+### Set up a PC
+
+You need 64-bit (x86) Debian or Ubuntu. On Windows, use Ubuntu in [WSL 2](https://learn.microsoft.com/windows/wsl/install), with the repo in the Linux file system, not under `/mnt/c`. It is developed and released on Ubuntu 26.04; others have not been tried.
+
+1. Install the tools:
+
+   ```sh
+   sudo apt install build-essential cmake curl gawk git libjson-c-dev python3-setuptools rsync unzip zstd
+   ```
+
+2. Install [Go](https://go.dev/doc/install). Any version from 1.21 fetches the one that `daemon/go.mod` names.
+3. Install [Volta](https://volta.sh), which fetches the Node version that `luci/package.json` names. Node is only for the tests of the web pages.
+4. Get the code, and the OpenWrt programs that the tests use. They go into `~/openwrt-sdk/host`, and nothing is installed on the PC:
+
+   ```sh
+   git clone https://github.com/canoemoose/unifi-unplugged.git
+   cd unifi-unplugged
+   test/tools/get-tools.sh
+   (cd luci && npm install)
+   ```
+
 ### Run the tests
 
-Tests run on Debian or Ubuntu and need no hardware. Fetch the OpenWrt tools they use once (into `~/openwrt-sdk/host`):
+They need no router or switch:
 
 ```sh
-test/tools/get-tools.sh
+(cd daemon && go test ./...)   # controller
+(cd luci && npm test)          # web pages
 ```
 
-Controller, with Go 1.27.5 or later:
-
-```sh
-cd daemon && go test ./...
-```
-
-Web interface, with the Node version in `luci/package.json` ([Volta](https://volta.sh) selects it):
-
-```sh
-cd luci && npm install && npm test
-```
-
-### Simulate switches
-
-`fakeswitch` acts as one or more Flex Minis, so you can try the controller without real ones:
-
-```sh
-cd daemon && go run ./cmd/fakeswitch -url http://192.168.8.1:8080/inform -n 4
-```
+On Ubuntu outside WSL, the controller's tests may fail with "Operation not permitted". They need namespaces, which this allows until the next restart: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
 ### Build the packages
 
-This needs Go, and the tools from [Run the tests](#run-the-tests). Fetch the two OpenWrt SDKs once (400 MB, into `~/openwrt-sdk`), then build:
+After [setting up the PC](#set-up-a-pc), fetch the two OpenWrt SDKs once (400 MB, into `~/openwrt-sdk`), then build:
 
 ```sh
 openwrt/get-sdks.sh
@@ -179,6 +183,31 @@ openwrt/build.sh x86_64    # only one
 ```
 
 The packages are written to `dist/`. For another architecture, add a line to the list in `openwrt/build.sh`.
+
+### Try a change
+
+The controller needs OpenWrt. `test/vm/vm.sh` runs it in a virtual machine, with the packages you built:
+
+```sh
+sudo apt install qemu-system-x86   # once
+openwrt/build.sh x86_64
+test/vm/vm.sh start
+test/vm/vm.sh install
+```
+
+Then add simulated switches. `fakeswitch` acts as one or more Flex Minis, and runs until you press Ctrl+C:
+
+```sh
+cd daemon && go run ./cmd/fakeswitch -url http://127.0.0.1:18000/inform -n 4
+```
+
+Open <http://127.0.0.1:18100>, log in as `root` with no password, and go to **Network › Switches**. For the command line, use `test/vm/vm.sh ssh`. To end, `test/vm/vm.sh stop`: the next start is from a fresh disk.
+
+The virtual machine cannot reach the internet or a real switch. For those, and for the page in GL.iNet's interface, install the packages on a router. `fakeswitch` works with a router too: give it the router's address and port 8080.
+
+### Check everything
+
+`test/vm/check.sh` installs the packages on 13 combinations of architecture and OpenWrt version, and tests each with simulated switches. It also needs `qemu-system-arm` and `qemu-system-mips`, and packages for all architectures.
 
 ## Credits
 
