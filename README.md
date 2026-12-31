@@ -118,6 +118,12 @@ flowchart LR
 - **Router backups contain these keys.** Anyone who has them can control the switches.
 - To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
+## Bugs and questions
+
+Open an [issue](../../issues). For a bug, include the version (on the Settings page), the router and its firmware, the switch model, and the log: `logread -e unifi-unplugged`. **Do not include router backups or keys.** Please open an issue before a pull request, so the change can be discussed first.
+
+Changes in each version are in the [changelog](CHANGELOG.md).
+
 ## Development
 
 | Path | Contents |
