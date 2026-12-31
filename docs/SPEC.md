@@ -51,7 +51,7 @@ A portable network kit has a GL.iNet Mango 2 as router and one or more USW-Flex-
 - Connected devices per port, named from the router's DHCP leases (section 6.6; only if the Flex Mini reports its MAC table).
 - Snapshot/restore of switch config, plus remote factory reset; the saved config goes back out once the switch is adopted again.
 - Web pages in the router's own interface: GL's on GL firmware, LuCI on plain OpenWrt (5.3, decided 29 Dec 2026).
-- Packages for GL.iNet firmware 4.x (OpenWrt 22.03, `.ipk`) **and** stock OpenWrt 25.12+ (`.apk`).
+- Packages for GL.iNet firmware 4.x (`.ipk`) **and** stock OpenWrt 22.03 to 24.10 (the same `.ipk`) and 25.12+ (`.apk`). GL firmware: Mango 2, Beryl AX, Flint 2 and Spitz, not the Opal (Matt, 31 Dec 2026; `docs/findings/M9-more-routers.md`).
 - **VLANs defined once, in OpenWrt.** The plugin reads the router's VLAN networks rather than keeping its own list (section 5.5).
 - **Switch firmware upgrades** from a copy kept on the router (section 6.4.1).
 
@@ -545,8 +545,8 @@ Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selecte
   /test              golden packets, a script that fetches test tools
   ```
 - One OpenWrt package Makefile per package, built by `openwrt/build.sh` (no CI while the repo is private):
-  - OpenWrt **22.03.4** SDK (`ramips/mt7621`) → `.ipk` for GL firmware;
-  - OpenWrt **25.12.x** SDK → `.apk`, for `mipsel_24kc`, `aarch64_cortex-a53` and `x86_64` (the last two since 31 Dec 2026). The name of the daemon's file ends in the architecture. The pages are the same for all.
+  - OpenWrt **22.03.4** SDK (`ramips/mt7621`) → `.ipk` for GL firmware and OpenWrt up to 24.10;
+  - OpenWrt **25.12.x** SDK (`ramips/mt7621`) → `.apk`. Each makes the packages for all five architectures, since the program is built by Go alone (31 Dec 2026). The name of the daemon's file ends in the architecture. The pages are the same for all.
 - The daemon package installs the prebuilt binary from the Go build step (package type: binary-only), so Go isn't needed inside the SDK.
 - A build script on the PC for now; no automatic builds yet (decided 28 Dec 2026). Later: GitHub Actions, artefacts per target, release tags.
 - Post-install: enable the service, `rpcd` reload, LuCI cache clear (`rm -f /tmp/luci-indexcache*`).

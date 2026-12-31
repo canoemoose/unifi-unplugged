@@ -4,7 +4,7 @@ A lightweight controller for UniFi switches that runs on an OpenWrt router, with
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![Status: early release](https://img.shields.io/badge/status-early%20release-orange)
-![OpenWrt 22.03 and 25.12](https://img.shields.io/badge/OpenWrt-22.03%20%7C%2025.12-00B5E2?logo=openwrt&logoColor=white)
+![OpenWrt 22.03 to 25.12](https://img.shields.io/badge/OpenWrt-22.03%20to%2025.12-00B5E2?logo=openwrt&logoColor=white)
 ![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
 ![Installed size: under 10 MB](https://img.shields.io/badge/installed%20size-%3C%2010%20MB-lightgrey)
 
@@ -52,12 +52,22 @@ The screenshots show example data.
 
 | Router | Firmware | Status |
 |---|---|---|
-| GL.iNet Mango 2 (GL-MG1300) | GL.iNet 4.11.2 (OpenWrt 22.03.4) | Tested |
-| `x86_64` | OpenWrt 25.12 | Tested in a virtual machine, with simulated switches |
-| `mipsel_24kc` (such as `ramips/mt7621`) | OpenWrt 25.12 | Tested in a virtual machine, with simulated switches |
-| `aarch64_cortex-a53` (such as `mediatek/filogic`) | OpenWrt 25.12 | Tested in a virtual machine, with simulated switches |
+| GL.iNet Mango 2 (GL-MG1300) | GL.iNet 4.11 (OpenWrt 22.03) | **Tested** on the router, with a real switch |
+| Beryl AX (GL-MT3000), Flint 2 (GL-MT6000), Spitz AX (GL-X3000) | GL.iNet 4.11 (OpenWrt 21.02) | Built, not yet tested on these routers |
+| Spitz (GL-X750) | GL.iNet 4.3 (OpenWrt 22.03) | Built, not yet tested on this router |
+| Any with a package below | OpenWrt 22.03 to 25.12 | Tested in virtual machines, with simulated switches |
 
-To see the package architecture of a router with OpenWrt 25.12: `cat /etc/apk/arch`. Others need [a build of their own](#build-the-packages). The daemon uses up to about 15 MB of RAM.
+| Package architecture | For example |
+|---|---|
+| `mipsel_24kc` | MediaTek MT7621, MT7628 |
+| `mips_24kc` | Qualcomm Atheros AR and QCA9500 series |
+| `aarch64_cortex-a53` | MediaTek Filogic (MT7981, MT7986) |
+| `arm_cortex-a7_neon-vfpv4` | Qualcomm IPQ40xx |
+| `x86_64` | PCs and virtual machines |
+
+To see the architecture of a router: `. /etc/openwrt_release; echo $DISTRIB_ARCH`. Others need [a build of their own](#build-the-packages).
+
+The packages need about 10 MB of flash, so routers with 16 MB or less are out. The daemon uses up to about 15 MB of RAM.
 
 ## Limitations
 
@@ -80,14 +90,14 @@ Download the two packages for your OpenWrt version from the [Releases](../../rel
 
 `SHA256SUMS` has their checksums. Copy both to the router and install them together. The router needs no internet connection.
 
-GL.iNet firmware (OpenWrt 22.03):
+GL.iNet firmware, and OpenWrt 22.03 to 24.10 (`.ipk`). OpenWrt itself is at `192.168.1.1`:
 
 ```sh
 scp -O *-openwrt-22.03*.ipk root@192.168.8.1:/tmp/
 ssh root@192.168.8.1 'opkg install /tmp/*unifi-unplugged-*.ipk'
 ```
 
-OpenWrt 25.12:
+OpenWrt 25.12 (`.apk`):
 
 ```sh
 scp -O *-openwrt-25.12*.apk root@192.168.1.1:/tmp/
@@ -165,14 +175,14 @@ cd daemon && go run ./cmd/fakeswitch -url http://192.168.8.1:8080/inform -n 4
 
 ### Build the packages
 
-Put the OpenWrt SDK archives in `~/openwrt-sdk`: 22.03.4 for `ramips/mt7621`, and 25.12 for `ramips/mt7621`, `mediatek/filogic` and `x86/64`. Then run:
+Put two OpenWrt SDK archives for `ramips/mt7621` in `~/openwrt-sdk`: 22.03.4 and 25.12. They make the packages for every architecture. Then run:
 
 ```sh
 openwrt/build.sh           # all architectures
-openwrt/build.sh x86_64    # only one, which needs only its own SDK
+openwrt/build.sh x86_64    # only one
 ```
 
-The packages are written to `dist/`. For another architecture, add a line to the list at the top of `openwrt/build.sh`.
+The packages are written to `dist/`. For another architecture, add a line to the list in `openwrt/build.sh`.
 
 ## Credits
 

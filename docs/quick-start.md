@@ -11,7 +11,7 @@
    opkg install /tmp/*unifi-unplugged-*.ipk
    ```
 
-   On plain OpenWrt 25.12 use the `.apk` files and `apk add --allow-untrusted /tmp/*unifi-unplugged-*.apk`.
+   On plain OpenWrt 22.03 to 24.10 it is the same, usually at `192.168.1.1`. On 25.12 use the `.apk` files and `apk add --allow-untrusted /tmp/*unifi-unplugged-*.apk`.
 
 It starts by itself, now and at every boot. Reload the router's page in your browser to see the new menu entry.
 
