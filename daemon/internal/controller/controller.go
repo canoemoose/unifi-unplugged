@@ -229,7 +229,7 @@ func (c *Controller) startAdoption(d *device) error {
 		d.inSync, d.failed, d.sends = false, false, 0
 		d.bench, d.locate, d.ports = benchState{}, locateState{}, nil
 		d.reboot, d.neighbours, d.uptime = rebootState{}, nil, -1
-		d.wipe, d.wipeNote, d.upgrade = wipeState{}, "", nil
+		d.wipe, d.wipeNote, d.upgrade, d.Device.Upgrade = wipeState{}, "", nil, nil
 	})
 	if err == nil {
 		d.edits = nil
@@ -427,7 +427,10 @@ func (c *Controller) onOwnKey(d *device, b informBody, x informExtras, key strin
 			}
 		}); err != nil {
 			c.cfg.Log.Error("recording a check-in", "mac", d.MAC, "err", err)
-			return nil // both keys stay valid, so the next check-in tries again
+			if first || newConfig || key != d.Key {
+				return nil // both keys stay valid, so the next check-in tries again
+			}
+			d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP // the rest works without a file
 		}
 		if first {
 			c.cfg.Log.Info("switch is using its own key", "mac", d.MAC)
@@ -498,7 +501,7 @@ func (c *Controller) canAdopt(mac string) (*device, error) {
 		return nil, ErrUnknown
 	case d.otherKey:
 		return nil, ErrOtherKey
-	case d.failed:
+	case d.failed && !d.reset:
 		d.failed, d.sends = false, 0
 		return nil, nil
 	case d.stored && !d.reset:
@@ -532,6 +535,9 @@ func (c *Controller) Forget(mac string, force bool) error {
 		if d, err = c.ready(mac); err != nil {
 			return err
 		}
+		if c.upgradingBehind(d) {
+			return ErrUpgradeBehind
+		}
 		c.dropLate(d)
 		if d.pending != nil {
 			c.drop(d, "switch being forgotten")
@@ -548,18 +554,18 @@ func (c *Controller) Forget(mac string, force bool) error {
 // forgetNow drops everything about a switch without telling it. Call with mu
 // held.
 func (c *Controller) forgetNow(mac string) error {
-	// The record goes last, so that if this stops half way the switch is still
-	// listed and can be forgotten again, with no old settings left behind.
-	if err := c.deleteSaved(mac); err != nil {
-		return err
-	}
+	// The key goes first. A key without settings would have us send the switch a
+	// default config when it comes back. Settings without a key are listed as saved,
+	// and can be forgotten again.
 	if d := c.devices[mac]; d != nil {
-		d.want, d.wantErr, d.pending, d.edits, d.name = nil, nil, nil, nil, ""
 		delete(c.devices, mac)
 		if err := c.save(); err != nil {
 			c.devices[mac] = d
 			return fmt.Errorf("saving devices: %w", err)
 		}
+	}
+	if err := c.deleteSaved(mac); err != nil {
+		return err
 	}
 	c.cfg.Log.Info("forgot switch", "mac", mac)
 	return nil

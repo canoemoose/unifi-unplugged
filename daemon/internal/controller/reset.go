@@ -53,6 +53,9 @@ func (c *Controller) FactoryReset(mac string) error {
 	if err != nil {
 		return err
 	}
+	if c.upgradingBehind(d) {
+		return ErrUpgradeBehind
+	}
 	c.dropLate(d)
 	if d.pending != nil {
 		return ErrBusy

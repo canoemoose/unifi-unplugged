@@ -350,6 +350,9 @@ func (c *Controller) Reboot(mac string) error {
 	if err != nil {
 		return err
 	}
+	if c.upgradingBehind(d) {
+		return ErrUpgradeBehind
+	}
 	if !c.rebooting(d) {
 		d.reboot = rebootState{by: c.cfg.Now().Add(applyWithin)}
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,12 +26,13 @@ const (
 )
 
 var (
-	ErrUpgrading   = errors.New("firmware upgrade in progress")
-	ErrOtherFirst  = errors.New("another switch is being upgraded. One at a time.")
-	ErrJustStarted = errors.New("switch has just started. Retry in 1 min.")
-	ErrNotSettled  = errors.New("switch has not confirmed its config yet")
-	ErrInUse       = errors.New("firmware in use by an upgrade")
-	errNoFirmware  = errors.New("firmware upgrades not available here")
+	ErrUpgrading     = errors.New("firmware upgrade in progress")
+	ErrUpgradeBehind = errors.New("firmware upgrade in progress on a switch behind this one")
+	ErrOtherFirst    = errors.New("another switch is being upgraded. One at a time.")
+	ErrJustStarted   = errors.New("switch has just started. Retry in 1 min.")
+	ErrNotSettled    = errors.New("switch has not confirmed its config yet")
+	ErrInUse         = errors.New("firmware in use by an upgrade")
+	errNoFirmware    = errors.New("firmware upgrades not available here")
 )
 
 // Step is how far an upgrade has got.
@@ -84,6 +86,12 @@ func (u *upgradeState) active() bool {
 func (c *Controller) upgrading(d *device) bool {
 	c.checkUpgrade(d)
 	return d.upgrade.active()
+}
+
+// upgradingBehind reports whether the upgrade of another switch depends on this
+// one staying up: it fetches its file through it. Call with mu held.
+func (c *Controller) upgradingBehind(d *device) bool {
+	return slices.ContainsFunc(c.others(d), func(o *device) bool { return d.seesBelow(o.MAC) && c.upgrading(o) })
 }
 
 func (c *Controller) anyUpgrading() bool {
@@ -148,6 +156,7 @@ func (c *Controller) upgradeEnded(d *device, why string) {
 		c.cfg.Log.Warn("firmware upgrade failed", "mac", d.MAC, "version", u.release.Version, "why", why)
 		return
 	}
+	d.inSync = false // until it says which config it has now
 	c.cfg.Log.Info("firmware upgraded", "mac", d.MAC, "from", u.from, "version", u.release.Version)
 }
 
@@ -176,6 +185,10 @@ func (c *Controller) resumeUpgrade(d *device) {
 		c.upgradeEnded(d, err.Error())
 		return
 	}
+	if p.GaveUp {
+		d.upgrade.step, d.upgrade.err = UpgradeFailed, notBack // but its loader may still want the file
+		return
+	}
 	c.cfg.Log.Info("carrying on with a firmware upgrade", "mac", d.MAC, "version", p.Version)
 }
 
@@ -194,9 +207,19 @@ func (c *Controller) checkUpgrade(d *device) {
 	case c.reachable(d):
 		c.upgradeEnded(d, "switch still on "+u.from)
 	default:
-		c.upgradeEnded(d, "switch has not come back")
+		c.upgradeEnded(d, notBack)
+		if d.Device.Upgrade != nil {
+			// Or it would hold up everything again after each restart.
+			given := *d.Device.Upgrade
+			given.GaveUp = true
+			if err := c.saveChange(d, func() { d.Device.Upgrade = &given }); err != nil {
+				c.cfg.Log.Error("recording that an upgrade failed", "mac", d.MAC, "err", err)
+			}
+		}
 	}
 }
+
+const notBack = "switch has not come back"
 
 // upgradeReport takes in the version at a check-in. Call it before the uptime
 // is taken in, and with mu held.
@@ -209,7 +232,7 @@ func (c *Controller) upgradeReport(d *device, version string, up *seconds) {
 	// As in readUptime: a restart may be too quick to be seen as offline.
 	restarted := up != nil && *up >= 0 && u.uptime >= 0 && int(*up) < u.uptime+int(c.cfg.Now().Sub(u.sent).Seconds())-5
 	switch {
-	case version == u.release.Version && (version != u.from || restarted && u.active()):
+	case version == u.release.Version && (version != u.from || restarted && u.image != nil):
 		c.upgradeEnded(d, "") // even if we had given up on it
 	case u.active() && restarted:
 		c.upgradeEnded(d, "switch restarted on "+version)
@@ -260,20 +283,21 @@ func (c *Controller) ServeFirmware(w http.ResponseWriter, r *http.Request) bool 
 		return false
 	}
 	c.mu.Lock()
-	var d *device
+	var mac string
 	var u *upgradeState
 	var image []byte
 	for _, o := range c.devices {
 		c.checkUpgrade(o)
-		if o.upgrade != nil && o.upgrade.image != nil && o.upgrade.step != UpgradeWaiting && o.upgrade.path(o.Model) == r.URL.Path {
-			d, u, image = o, o.upgrade, o.upgrade.image
+		// One that is under way comes before one that failed.
+		if o.upgrade != nil && o.upgrade.image != nil && o.upgrade.step != UpgradeWaiting && o.upgrade.path(o.Model) == r.URL.Path && (u == nil || !u.active()) {
+			mac, u, image = o.MAC, o.upgrade, o.upgrade.image
 		}
 	}
 	c.mu.Unlock()
 	if u == nil {
 		return false
 	}
-	c.cfg.Log.Info("the switch is fetching its firmware", "mac", d.MAC, "from", r.RemoteAddr, "agent", fmt.Sprintf("%.64s", r.UserAgent()))
+	c.cfg.Log.Info("the switch is fetching its firmware", "mac", mac, "from", r.RemoteAddr, "agent", fmt.Sprintf("%.64s", r.UserAgent()))
 	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(fetchWithin)) // it writes to flash as it reads
 	w.Header().Set("Content-Type", "application/octet-stream")
 	count := &countingWriter{ResponseWriter: w}
@@ -284,7 +308,7 @@ func (c *Controller) ServeFirmware(w http.ResponseWriter, r *http.Request) bool 
 	u.served += count.n
 	if u.step == UpgradeSent && u.served >= u.release.Size {
 		u.step = UpgradeFetched
-		c.cfg.Log.Info("the switch has fetched its firmware", "mac", d.MAC)
+		c.cfg.Log.Info("the switch has fetched its firmware", "mac", mac)
 	}
 	return true
 }

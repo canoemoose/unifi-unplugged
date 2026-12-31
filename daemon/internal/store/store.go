@@ -43,6 +43,8 @@ type Upgrade struct {
 	Version string `json:"version"`
 	From    string `json:"from"`
 	Uptime  int    `json:"uptime"` // of the switch, when it was told
+	// GaveUp means it took too long. The file is still offered.
+	GaveUp bool `json:"gave_up,omitempty"`
 }
 
 // Store loads and saves the whole set. Save must be atomic.

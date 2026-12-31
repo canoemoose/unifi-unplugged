@@ -290,7 +290,7 @@ func (c *Controller) takePending(d *device) {
 			c.noteLinks(d, p.config)
 		}
 		cfg := p.config
-		d.want, d.wantErr = &cfg, nil
+		d.want, d.wantErr, d.inSync = &cfg, nil, false
 	}
 	if p.staged {
 		d.edits = nil

@@ -195,7 +195,7 @@ func TestUpgradeOutlivesARestart(t *testing.T) {
 			t.Error("the file is gone after 11 minutes")
 		}
 		b = newBenchIn(t, old.st, old.dir)
-		b.wantStep(UpgradeSent)
+		b.wantStep(UpgradeFailed)
 		b.checkIn(f)
 		b.wantStep(UpgradeDone)
 		if s := b.status(); s.Firmware != newer || b.st.saved[0].Upgrade != nil {
