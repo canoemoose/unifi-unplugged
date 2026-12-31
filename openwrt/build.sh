@@ -69,7 +69,7 @@ compile() { # release, file type, package, folder with its Makefile and files, f
 	log=$work/${sdk##*/}.log
 	rm -rf "$pkg"
 	cp -r "$4" "$pkg"
-	cp "$here/name" "$repo/LICENSE" "$pkg/"
+	cp "$here/name" "$repo/LICENSE" "$repo/THIRD_PARTY_NOTICES.md" "$pkg/"
 	find "$sdk/bin" -name "$3[-_]*.$2" -delete 2>/dev/null || true
 	if ! {
 		# The package is the only one wanted, not every kernel module.

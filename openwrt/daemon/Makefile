@@ -47,7 +47,7 @@ F:=$(PKG_BUILD_DIR)/files
 
 define Package/$(PKG_NAME)/install
 	$(INSTALL_DIR) $(1)/usr/sbin $(1)/usr/lib/$(NAME) $(1)/etc/init.d $(1)/etc/config \
-		$(1)/lib/upgrade/keep.d $(1)/usr/libexec/rpcd $(1)/usr/share/rpcd/acl.d
+		$(1)/lib/upgrade/keep.d $(1)/usr/libexec/rpcd $(1)/usr/share/rpcd/acl.d $(1)/usr/share/licenses/$(NAME)
 	$(INSTALL_BIN) ./bin/daemon $(1)/usr/sbin/$(NAME)
 	$(LN) $(NAME) $(1)/usr/sbin/$(ID)
 	$(INSTALL_BIN) $(F)/watchdog.sh $(F)/keep-package.sh $(1)/usr/lib/$(NAME)/
@@ -56,6 +56,7 @@ define Package/$(PKG_NAME)/install
 	$(INSTALL_DATA) $(F)/keep.d $(1)/lib/upgrade/keep.d/$(NAME)
 	$(INSTALL_BIN) $(F)/rpcd $(1)/usr/libexec/rpcd/$(ID)
 	$(INSTALL_DATA) $(F)/acl.json $(1)/usr/share/rpcd/acl.d/$(NAME).json
+	$(INSTALL_DATA) ./LICENSE ./THIRD_PARTY_NOTICES.md $(1)/usr/share/licenses/$(NAME)/
 endef
 
 define Package/$(PKG_NAME)/postinst

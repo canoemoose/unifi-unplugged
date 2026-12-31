@@ -88,6 +88,8 @@ files <<EOF
 755 ./usr/libexec/rpcd/$ID
 755 ./usr/sbin/$NAME
 777 ./usr/sbin/$ID
+644 ./usr/share/licenses/$NAME/LICENSE
+644 ./usr/share/licenses/$NAME/THIRD_PARTY_NOTICES.md
 644 ./usr/share/rpcd/acl.d/$NAME.json
 EOF
 depends ca-bundle libc nftables uci uclient-fetch
