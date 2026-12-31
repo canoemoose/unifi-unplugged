@@ -170,9 +170,10 @@ cd daemon && go run ./cmd/fakeswitch -url http://192.168.8.1:8080/inform -n 4
 
 ### Build the packages
 
-Put two OpenWrt SDK archives for `ramips/mt7621` in `~/openwrt-sdk`: 22.03.4 and 25.12. They make the packages for every architecture. Then run:
+This needs Go, and the tools from [Run the tests](#run-the-tests). Fetch the two OpenWrt SDKs once (400 MB, into `~/openwrt-sdk`), then build:
 
 ```sh
+openwrt/get-sdks.sh
 openwrt/build.sh           # all architectures
 openwrt/build.sh x86_64    # only one
 ```

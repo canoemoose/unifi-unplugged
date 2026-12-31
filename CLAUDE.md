@@ -19,6 +19,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 | `docs/development/findings/` | What hardware checks actually showed. One file per check. |
 | `daemon/` | Go module: the controller and four bench tools. |
 | `openwrt/` | The package, its scripts and `build.sh`. `openwrt/name` holds the names and version. |
+| `.github/workflows/release.yml` | A version tag runs the tests, builds, and makes a draft release. Steps in `docs/development/releasing.md`. |
 | `luci/` | The web pages. `src/` is shared, `wrappers/` holds the part for GL's interface and the part for LuCI, `build.sh` joins them. |
 | `docs/development/findings/M8-openwrt-25.12.md` | How OpenWrt 25.12 was tested in a VM. |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |

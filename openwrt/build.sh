@@ -5,9 +5,8 @@
 #
 # usage: openwrt/build.sh [architecture...]     (all of them, if none is given)
 #
-# Run test/tools/get-tools.sh once first. Needs Go, and the two OpenWrt SDKs below
-# in ~/openwrt-sdk (or $OPENWRT_SDKS), still packed. They are unpacked once, into a
-# folder there.
+# Run test/tools/get-tools.sh and openwrt/get-sdks.sh once first. Needs Go. The SDKs
+# are unpacked once, into a folder in ~/openwrt-sdk (or $OPENWRT_SDKS).
 set -eu
 
 # The packages for a router: what the file name says, file type, and the SDK. The

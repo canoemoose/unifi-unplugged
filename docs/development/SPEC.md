@@ -547,11 +547,11 @@ Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selecte
   /docs              this spec, user guides, findings
   /test              golden packets, a script that fetches test tools
   ```
-- One OpenWrt package Makefile per package, built by `openwrt/build.sh` (no CI while the repo is private):
+- One OpenWrt package Makefile per package, built by `openwrt/build.sh`:
   - OpenWrt **22.03.4** SDK (`ramips/mt7621`) → `.ipk` for GL firmware and OpenWrt up to 24.10;
   - OpenWrt **25.12.x** SDK (`ramips/mt7621`) → `.apk`. Each makes the packages for all five architectures, since the program is built by Go alone (31 Dec 2026). The name of the daemon's file ends in the architecture. The pages are the same for all.
 - The daemon package installs the prebuilt binary from the Go build step (package type: binary-only), so Go isn't needed inside the SDK.
-- A build script on the PC for now; no automatic builds yet (decided 28 Dec 2026). Later: GitHub Actions, artefacts per target, release tags.
+- The same script runs on the PC and in GitHub Actions. A version tag there runs the tests, builds, and makes a draft release (Matt, 31 Dec 2026).
 - Post-install: enable the service, `rpcd` reload, LuCI cache clear (`rm -f /tmp/luci-indexcache*`).
 - **Uninstall:**
   - Removing the package leaves switches adopted to a controller that no longer exists; they keep their last config but can't be managed until factory-reset.

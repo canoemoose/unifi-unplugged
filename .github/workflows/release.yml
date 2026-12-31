@@ -1,0 +1,107 @@
+# Tests, builds the packages and makes a draft release. A person looks at the
+# draft and publishes it: docs/development/releasing.md.
+#
+# Runs on a version tag. Started by hand, it does all but the release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check version
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: openwrt/release-notes.sh "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
+  test:
+    name: Test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: luci/package.json
+          package-manager-cache: false
+      - name: Get test tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends cmake libjson-c-dev
+          test/tools/get-tools.sh
+      # The tests run the service script and the redirect in namespaces of their own,
+      # which Ubuntu does not let ordinary programs make.
+      - name: Allow namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Test controller
+        working-directory: daemon
+        run: go vet ./... && go test ./...
+      - name: Test web pages
+        working-directory: luci
+        run: npm ci && npm test
+
+  build:
+    name: Build packages
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache: false
+      - name: Get build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends cmake libjson-c-dev gawk python3-setuptools rsync unzip zstd
+          test/tools/get-tools.sh
+          openwrt/get-sdks.sh
+      - run: openwrt/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    needs: [check, test, build]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - name: Make draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          openwrt/release-notes.sh "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" >notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "UniFi Unplugged ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md dist/* LICENSE THIRD_PARTY_NOTICES.md
