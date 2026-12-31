@@ -6,7 +6,7 @@
 2. Download both packages for your OpenWrt version, copy them to the router and install them together. The router needs no internet connection.
 
    ```
-   scp -O *-openwrt-22.03.ipk root@192.168.8.1:/tmp/
+   scp -O *-openwrt-22.03*.ipk root@192.168.8.1:/tmp/
    ssh root@192.168.8.1
    opkg install /tmp/*unifi-unplugged-*.ipk
    ```
@@ -56,7 +56,7 @@ There is no automatic undo. If a change cuts a switch off from the router, the p
 | "Offline" | Check its power and cable. Its settings are kept |
 | "Other controller" | Another controller has the switch. Factory-reset it |
 | A warning about VLAN 1 | The router's untagged network must be VLAN 1. The message says where to change it |
-| "Last change dropped, nothing saved" | The switch did not check in for 30 seconds. Your edits are still there: try again |
+| "Not applied: no check-in from switch" | The switch did not check in for 30 seconds. Your edits are still there: try again |
 | The page is missing from GL's menu | It is also in LuCI, under Network › Switches |
 | Anything odd | Over SSH: `logread -e unifi-unplugged`. For more detail, change **Log level** on the Settings page |
 
@@ -77,17 +77,21 @@ These are in the **⋯** menu on the switch's page. Each one drops all ports for
 The upgrade removes the packages but keeps the settings, the switch keys and a copy of both packages. Put them back, no internet needed:
 
 ```
-opkg install /etc/unifi-unplugged/pkg/*.ipk
+opkg install /etc/unifi-unplugged/pkg/*.ipk                              # GL.iNet firmware
+apk add --allow-untrusted --no-network /etc/unifi-unplugged/pkg/*.apk    # OpenWrt 25.12
 ```
 
 Until then the switches keep working with their last settings.
+
+Tested with OpenWrt 25.12 in a virtual machine, not yet with GL.iNet firmware. Take a backup first.
 
 ## Remove
 
 To hand the switches on, use **Forget all...** in Settings first. Then:
 
 ```
-opkg remove luci-app-unifi-unplugged unifi-unplugged
+opkg remove luci-app-unifi-unplugged unifi-unplugged    # GL.iNet firmware
+apk del luci-app-unifi-unplugged unifi-unplugged        # OpenWrt 25.12
 ```
 
 This leaves the settings (`/etc/config/unplugged`) and the keys (`/etc/unifi-unplugged/`), so installing it again picks up where it was. **Deleting the keys means factory-resetting every switch.** A router backup contains the keys too, so treat it as a secret.

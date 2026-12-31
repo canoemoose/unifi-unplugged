@@ -2,7 +2,7 @@
 
 A cut-down UniFi controller that runs as an OpenWrt package and manages USW-Flex-Mini switches with no UniFi Network Application, no ui.com account and no internet.
 
-Status: pre-build spec, revised 28 Dec 2026 after reading the source of Flex Direct, dragoman and unifi-emu. "UniFi Unplugged" is a working title (9.1). Prerequisite tasks (section 13) come before any implementation.
+Status: built up to M7 (section 14), and kept up to date with dated notes since. Written on 28 Dec 2026 after reading the source of Flex Direct, dragoman and unifi-emu. "UniFi Unplugged" is a working title (9.1).
 
 ## 0. What the design rests on
 
@@ -12,7 +12,7 @@ Most of the protocol is now described the same way by several independent projec
 |---|---|---|
 | Packet format, flags, AES-CBC/GCM, zlib | unifi-emu, dragoman, open-unifi, jrjparks guide, Flex Direct | Settled |
 | A factory device informs with the default key; the controller answers with `setparam` whose `mgmt_cfg` carries `authkey=`; then `system_cfg`; applied when the device reports the cfgversion ("adoption over inform") | unifi-emu, dragoman (observed on Network 10.6 and 11.2), open-unifi, Flex Direct's code | Settled for UniFi devices in general |
-| Commands: `set-locate`/`unset-locate`, `upgrade` (version, md5sum, url), `reboot`, `setdefault` | unifi-emu, dragoman, unifi-openwrt | Settled in general. Locate works on the Flex Mini (P2, 28 Dec 2026); `reboot` too (29 Dec 2026); `upgrade` still to confirm there |
+| Commands: `set-locate`/`unset-locate`, `upgrade` (version, md5sum, url), `reboot`, `setdefault` | unifi-emu, dragoman, unifi-openwrt | Settled in general. Locate works on the Flex Mini (P2, 28 Dec 2026); `reboot` (29 Dec 2026) and `upgrade` (30 Dec 2026) too |
 | Informs carry per-port `mac_table` and an `lldp_table` | unifi-emu, dragoman | Settled, the Flex Mini included (P1, 28 Dec 2026) |
 | Full-firmware VLAN model: `switch.vlan.N.*` with per-port `untagged`/`tagged`/`exclude` | dragoman (observed), unifi-emu | Settled; used by the v2 driver |
 | Flex Mini hardware: Nuvoton MCU, RTL8367RB, no SSH; config survives power cycles with no controller | jade.wtf, finngineering, Flex Direct | Settled |
@@ -125,7 +125,7 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 ### 5.1 Daemon (`unifi-unplugged`)
 - Go, single static binary: `CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat`. No libc dependency, so the same binary runs on 22.03 and 25.12.
 - Build with a pinned upstream Go toolchain in CI, not the OpenWrt feed's Go, so both SDKs ship an identical binary.
-- Depends on `oddparts.dev/unifi-emu` (pinned version) for the `inform` packet code and the model catalogue. Check the added binary size on the Mango 2; if the catalogue's JSON is large, embed only the switch models.
+- Depends on `oddparts.dev/unifi-emu` (pinned version) for its key handling, model features and simulated devices. The daemon reads and writes packets with its own code (31 Dec 2026), because unifi-emu puts no limit on what a compressed packet can grow to.
 - Run under procd (`/etc/init.d/unifi-unplugged`) with respawn, and reload on UCI change via `procd_add_reload_trigger "unplugged"`, on a change of `uhttpd`'s settings, and when the LAN interface changes.
 - Subcommands:
   - `unifi-unplugged daemon` — the service;
@@ -135,7 +135,7 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 
 ### 5.2 rpcd plugin
 - `/usr/libexec/rpcd/unplugged` is a wrapper for `unifi-unplugged rpc`. rpcd names the object after the file, so it is `unplugged` (9.1). A failure is an ordinary reply with an `error` text in it, because rpcd drops the output of a failed command. The exec-plugin interface exists on both 22.03 and 25.12. **Don't** use ucode rpcd plugins (risk on 22.03).
-- ACL: `/usr/share/rpcd/acl.d/unifi-unplugged.json`, in the daemon's package beside the methods it lists (29 Dec 2026). Read: `status`, `switch`, `vlans`, `settings`, `snapshots`. Write: `stage`, `discard`, `apply` (what is staged), `restore` (only stages), `adopt`, `forget`, `rename`, `led`, `locate`, `reboot`, `snapshot_save`, `snapshot_delete`, `set_clock`, `set_log_level`. A reply can also have `confirm` (ask the person, then send it again with `confirm`) or `down` (the daemon is not answering). As built in M5, 29 Dec 2026.
+- ACL: `/usr/share/rpcd/acl.d/unifi-unplugged.json`, in the daemon's package beside the methods it lists (29 Dec 2026). Read: `status`, `switch`, `vlans`, `settings`, `snapshots`, `firmware`. Write: `stage`, `discard`, `apply` (what is staged), `revert`, `restore` (only stages), `adopt`, `forget`, `rename`, `led`, `locate`, `reboot`, `factory_reset`, `reset_all`, `forget_all`, `snapshot_save`, `snapshot_delete`, `set_clock`, `set_log_level`, `upgrade`, `upgrade_all`, `firmware_check`, `firmware_get`, `firmware_delete`, `firmware_upload`. A reply can also have `confirm` (ask the person, then send it again with `confirm`) or `down` (the daemon is not answering). As built in M5, 29 Dec 2026.
 
 ### 5.3 Web pages (`luci-app-unifi-unplugged`)
 
@@ -152,13 +152,13 @@ Keep licence notices for any ported or linked code in `THIRD_PARTY_NOTICES.md`. 
 1. **Switches**: a card per switch with a mini front panel coloured by VLAN, status, firmware, device count and check-in age; a name you can edit in place; **Locate**; Open; Forget (offline only). A "Waiting for adoption" panel lists factory switches with Adopt.
 2. **Switch detail**:
    - The switch name is the page heading, click-to-edit.
-   - **Locate**, LED and Snapshots in the header, and a "⋯" with Reboot, Factory reset and Forget (Matt, 30 Dec 2026).
+   - **Locate**, LED and Snapshots in the header, and a "⋯" with Reboot, Firmware, Factory reset and Forget (Matt, 30 Dec 2026).
    - A front-panel row of port cards, each editable in place: name as click-to-edit text, Access/Trunk toggle styled as a chip, VLAN dropdown on its own line (access ports only: a trunk has nothing to choose, 6.7), and a "⋯" menu holding only what the model supports (5.7): port enabled, isolate.
    - "Connected devices": a full-width table of what is on each port, with its counters (6.6).
    - Mirroring is one line under the port cards, and each port in it is labelled ("Copied to port 4", "Copy of port 2").
 3. **Firmware** (built 30 Dec 2026, in Settings): the "Cached firmware" card has the versions on the router and the newest one, with Download, Upload and Delete. The "Switches" card has Update for each online switch with a newer version, and Update all. "Firmware..." in the menu of a switch can also install an older one. An upgrade shows states, not a percentage.
 4. **Snapshots**: per switch, ordered by sequence; reason (before apply / before reset / before upgrade / manual, with a name); time with a "clock not set" marker where relevant. Those taken by hand do not count towards the 10 (5.6). **Restore loads the snapshot as staged changes** on the switch page, to be applied from the usual bar.
-5. **Settings**: router clock status and "Set from this device" (5.8); log level; backup note; the inform address (6.2.1), port and interface, shown but not editable until it is known how to tell an adopted switch (section 16, question 7); the saved switches, with Forget for each, Reset all and Forget all (M6). **Cut down on 30 Dec 2026 (Matt):** three cards, for the router's VLANs, its clock, and the controller (inform URL, listening address, log level with a link to the log, version). The backup note is in the README instead. Having no other VLANs is not a banner any more: the Ports card says it, with a link to add some.
+5. **Settings**: router clock status and "Set from this device" (5.8); log level; backup note; the inform address (6.2.1), port and interface, shown but not editable until it is known how to tell an adopted switch (section 16, question 7); the saved switches, with Forget for each, Reset all and Forget all (M6). **Cut down on 30 Dec 2026 (Matt):** three cards, for the router's VLANs, its clock, and the controller (inform URL, listening address, log level with a link to the log, version), and since M6 and M7 the switches and the cached firmware. The backup note is in the README instead. Having no other VLANs is not a banner any more: the Ports card says it, with a link to add some.
 6. **Adopt dialog** (from the Switches page): name (defaults to model plus the last 4 of the MAC); starting config (every port a trunk, as from the factory / copy from another switch). A switch with saved settings gets those back, and the dialog says so.
 
 There's no separate Networks page: VLANs come from OpenWrt (5.5).
@@ -221,7 +221,6 @@ config switch
 	option mac 'aa:bb:cc:dd:ee:01'
 	option name 'Flex-A'
 	option led '1'
-	option mgmt_port '1'             # recorded at adoption; fallback only, the live value is detected (5.3.4)
 
 config port
 	option switch 'aa:bb:cc:dd:ee:01'
@@ -309,7 +308,7 @@ Editing or deleting existing networks stays in LuCI's own Network pages.
 - `snapshots/<mac>/<seq>.json` (the MAC without colons): keep the last 10, plus up to 5 taken by hand. A snapshot is a copy of that switch's desired config plus the clock time, boot ID and uptime. Forgetting a switch deletes its key, config and snapshots.
 - `pkg/`: a copy of both installed package files (3.3 MB), for reinstalling offline after a GL firmware upgrade (section 8).
 - No `audit.log` (dropped 29 Dec 2026): the system log and the snapshots cover it.
-- Add `/etc/unifi-unplugged/` and `/etc/config/unplugged` to sysupgrade keep (`/lib/upgrade/keep.d/unifi-unplugged`) so keys survive firmware upgrades. Without the keys, every switch needs a factory reset.
+- Add `/etc/unifi-unplugged/` and `/etc/config/unplugged` to sysupgrade keep (`/lib/upgrade/keep.d/unifi-unplugged`) so keys survive firmware upgrades. The list also names itself, or a second upgrade without a reinstall in between loses the keys (seen on 31 Dec 2026, `docs/findings/M8-openwrt-25.12.md`). Without the keys, every switch needs a factory reset.
 - Live state (link, counters, last inform) is RAM only.
 - A LuCI backup therefore contains the switch keys. Treat backup files as secrets.
 
@@ -537,15 +536,15 @@ Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selecte
 ## 9. Packaging and build
 - Repo layout:
   ```
-  /daemon            Go module (cmd/unifi-unplugged, internal/inform, internal/adopt, internal/flexmini, internal/platform, internal/store)
+  /daemon            Go module (cmd: the controller and bench tools; internal: controller, wire, flexmini, vlans, firmware, store and others)
   /luci              the web pages: src (shared), wrappers (GL, LuCI), files, test
   /openwrt           package Makefiles (daemon: unifi-unplugged, page: luci-app-unifi-unplugged)
-  /docs              protocol notes, captures (sanitised), decisions
-  /test              golden packets, simulator
+  /docs              this spec, user guides, findings
+  /test              golden packets, a script that fetches test tools
   ```
-- One OpenWrt package Makefile per package, built twice in CI:
+- One OpenWrt package Makefile per package, built by `openwrt/build.sh` (no CI while the repo is private):
   - OpenWrt **22.03.4** SDK (`ramips/mt7621`) → `.ipk` for GL firmware;
-  - OpenWrt **25.12.x** SDK (`ramips/mt7621`) → `.apk`.
+  - OpenWrt **25.12.x** SDK → `.apk`, for `mipsel_24kc`, `aarch64_cortex-a53` and `x86_64` (the last two since 31 Dec 2026). The name of the daemon's file ends in the architecture. The pages are the same for all.
 - The daemon package installs the prebuilt binary from the Go build step (package type: binary-only), so Go isn't needed inside the SDK.
 - A build script on the PC for now; no automatic builds yet (decided 28 Dec 2026). Later: GitHub Actions, artefacts per target, release tags.
 - Post-install: enable the service, `rpcd` reload, LuCI cache clear (`rm -f /tmp/luci-indexcache*`).
@@ -570,7 +569,7 @@ The project will be public on GitHub.
 - **README must say:** "UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc." Describe it as "a lightweight controller for UniFi switches". No Ubiquiti logos, icons or product photos anywhere in the repo or UI.
 - **Where the protocol knowledge comes from**, stated accurately in the README: published community documentation and open-source projects (credited in `THIRD_PARTY_NOTICES.md`), plus traffic observed from the author's own switch. This project contains no Ubiquiti code and its authors did not disassemble Ubiquiti firmware. Note honestly that one of the sources it relies on (Flex Direct) derived its list of Flex Mini config keys from static analysis of the firmware binary.
 - **No Ubiquiti firmware** in the repo, releases or packages (6.4.1).
-- **Captures and golden files** committed as test data must be scrubbed first: device keys and authkeys replaced with fixed test values, MAC addresses and serials replaced with documentation ranges, IP addresses and hostnames from the author's network replaced, and any SSIDs, usernames or admin hashes removed. A script in `/test/tools/scrub` does this, and CI fails if a known real MAC prefix or key pattern appears in `/docs/captures` or `/test`.
+- **Captures and golden files** committed as test data must be scrubbed first: device keys and authkeys replaced with fixed test values, MAC addresses and serials replaced with documentation ranges, IP addresses and hostnames from the author's network replaced, and any SSIDs, usernames or admin hashes removed. This is done by hand. A Go test (`TestNoRealAddresses`) fails if a MAC address outside the documentation and test ranges appears in the repo.
 - **Security reports:** a `SECURITY.md` with a contact, since the tool holds switch keys.
 
 ## 10. Test devices
@@ -600,7 +599,7 @@ No simulator is written from scratch.
    - **Wrong-VLAN adoption:** plug a factory switch into an access port on another VLAN; it isn't adopted and the hint appears (6.2.2).
    - **Cut-off link:** make the trunk to a second switch an access port; the confirm dialog appears, and reverting brings the second switch back.
    - GL's themes, and LuCI's light and dark ones, desktop and phone width.
-4. **Hardware/VM: stock OpenWrt 25.12.** Install the `.apk` on another MT7621 device (or x86 VM, with a switch on a USB NIC); run the same functional steps.
+4. **Hardware/VM: stock OpenWrt 25.12.** Install the `.apk` on another MT7621 device (or x86 VM, with a switch on a USB NIC); run the same functional steps. **Done in an x86-64 VM with simulated switches, 31 Dec 2026** (`docs/findings/M8-openwrt-25.12.md`). Still open with a real switch.
 5. **Resource check:** RSS and CPU on the Mango 2 with 3 switches, checking in every 10 seconds (the Flex Mini ignores shorter intervals, P2).
 6. **Offline clock:** boot the Mango 2 with no WAN.
    - Check-in ages and timeouts still behave.
@@ -655,7 +654,7 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 **No capture against the official UniFi controller is planned.** What it was for is now documented by unifi-emu and dragoman or covered by P1 and P2. It comes back only if P1 shows neither adoption path works, or P2 leaves the tagged-VLAN question unclear; then run the Network Application in Docker, adopt the switch from the first packet (including any port-22 traffic), and compare "Allow All" with "Block All" on one port.
 
 ## 14. Milestones
-**Order changed on 30 Dec 2026:** Matt owns one Flex Mini and several US-8 and US-8-60W, so the full-firmware driver (5.7, until now v2) comes straight after M6, and firmware upgrades after that.
+**Order changed on 30 Dec 2026:** Matt owns one Flex Mini and several US-8 and US-8-60W, so the full-firmware driver (5.7, until now v2) comes straight after M6, and firmware upgrades after that. In the end firmware came first (M7), and the driver waits for the hardware.
 
 1. **M1 — foundations:** unifi-emu wired in as codec and test fleet; the controller answers a fake device's informs (404 while waiting). **Done 28 Dec 2026.**
 2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/findings/M2-real-adoption.md`).

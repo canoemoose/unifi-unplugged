@@ -11,4 +11,5 @@ Only the latest release gets fixes.
 ## Known limits of the protocol
 
 - A factory-default switch accepts a public default key, so any controller on the same network can adopt it first.
+- During adoption, the new key goes to the switch encrypted with that public key. Whoever can record traffic on the network at that moment can read it.
 - Switches check in over HTTP, not HTTPS. The content is encrypted with the key of the switch.

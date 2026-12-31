@@ -26,5 +26,5 @@ The wiki does not give the netmask, the port or the time needed. The netmask and
 
 ## After a config change
 
-- **Another switch went offline:** press Revert on the page, or run `unplugged <switch> revert`.
+- **Another switch went offline:** press Revert on the page, or run `unplugged <switch> revert` with the switch that was changed, not the one that went offline.
 - **The switch itself went offline:** factory reset it by button and adopt it, then restore a snapshot from before the change.

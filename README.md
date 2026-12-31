@@ -53,9 +53,11 @@ The screenshots show example data.
 | Router | Firmware | Status |
 |---|---|---|
 | GL.iNet Mango 2 (GL-MG1300) | GL.iNet 4.11.2 (OpenWrt 22.03.4) | Tested |
-| `ramips/mt7621`, package architecture `mipsel_24kc` | OpenWrt 25.12 | Packages built and checked, not yet tested on a router |
+| `x86_64` | OpenWrt 25.12 | Tested in a virtual machine, with simulated switches |
+| `mipsel_24kc` (such as `ramips/mt7621`) | OpenWrt 25.12 | Packages built and checked, not yet tested on a router |
+| `aarch64_cortex-a53` (such as `mediatek/filogic`) | OpenWrt 25.12 | Packages built and checked, not yet tested on a router |
 
-Other architectures need a build of their own. The daemon uses up to about 15 MB of RAM.
+To see the package architecture of a router with OpenWrt 25.12: `cat /etc/apk/arch`. Others need [a build of their own](#build-the-packages). The daemon uses up to about 15 MB of RAM.
 
 ## Limitations
 
@@ -73,22 +75,22 @@ Other architectures need a build of their own. The daemon uses up to about 15 MB
 
 Download the two packages for your OpenWrt version from the [Releases](../../releases) page, or [build them](#build-the-packages):
 
-- `unifi-unplugged`: the controller
-- `luci-app-unifi-unplugged`: the web interface
+- `unifi-unplugged`: the controller. Its file name ends in the package architecture of the router
+- `luci-app-unifi-unplugged`: the web interface, the same for every architecture
 
-Copy both to the router and install them together. The router needs no internet connection.
+`SHA256SUMS` has their checksums. Copy both to the router and install them together. The router needs no internet connection.
 
 GL.iNet firmware (OpenWrt 22.03):
 
 ```sh
-scp -O *-openwrt-22.03.ipk root@192.168.8.1:/tmp/
+scp -O *-openwrt-22.03*.ipk root@192.168.8.1:/tmp/
 ssh root@192.168.8.1 'opkg install /tmp/*unifi-unplugged-*.ipk'
 ```
 
 OpenWrt 25.12:
 
 ```sh
-scp -O *-openwrt-25.12.apk root@192.168.1.1:/tmp/
+scp -O *-openwrt-25.12*.apk root@192.168.1.1:/tmp/
 ssh root@192.168.1.1 'apk add --allow-untrusted /tmp/*unifi-unplugged-*.apk'
 ```
 
@@ -105,7 +107,7 @@ flowchart LR
 ```
 
 - Switches check in to the router over HTTP on port 8080, using UniFi's inform protocol. The daemon answers with config and commands.
-- The router resolves the name `unifi` to itself, so a factory-default switch finds the controller.
+- The router resolves the name `unifi` to itself, so a factory-default switch finds the controller. A Flex Mini that has an address from the router but does not check in within a minute is told where to go over its port 22.
 - If port 8080 is in use, as on GL.iNet firmware, the daemon listens on 8088 and redirects LAN traffic for 8080 to it. A watchdog removes the redirect if the daemon stops.
 - The daemon listens on the LAN address only, and changes no saved router config except its own file.
 - Switches keep working with their last config when the router is off.
@@ -129,7 +131,7 @@ flowchart LR
 
 ### Run the tests
 
-Tests run on Linux and need no hardware. Fetch the OpenWrt tools they use once (into `~/openwrt-sdk/host`):
+Tests run on Debian or Ubuntu and need no hardware. Fetch the OpenWrt tools they use once (into `~/openwrt-sdk/host`):
 
 ```sh
 test/tools/get-tools.sh
@@ -149,7 +151,7 @@ cd luci && npm install && npm test
 
 ### Simulate switches
 
-`fakeswitch` acts as one or more Flex Minis, so you can try the controller without hardware:
+`fakeswitch` acts as one or more Flex Minis, so you can try the controller without real ones:
 
 ```sh
 cd daemon && go run ./cmd/fakeswitch -url http://192.168.8.1:8080/inform -n 4
@@ -157,13 +159,14 @@ cd daemon && go run ./cmd/fakeswitch -url http://192.168.8.1:8080/inform -n 4
 
 ### Build the packages
 
-Put the OpenWrt SDK archives for 22.03.4 and 25.12 (`ramips/mt7621`) in `~/openwrt-sdk`, then run:
+Put the OpenWrt SDK archives in `~/openwrt-sdk`: 22.03.4 for `ramips/mt7621`, and 25.12 for `ramips/mt7621`, `mediatek/filogic` and `x86/64`. Then run:
 
 ```sh
-openwrt/build.sh
+openwrt/build.sh           # all architectures
+openwrt/build.sh x86_64    # only one, which needs only its own SDK
 ```
 
-The packages are written to `dist/`.
+The packages are written to `dist/`. For another architecture, add a line to the list at the top of `openwrt/build.sh`.
 
 ## Credits
 

@@ -13,6 +13,7 @@ Run `unplugged` on the router, over SSH. It shares its state with the web interf
 | `unplugged <switch> port 2` | One port, with every device on it |
 | `unplugged vlans` | VLANs on the router |
 | `unplugged log [-f]` | Log, or follow it |
+| `unplugged log level <level>` | (Sets how much is logged: `error`, `warn`, `info` or `debug`) |
 | `unplugged firmware` | Firmware versions, and which are on the router |
 | `unplugged help` | All commands |
 
@@ -36,7 +37,7 @@ unplugged FOH apply
 | `port <n> isolate on` \| `off` | Port isolation |
 | `mirror <from> <to>` \| `mirror off` | Port mirroring |
 | `restore <n>` | Config from a snapshot |
-| `import <file>` | Config from a file made by `export` |
+| `import <file>` | Config from a file made by `export`, or `-` for standard input |
 | `changes` | List what is waiting |
 | `apply` \| `discard` | Send it, or drop it |
 
@@ -181,4 +182,4 @@ These are for development, and are not in the packages:
 | `daemon/cmd/handoff` | Tells a factory-default Flex Mini its controller's address, over port 22 |
 | `daemon/cmd/vlanprobe` | Sends VLAN-tagged test frames, and reports what arrives |
 
-The daemon also has bench commands (`unifi-unplugged bench`), which are off unless it is started with `-bench`. See `p2-scope.md`; the `cli` in its examples is no longer needed.
+The daemon also has bench commands (`unifi-unplugged bench`), which are off unless it is started with `-bench`. See `p2-scope.md`; the `cli` and `-socket` in its examples are no longer there.

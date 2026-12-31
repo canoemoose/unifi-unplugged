@@ -10,13 +10,14 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 
 | Path | What |
 |---|---|
-| `brief.md` | The current task. Read it after this file. |
+| `brief.md` | The first task, finished. The `docs/m*-scope.md` files are the later ones. |
 | `docs/SPEC.md` | The design. Source of truth for scope and behaviour. |
 | `docs/mockups/` | Screen images of the planned web pages, plus their source under `source/`. |
 | `docs/findings/` | What hardware checks actually showed. One file per check. |
 | `daemon/` | Go module: the controller and four bench tools. |
 | `openwrt/` | The package, its scripts and `build.sh`. `openwrt/name` holds the names and version. |
 | `luci/` | The web pages. `src/` is shared, `wrappers/` holds the part for GL's interface and the part for LuCI, `build.sh` joins them. |
+| `docs/findings/M8-openwrt-25.12.md` | How OpenWrt 25.12 was tested in a VM. |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |
 | `test/captures/raw/` | Unscrubbed captures. Git-ignored. Never commit. |
 
