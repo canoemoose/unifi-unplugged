@@ -23,12 +23,14 @@ It is made for portable kits, such as those used at live events: a travel router
 - **Snapshots** of earlier config, and an offer to revert if a change cuts a switch off
 - **Connected devices** per port, with hostname, IP address, traffic and errors
 - **Locate, LED, reboot, factory reset and forget**
-- **Firmware upgrades and downgrades** from a copy on the router, so they work offline (tested on one real switch, between 2.1.6 and 2.1.3)
+- **Firmware updates** from a copy on the router, so they work offline: one switch, or all in turn with the furthest from the router first. Older versions can be installed too
 - **Web interface** inside the router's own, on desktop and phone, plus a command line over SSH
 
+![Overview of three switches, with each port coloured by VLAN](docs/screenshots/switches.png)
+
 <p align="center">
-  <img src="docs/screenshots/switches.png" alt="Overview of three switches, with each port coloured by VLAN" width="64%">
-  <img src="docs/screenshots/phone.png" alt="The page for one switch on a phone" width="26%">
+  <img src="docs/screenshots/settings.png" alt="Settings: firmware updates for each switch or all of them, and the firmware versions kept on the router" width="73.5%">
+  <img src="docs/screenshots/phone.png" alt="The page for one switch on a phone" width="22.5%">
 </p>
 
 The screenshots show example data.
@@ -39,7 +41,7 @@ The screenshots show example data.
 
 | Model | Status |
 |---|---|
-| USW-Flex-Mini | Supported. Tested on firmware 2.1.6.762 |
+| USW-Flex-Mini | Supported. Tested on firmware 2.1.6.762, and updated from 2.1.3.755 |
 | US-8, US-8-60W | Planned |
 | Other UniFi switches | Listed when they check in, but cannot be adopted |
 
@@ -54,7 +56,8 @@ Other architectures need a build of their own. The daemon uses up to about 15 MB
 
 ## Limitations
 
-- This is an early release. One real switch has been tested; kits of up to ten switches have been tested with simulated ones.
+- This is an early release. One real switch has been tested; kits of up to ten switches, and updating several in turn, have been tested with simulated ones.
+- If a switch does not come back after a firmware update, see [recovery](docs/recovery.md). Those steps have not been tested yet.
 - **A switch can have one controller only.** A switch managed by another UniFi controller must be factory reset before adoption.
 - A Flex Mini trunk carries VLAN 1 untagged and all other VLANs tagged. It cannot carry a chosen set.
 - Switches are managed on VLAN 1, which must be untagged on the router's LAN port.
@@ -86,7 +89,7 @@ scp -O *-openwrt-25.12.apk root@192.168.1.1:/tmp/
 ssh root@192.168.1.1 'apk add --allow-untrusted /tmp/*unifi-unplugged-*.apk'
 ```
 
-Then log in to the router and open **Network › Switches**. The [quick start](docs/quick-start.md) covers adoption, port config, troubleshooting, router upgrades and removal. The [command-line reference](docs/command-line.md) covers use over SSH.
+Then log in to the router and open **Network › Switches**. The [quick start](docs/quick-start.md) covers adoption, port config, firmware, troubleshooting, router upgrades and removal. The [command-line reference](docs/command-line.md) covers use over SSH.
 
 ## How it works
 
