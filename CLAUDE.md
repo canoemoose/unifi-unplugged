@@ -51,7 +51,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 - **Diagrams** in Mermaid.
 - Budgets on the router: daemon under 15 MB RAM, install under 10 MB, no periodic flash writes (spec section 3).
 - Must work on GL firmware (opkg, OpenWrt 22.03 or 21.02) and stock OpenWrt 22.03 to 25.12 (opkg, then apk). Don't use anything only one of them has, except in the GL page wrapper. 21.02 has iptables, not nftables.
-- GL firmware we aim for: Mango 2, Beryl AX, Flint 2, Spitz. Not the Opal: its OpenWrt is 18.06 (Matt, 31 Dec 2026).
+- GL firmware we aim for: Mango 2, Beryl AX, Flint 2, Spitz AX. Not the Opal: its OpenWrt is 18.06 (Matt, 31 Dec 2026).
 - On GL firmware LuCI and `uhttpd` are only set up when someone first opens LuCI, and `rpcd` is off until then. Need neither.
 
 ## Things that must not happen

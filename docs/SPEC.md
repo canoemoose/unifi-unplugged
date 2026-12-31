@@ -51,7 +51,7 @@ A portable network kit has a GL.iNet Mango 2 as router and one or more USW-Flex-
 - Connected devices per port, named from the router's DHCP leases (section 6.6; only if the Flex Mini reports its MAC table).
 - Snapshot/restore of switch config, plus remote factory reset; the saved config goes back out once the switch is adopted again.
 - Web pages in the router's own interface: GL's on GL firmware, LuCI on plain OpenWrt (5.3, decided 29 Dec 2026).
-- Packages for GL.iNet firmware 4.x (`.ipk`) **and** stock OpenWrt 22.03 to 24.10 (the same `.ipk`) and 25.12+ (`.apk`). GL firmware: Mango 2, Beryl AX, Flint 2 and Spitz, not the Opal (Matt, 31 Dec 2026; `docs/findings/M9-more-routers.md`).
+- Packages for GL.iNet firmware 4.x (`.ipk`) **and** stock OpenWrt 22.03 to 24.10 (the same `.ipk`) and 25.12+ (`.apk`). GL firmware: Mango 2, Beryl AX, Flint 2 and Spitz AX, not the Opal (Matt, 31 Dec 2026; `docs/findings/M9-more-routers.md`).
 - **VLANs defined once, in OpenWrt.** The plugin reads the router's VLAN networks rather than keeping its own list (section 5.5).
 - **Switch firmware upgrades** from a copy kept on the router (section 6.4.1).
 

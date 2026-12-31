@@ -54,7 +54,6 @@ The screenshots show example data.
 |---|---|---|
 | GL.iNet Mango 2 (GL-MG1300) | GL.iNet 4.11 (OpenWrt 22.03) | **Tested** on the router, with a real switch |
 | Beryl AX (GL-MT3000), Flint 2 (GL-MT6000), Spitz AX (GL-X3000) | GL.iNet 4.11 (OpenWrt 21.02) | Built, not yet tested on these routers |
-| Spitz (GL-X750) | GL.iNet 4.3 (OpenWrt 22.03) | Built, not yet tested on this router |
 | Any with a package below | OpenWrt 22.03 to 25.12 | Tested in virtual machines, with simulated switches |
 
 | Package architecture | For example |

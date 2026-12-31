@@ -52,5 +52,5 @@ Peak memory with a firmware upload was 13.9 to 15.0 MB. The highest was `mips_24
 ## Not known
 
 - Whether the page draws well in GL's interface on the other routers, and whether VLANs made there are read correctly.
-- Free flash on the Spitz (X750).
+- Anything about the Spitz (X750) beyond its firmware file. It is not one we aim for: the Spitz AX is (Matt).
 - The automatic tests cover the nftables redirect only. The iptables one was tried by hand in the VM.
