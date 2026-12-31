@@ -205,6 +205,9 @@
       "switch did not confirm last change. Apply again to retry."
     ]
   },
+  "untested": [
+    "2.9.0.950"
+  ],
   "version": "dev",
   "vlans": {
     "layout": "gl",

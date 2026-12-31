@@ -4,7 +4,7 @@
 package app
 
 var (
-	// Name is the working title used for the binary, service, state folder
+	// Name is used for the binary, service, state folder
 	// and socket.
 	Name = "unifi-unplugged"
 	// ID is the name where a hyphen is not allowed or not safe: the settings

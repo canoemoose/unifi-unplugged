@@ -1,11 +1,13 @@
 // Package firmware keeps Ubiquiti's firmware images on the router, so that a
 // switch can be upgraded with no internet (spec 6.4.1). An image is only kept
-// if its checksum is one that Ubiquiti published.
+// if it has a checksum that Ubiquiti published, or if all its own checksums are
+// right and it says that it is for the model.
 package firmware
 
 import (
 	"bytes"
 	"context"
+	"crypto/md5"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
@@ -45,7 +47,7 @@ var (
 	ErrNotKept = errors.New("firmware not on router. Download or upload it first.")
 	ErrDamaged = errors.New("firmware file damaged. Delete it and download again.")
 	ErrBusy    = errors.New("another firmware download in progress")
-	ErrNotOurs = errors.New("not a known firmware file for this model")
+	ErrNotOurs = errors.New("not a firmware file for this model, or damaged")
 	ErrUpload  = errors.New("upload interrupted, start again")
 	errClock   = errors.New("secure connection refused: router clock is wrong")
 	errNet     = errors.New("no answer from Ubiquiti server. Check router internet connection.")
@@ -54,7 +56,7 @@ var (
 // Release is one version for one model.
 type Release struct {
 	Version  string `json:"version"`  // as the switch reports it
-	Released string `json:"released"` // the day
+	Released string `json:"released"` // the day. Empty if only a file was seen
 	Size     int    `json:"size"`
 	MD5      string `json:"md5"`
 	SHA256   string `json:"sha256"`
@@ -125,7 +127,15 @@ func (r Release) sound() bool {
 
 // add takes in a release of a model that we know. Call with mu held.
 func (l *Library) add(model string, r Release) {
-	if known[model] == nil || slices.ContainsFunc(l.releases[model], func(o Release) bool { return o.Version == r.Version }) {
+	if known[model] == nil {
+		return
+	}
+	if i := slices.IndexFunc(l.releases[model], func(o Release) bool { return o.Version == r.Version }); i >= 0 {
+		// An uploaded file that turns out to be on Ubiquiti's list: now there
+		// is a date, and a place to get it again.
+		if o := l.releases[model][i]; o.URL == "" && o.SHA256 == r.SHA256 {
+			l.releases[model][i] = r
+		}
 		return
 	}
 	list := append(l.releases[model], r)
@@ -185,6 +195,7 @@ type ReleaseView struct {
 	Released    string `json:"released"`
 	Size        int    `json:"size"`
 	Kept        bool   `json:"kept"`
+	Untested    bool   `json:"untested,omitempty"` // not tried by this project
 	Downloading bool   `json:"downloading,omitempty"`
 }
 
@@ -192,7 +203,7 @@ type ReleaseView struct {
 type ModelView struct {
 	Model    string        `json:"model"`
 	Releases []ReleaseView `json:"releases"`
-	// UploadSize is how much of a file is worth sending: the biggest image.
+	// UploadSize is how much of a file is worth sending. An image is never bigger.
 	UploadSize int `json:"upload_size"`
 }
 
@@ -212,9 +223,9 @@ func (l *Library) View() View {
 	defer l.mu.Unlock()
 	v := View{Checked: l.checked, Checking: l.busy == "check", Failed: l.err}
 	for _, model := range slices.Sorted(maps.Keys(l.releases)) {
-		m := ModelView{Model: model, UploadSize: l.biggest(model)}
+		m := ModelView{Model: model, UploadSize: maxFlash}
 		for _, r := range l.releases[model] {
-			m.Releases = append(m.Releases, ReleaseView{r.Version, r.Released, r.Size, l.kept(model, r), l.busy == model+"/"+r.Version})
+			m.Releases = append(m.Releases, ReleaseView{r.Version, r.Released, r.Size, l.kept(model, r), Untested(model, r.Version), l.busy == model+"/"+r.Version})
 		}
 		v.Models = append(v.Models, m)
 	}
@@ -228,14 +239,6 @@ func freeSpace(dir string) (int64, error) {
 	var s syscall.Statfs_t
 	err := syscall.Statfs(dir, &s)
 	return int64(s.Bavail) * int64(s.Bsize), err
-}
-
-func (l *Library) biggest(model string) int {
-	n := 0
-	for _, r := range l.releases[model] {
-		n = max(n, r.Size)
-	}
-	return n
 }
 
 // Kept lists the versions on the router for a model, newest first.
@@ -298,7 +301,8 @@ func (l *Library) keep(model string, r Release, b []byte) error {
 func (l *Library) Delete(model, version string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if _, err := l.find(model, version); err != nil {
+	r, err := l.find(model, version)
+	if err != nil {
 		return err
 	}
 	path := l.path(model, version)
@@ -309,6 +313,9 @@ func (l *Library) Delete(model, version string) error {
 	}
 	os.Remove(strings.TrimSuffix(path, ".bin") + ".json")
 	os.Remove(filepath.Dir(path)) // only works if it is empty
+	if r.URL == "" {              // only the file was known: there is nowhere to get it again
+		l.releases[model] = slices.DeleteFunc(l.releases[model], func(o Release) bool { return o.Version == version })
+	}
 	l.err = ""
 	return nil
 }
@@ -464,7 +471,7 @@ func (l *Library) Download(model, version string) error {
 const uploadFor = 2 * time.Minute
 
 // Upload takes a file in parts, in order. With the last one it is kept if it is,
-// or begins with, a release of the model, and its version is returned. The file
+// or begins with, an image for the model, and its version is returned. The file
 // on Ubiquiti's download page is the image with something for another chip
 // behind it.
 func (l *Library) Upload(model string, offset int, part []byte, last bool) (string, error) {
@@ -482,7 +489,7 @@ func (l *Library) Upload(model string, offset int, part []byte, last bool) (stri
 	if offset != len(l.upload) {
 		return "", ErrUpload
 	}
-	if len(l.upload)+len(part) > l.biggest(model) {
+	if len(l.upload)+len(part) > maxFlash {
 		l.upload = nil
 		return "", errors.New("upload too big")
 	}
@@ -503,5 +510,25 @@ func (l *Library) Upload(model string, offset int, part []byte, last bool) (stri
 			return r.Version, l.keep(model, r, bytes.Clone(b[:r.Size]))
 		}
 	}
-	return "", ErrNotOurs
+	// Not one that we know of. It can be newer than the program.
+	version, size, ok := inspect(model, b)
+	if !ok {
+		return "", ErrNotOurs
+	}
+	if _, err := l.find(model, version); err == nil {
+		// The version is known, and this is not it: the checksum differs.
+		return "", ErrNotOurs
+	}
+	image := bytes.Clone(b[:size])
+	m, s := md5.Sum(image), sha256.Sum256(image)
+	r := Release{Version: version, Size: size, MD5: hex.EncodeToString(m[:]), SHA256: hex.EncodeToString(s[:])}
+	if !r.sound() {
+		return "", ErrNotOurs
+	}
+	if err := l.keep(model, r, image); err != nil {
+		return "", err
+	}
+	l.add(model, r)
+	l.err = ""
+	return version, nil
 }

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -98,14 +100,18 @@ func (c *session) listFirmware() error {
 		return err
 	}
 	w := table()
-	fmt.Fprintln(w, "MODEL\tVERSION\tRELEASED\tON ROUTER")
+	fmt.Fprintln(w, "MODEL\tVERSION\tRELEASED\tON ROUTER\tTESTED")
 	for _, m := range v.Models {
 		for _, r := range m.Releases {
 			kept := "-"
 			if r.Kept {
 				kept = "yes"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", m.Model, r.Version, clean(r.Released), kept)
+			tested := "yes"
+			if r.Untested {
+				tested = "no"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", m.Model, r.Version, cmp.Or(clean(r.Released), "-"), kept, tested)
 		}
 	}
 	return w.Flush()
@@ -175,6 +181,9 @@ func (c *session) upgrade(version string) error {
 	if full == v.Switch.Firmware {
 		now = "already on it"
 	}
+	if slices.Contains(v.Untested, full) {
+		fmt.Println("note: firmware " + full + " not tested with " + app.Name)
+	}
 	if err := c.ask("Install firmware %s on switch %s (%s)? Restarts switch: all ports drop. Do not power off meanwhile.", full, c.who, now); err != nil {
 		return err
 	}
@@ -223,10 +232,14 @@ func (c *session) upgradeAll() error {
 	if err != nil {
 		return err
 	}
-	todo := map[string]bool{}
+	todo, untested := map[string]bool{}, []string{}
 	for _, s := range all {
 		if s.State == "online" && s.UpdateReady {
 			todo[s.MAC] = true
+			if s.UpdateUntested && !slices.Contains(untested, s.Update) {
+				untested = append(untested, s.Update)
+				fmt.Println("note: firmware " + s.Update + " not tested with " + app.Name)
+			}
 		} else if s.Update != "" {
 			why := "not on router"
 			if s.State != "online" {

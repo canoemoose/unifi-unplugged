@@ -273,11 +273,15 @@ func TestCommandLineFirmware(t *testing.T) {
 	r.refused("no answer from Ubiquiti server", "firmware", "get", "2.9.1")
 	contains(t, r.says("firmware"), "2.9.1.951")
 	put(t, file, "holiday photo", 0o600)
-	r.refused("not a known firmware file", "firmware", "add", file)
+	r.refused("not a firmware file", "firmware", "add", file)
+	// Newer than anything that is known.
+	put(t, file, string(flexminitest.Image("2.8.0.940")), 0o600)
+	contains(t, r.says("firmware", "add", file), "firmware 2.8.0.940 on router")
+	contains(t, r.says("firmware"), "2.8.0.940  -           yes        no", "2.1.6.762  2025-08-25  -          yes")
 
 	answer(t, "n\n")
 	r.refused("cancelled", "5310", "upgrade")
-	contains(t, r.says("-y", "5310", "upgrade"), "done, switch on 2.9.0.950") // the newest there is
+	contains(t, r.says("-y", "5310", "upgrade"), "note: firmware 2.9.0.950 not tested", "done, switch on 2.9.0.950") // the newest there is
 	contains(t, r.says("5310"), "firmware 2.9.0.950")
 	r.refused("just started", "-y", "5310", "upgrade", "2.0.1")
 	r.refused("no online switch has an update", "-y", "all", "upgrade")

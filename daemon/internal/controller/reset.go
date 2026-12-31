@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"unifi-unplugged/daemon/internal/firmware"
 	"unifi-unplugged/daemon/internal/snapshot"
 	"unifi-unplugged/daemon/internal/store"
 )
@@ -184,6 +185,8 @@ type SavedSwitch struct {
 	// Update is a newer version, and UpdateReady whether it is on the router.
 	Update      string `json:"update,omitempty"`
 	UpdateReady bool   `json:"update_ready,omitempty"`
+	// UpdateUntested is set if this project has not tried that version.
+	UpdateUntested bool `json:"update_untested,omitempty"`
 	// Updating is "queued", "updating" or "failed", and UpdateError why it failed.
 	Updating    string `json:"updating,omitempty"`
 	UpdateError string `json:"update_error,omitempty"`
@@ -237,6 +240,7 @@ func (c *Controller) savedView() SavedView {
 		if d := c.devices[s.MAC]; d != nil && (s.State == savedOnline || s.State == savedOffline) {
 			s.Model, s.Firmware = d.Model, d.Firmware
 			s.Update, s.UpdateReady = c.update(d)
+			s.UpdateUntested = s.Update != "" && firmware.Untested(d.Model, s.Update)
 			s.Updating, s.UpdateError = c.updateState(d)
 		}
 	}

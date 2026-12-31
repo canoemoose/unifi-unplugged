@@ -56,6 +56,7 @@ function tidy(method, r) {
 		tidySwitch(r.switch);
 		r.cautions = list(r.cautions);
 		r.firmware = list(r.firmware);
+		r.untested = list(r.untested);
 		r.vlans.networks = list(r.vlans.networks);
 		r.vlans.problems = list(r.vlans.problems);
 		if (r.staged)

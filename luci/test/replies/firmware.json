@@ -9,6 +9,7 @@
           "kept": true,
           "released": "2026-12-01",
           "size": 45000,
+          "untested": true,
           "version": "2.9.0.950"
         },
         {
@@ -27,52 +28,60 @@
           "kept": false,
           "released": "2024-09-30",
           "size": 503884,
+          "untested": true,
           "version": "2.1.0.744"
         },
         {
           "kept": false,
           "released": "2024-07-22",
           "size": 503552,
+          "untested": true,
           "version": "2.0.9.742"
         },
         {
           "kept": false,
           "released": "2023-07-04",
           "size": 504924,
+          "untested": true,
           "version": "2.0.0.704"
         },
         {
           "kept": false,
           "released": "2022-07-12",
           "size": 504536,
+          "untested": true,
           "version": "1.8.6.694"
         },
         {
           "kept": false,
           "released": "2021-11-11",
           "size": 504352,
+          "untested": true,
           "version": "1.8.5.687"
         },
         {
           "kept": false,
           "released": "2021-01-04",
           "size": 504828,
+          "untested": true,
           "version": "1.8.4.674"
         },
         {
           "kept": false,
           "released": "2020-06-29",
           "size": 504916,
+          "untested": true,
           "version": "1.7.5.636"
         },
         {
           "kept": false,
           "released": "2020-02-14",
           "size": 502064,
+          "untested": true,
           "version": "1.6.3.574"
         }
       ],
-      "upload_size": 512084
+      "upload_size": 524288
     }
   ],
   "version": "dev"

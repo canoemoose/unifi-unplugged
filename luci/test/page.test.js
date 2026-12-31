@@ -837,16 +837,16 @@ both(test, 'firmware in Settings', async kind => {
 
 both(test, 'updating from the Switches card', async kind => {
 	const s = reply('settings'), sw = (mac, name, more) => ({ mac, name, state: 'online', model: 'USMINI', firmware: '2.1.3.755', ...more });
-	const ready = { update: '2.9.0.950', update_ready: true };
+	const ready = { update: '2.9.0.950', update_ready: true, update_untested: true };
 	s.saved.list = [sw(MAC.a, 'Flex-A', ready), sw(MAC.b, 'Flex-B', { firmware: '2.9.0.950' }), sw(MAC.c, 'Flex-C', { ...ready, state: 'offline' })];
 	const p = await open(kind, answers({ settings: s, upgrade: { ok: true }, upgrade_all: { ok: true }, firmware_get: { ok: true } }), { path: 'settings' });
 	assert.ok(!p.button('Update switch Flex-B') && !p.button('Update switch Flex-C'), 'only where there is something to do');
 	await p.press('Update switch Flex-A');
-	assert.match(p.text(p.one('dialog')), /switch Flex-A.*Current2\.1\.3\.755New2\.9\.0\.950.*drops all ports/);
+	assert.match(p.text(p.one('dialog')), /switch Flex-A.*Current2\.1\.3\.755New2\.9\.0\.950.*not tested with this controller.*drops all ports/);
 	await p.press('Update', p.one('dialog'));
 	assert.deepEqual(p.sent('upgrade'), [{ mac: MAC.a, version: '2.9.0.950' }]);
 	await p.press('Update all...');
-	assert.match(p.text(p.one('dialog')), /Updates 1 switch, one at a time, furthest from router first.*Offline, skipped: Flex-C/);
+	assert.match(p.text(p.one('dialog')), /Updates 1 switch, one at a time, furthest from router first.*Firmware 2\.9\.0\.950 not tested.*Offline, skipped: Flex-C/);
 	await p.press('Update all', p.one('dialog'));
 	assert.equal(p.sent('upgrade_all').length, 1);
 
@@ -893,12 +893,21 @@ both(test, 'a firmware file is sent in parts', async kind => {
 	assert.ok(Buffer.concat(parts.map(x => Buffer.from(x.data, 'base64url'))).equals(bytes.subarray(0, 60000)), 'only as much as an image can be');
 	assert.match(p.text(), /✓ Firmware 2\.1\.6\.762 on router/);
 
-	p.answers.firmware_upload = { error: 'not a known firmware file for this model' };
+	p.answers.firmware_upload = { error: 'not a firmware file for this model, or damaged' };
 	f.dispatchEvent(new p.window.Event('change', { bubbles: true }));
-	for (let i = 0; i < 100 && !/Not a known/.test(p.text()); i++)
+	for (let i = 0; i < 100 && !/Not a firmware/.test(p.text()); i++)
 		await settle();
-	assert.match(p.text(), /Not a known firmware file/);
+	assert.match(p.text(), /Not a firmware file/);
 	assert.ok(!p.one('input[type=file]').disabled);
+	p.end();
+});
+
+both(test, 'a version from a file has no date', async kind => {
+	const p = await open(kind, answers(), { path: 'settings' }), list = p.answers.firmware.models[0].releases;
+	list.unshift({ version: '3.0.0.1', released: '', size: 1, kept: true, untested: true });
+	await p.refresh();
+	assert.match(p.text(), /3\.0\.0\.1USW-Flex-Mini \u00b7 not tested/);
+	assert.ok(!/2\.1\.6\.762USW-Flex-Mini \u00b7 released [-\d]+ \u00b7 not tested/.test(p.text()), 'one that was tried');
 	p.end();
 });
 
@@ -906,7 +915,7 @@ both(test, 'installing firmware', async kind => {
 	const p = await open(kind, answers(), { path: A });
 	await p.press('More actions');
 	await p.press('Firmware...');
-	assert.match(p.text(p.one('dialog')), /Current2\.1\.6\.762.*all ports drop/);
+	assert.match(p.text(p.one('dialog')), /Current2\.1\.6\.762.*2\.9\.0\.950 \(not tested\).*2\.9\.0\.950 not tested with this controller.*all ports drop/);
 	await p.press('Install');
 	assert.deepEqual(p.sent('upgrade'), [{ mac: MAC.a, version: '2.9.0.950' }]);
 

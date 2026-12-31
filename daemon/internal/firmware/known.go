@@ -1,5 +1,7 @@
 package firmware
 
+import "slices"
+
 // known are the releases on Ubiquiti's public list on 30 Dec 2026, so that a
 // file can be recognised with no internet. Only facts about them are here: the
 // project never ships firmware.
@@ -36,4 +38,15 @@ var known = map[string][]Release{
 			SHA256: "0af65245ffccc1daf964ce92a63de40f152d42d7d63e50994607e4bb5bcc43ee",
 			URL:    "https://fw-download.ubnt.com/data/unifi-firmware/a96e-USMINI-1.6.3-a4fb8871195143bb9db35d8a62e26e3d.bin"},
 	},
+}
+
+// tested are the versions that this project has run on a real switch. Any other
+// can be installed too, with a warning.
+var tested = map[string][]string{
+	"USMINI": {"2.1.6.762", "2.1.3.755"},
+}
+
+// Untested tells whether nobody has tried a version with this program.
+func Untested(model, version string) bool {
+	return !slices.Contains(tested[model], version)
 }

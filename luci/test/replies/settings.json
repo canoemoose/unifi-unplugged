@@ -19,7 +19,8 @@
         "name": "Flex-A",
         "state": "online",
         "update": "2.9.0.950",
-        "update_ready": true
+        "update_ready": true,
+        "update_untested": true
       },
       {
         "firmware": "2.1.6.762",
@@ -28,7 +29,8 @@
         "name": "Flex-B",
         "state": "online",
         "update": "2.9.0.950",
-        "update_ready": true
+        "update_ready": true,
+        "update_untested": true
       },
       {
         "firmware": "2.1.6.762",
@@ -37,7 +39,8 @@
         "name": "USW-Flex-Mini 5312",
         "state": "offline",
         "update": "2.9.0.950",
-        "update_ready": true
+        "update_ready": true,
+        "update_untested": true
       }
     ]
   },

@@ -29,7 +29,7 @@ function drawModel(A, m, busy, one) {
 		h('table', { class: 'upg-saved' }, h('tbody', null, show.map(function (r) {
 			var mine = 'fw ' + r.version, wait = r.downloading || A.busy[mine] && !r.kept;
 			return h('tr', { key: r.version },
-				h('td', null, r.version, h('div', { class: 'upg-weak' }, (one ? modelName(m.model) + ' \u00b7 ' : '') + 'released ' + r.released)),
+				h('td', null, r.version, h('div', { class: 'upg-weak' }, [one && modelName(m.model), r.released && 'released ' + r.released, r.untested && 'not tested'].filter(Boolean).join(' \u00b7 '))),
 				h('td', null, r.kept ? status({ kind: 'good', text: 'On router' }) : wait && status({ kind: 'busy', text: 'Downloading...' })),
 				h('td', null, r.kept ? button(h('i', { class: 'upg-bin' }), function () {
 					A.set({ dialog: { kind: 'delete_firmware', model: m.model, version: r.version } });
@@ -62,7 +62,7 @@ function drawUpdate(A, d) {
 		return getFirst(A, [s]);
 	return {
 		title: 'Update firmware on switch ' + s.name + '?', yes: 'Update', danger: true,
-		body: [facts([['Current', s.firmware], ['New', s.update]]), h('p', null, DROPS), h('p', { class: 'upg-weak' }, 'Takes a snapshot first. Config is kept.')],
+		body: [facts([['Current', s.firmware], ['New', s.update]]), s.update_untested && untested([s.update]), h('p', null, DROPS), h('p', { class: 'upg-weak' }, 'Takes a snapshot first. Config is kept.')],
 		go: function () { A.act('update ' + s.mac, 'upgrade', { mac: s.mac, version: s.update }); }
 	};
 }
@@ -77,11 +77,18 @@ function drawUpdateAll(A, d) {
 	return {
 		title: 'Update firmware on all switches?', yes: 'Update all', danger: true,
 		body: [h('p', null, 'Updates ' + plural(now.length, 'switch', 'switches') + ', one at a time, furthest from router first. Stops if one fails.'),
+			untested(now.filter(function (s) { return s.update_untested; }).map(function (s) { return s.update; })),
 			h('p', null, DROPS + ' Allow 2 min per switch.'),
 			missing.length > 0 && h('p', null, 'Firmware not on router, skipped: ' + names(missing)),
 			off.length > 0 && h('p', null, 'Offline, skipped: ' + names(off))],
 		go: function () { A.act('upgrade_all', 'upgrade_all', {}); }
 	};
+}
+
+// A caveat, not a block: the version may well work.
+function untested(versions) {
+	var list = versions.filter(function (v, i) { return versions.indexOf(v) === i; });
+	return list.length > 0 && h('p', null, 'Firmware ' + list.join(', ') + ' not tested with this controller. Try on one switch first.');
 }
 
 var DROPS = 'Restart drops all ports. Do not power off meanwhile.';
@@ -137,7 +144,7 @@ function base64url(win, bytes) {
 }
 
 function drawInstall(A, d) {
-	var v = A.data.switch, have = v ? v.firmware : [], now = d.now;
+	var v = A.data.switch, have = v ? v.firmware : [], old = v && v.untested || [], now = d.now;
 	var pick = have.indexOf(d.version) >= 0 ? d.version : have.find(function (x) { return x !== now; }) || have[0];
 	if (!pick)
 		return {
@@ -147,8 +154,9 @@ function drawInstall(A, d) {
 	return {
 		title: 'Install firmware on switch ' + d.name, yes: 'Install', danger: true,
 		body: [facts([['Current', now], ['New', choice({ label: 'Firmware version', value: pick, options: have.map(function (x) {
-			return { value: x, text: x + (x === now ? ' (current)' : '') };
+			return { value: x, text: x + (x === now ? ' (current)' : '') + (old.indexOf(x) >= 0 ? ' (not tested)' : '') };
 		}), save: function (x) { A.set({ dialog: Object.assign({}, d, { version: x }) }); } })]]),
+		old.indexOf(pick) >= 0 && untested([pick]),
 		h('p', null, 'Restarts switch: all ports drop. Do not power off until finished.'),
 		h('p', { class: 'upg-weak' }, 'Takes a snapshot first. Config is kept.')],
 		go: function () { A.act('upgrade', 'upgrade', { mac: d.mac, version: pick }); }

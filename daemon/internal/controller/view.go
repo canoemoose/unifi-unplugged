@@ -11,6 +11,7 @@ import (
 
 	"unifi-unplugged/daemon/internal/clock"
 	"unifi-unplugged/daemon/internal/desired"
+	"unifi-unplugged/daemon/internal/firmware"
 	"unifi-unplugged/daemon/internal/names"
 	"unifi-unplugged/daemon/internal/vlans"
 )
@@ -164,7 +165,8 @@ type View struct {
 	Staged   *Staged        `json:"staged,omitempty"`
 	Cautions []Line         `json:"cautions"` // about the staged config, or the saved one
 	VLANs    vlans.Table    `json:"vlans"`
-	Firmware []string       `json:"firmware"` // on the router for this model
+	Firmware []string       `json:"firmware"`           // on the router for this model
+	Untested []string       `json:"untested,omitempty"` // those of them that this project has not tried
 }
 
 // View returns one adopted switch, with the names of what is plugged in.
@@ -184,6 +186,11 @@ func (c *Controller) View(mac string) (View, error) {
 	v.Switch.Ports, v.Firmware = c.portStatus(d, known), []string{}
 	if c.cfg.Firmware != nil {
 		v.Firmware = c.cfg.Firmware.Kept(d.Model)
+		for _, version := range v.Firmware {
+			if firmware.Untested(d.Model, version) {
+				v.Untested = append(v.Untested, version)
+			}
+		}
 	}
 	if d.edits != nil {
 		v.Staged = &Staged{Config: d.staged().Clone(), Changes: changes(d.current(), d.staged(), t), Moved: d.moved()}

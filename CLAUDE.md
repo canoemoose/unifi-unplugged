@@ -4,12 +4,13 @@
 
 A cut-down UniFi controller that runs as an OpenWrt package on a small travel router (GL.iNet Mango 2) and adopts, configures and updates USW-Flex-Mini switches in a portable live-events kit, usually with no internet.
 
-"UniFi Unplugged" is a working title. Repo and packages are `unifi-unplugged` and `luci-app-unifi-unplugged`; the router config file and Go identifiers use `unplugged`. Keep the name in one build variable (spec 9.1).
+"UniFi Unplugged" is the name (Matt, 31 Dec 2026). Repo and packages are `unifi-unplugged` and `luci-app-unifi-unplugged`; the router config file and Go identifiers use `unplugged`. Keep the name in one build variable (spec 9.1).
 
 ## Where things are
 
 | Path | What |
 |---|---|
+| `docs/releasing.md` | What to do before a release, and when Ubiquiti, OpenWrt or GL.iNet release something. |
 | `docs/*-scope.md` | One file per task: what was planned and what was done. |
 | `docs/SPEC.md` | The design. Source of truth for scope and behaviour. |
 | `docs/mockups/` | Screen images of the planned web pages, plus their source under `source/`. |
@@ -77,5 +78,5 @@ The hardware wins. Write what was seen in `docs/findings/`, then make a small, d
 
 - No loop detection, no spare-router failover, no alerting, no automatic rollback (spec section 2).
 - VLANs are defined in OpenWrt only; the plugin reads them. A port may also use a number typed by hand that the router does not have (spec 5.5, Matt, 30 Dec 2026).
-- Firmware: always from a copy on the router, and only images whose checksum Ubiquiti published (spec 6.4.1, Matt, 30 Dec 2026).
+- Firmware: always from a copy on the router, and only images that pass the checks in spec 6.4.1. A file must never need the internet, or a new release of ours, to be accepted (Matt, 31 Dec 2026). Versions not tried on a real switch get a caveat, not a block.
 - Licence: MIT.

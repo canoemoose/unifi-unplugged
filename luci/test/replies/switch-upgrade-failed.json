@@ -169,6 +169,9 @@
       "firmware 2.9.0.950 not installed: switch did not fetch the file"
     ]
   },
+  "untested": [
+    "2.9.0.950"
+  ],
   "version": "dev",
   "vlans": {
     "layout": "gl",

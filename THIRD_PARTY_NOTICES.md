@@ -64,7 +64,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Flex Direct
 
-github.com/0raculo/usw-flex-mini-direct. The `mgmt_cfg` and `system_cfg` entries and the port 22 message in `daemon/internal/flexmini` are based on its `src/policy.mjs` and `src/controller-channel.mjs`.
+github.com/0raculo/usw-flex-mini-direct. The `mgmt_cfg` and `system_cfg` entries and the port 22 message in `daemon/internal/flexmini` are based on its `src/policy.mjs` and `src/controller-channel.mjs`. The layout of a firmware file in `daemon/internal/firmware/image.go` is from its `docs/firmware-feasibility.md`.
 
 ```
 MIT License

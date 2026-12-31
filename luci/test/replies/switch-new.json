@@ -160,6 +160,9 @@
     "state": "in sync",
     "uptime": 273600
   },
+  "untested": [
+    "2.9.0.950"
+  ],
   "version": "dev",
   "vlans": {
     "layout": "gl",

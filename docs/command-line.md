@@ -75,7 +75,7 @@ unplugged FOH apply
 | `unplugged firmware add <file>` | Take a version from a file, downloaded from [ui.com](https://www.ui.com/download/software/usw-flex-mini) |
 | `unplugged firmware delete <version>` | Delete |
 
-Only files with a checksum published by Ubiquiti are accepted. If a switch does not come back after an upgrade, see [recovery.md](recovery.md).
+A file is accepted if it is whole and for this switch model. No internet needed, also for versions newer than this software. If a switch does not come back after an upgrade, see [recovery.md](recovery.md).
 
 ## Examples
 

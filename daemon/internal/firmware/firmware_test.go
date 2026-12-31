@@ -1,6 +1,7 @@
 package firmware
 
 import (
+	"bytes"
 	"crypto/md5"
 	"crypto/sha256"
 	"encoding/hex"
@@ -16,6 +17,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"unifi-unplugged/daemon/internal/flexminitest"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -208,7 +211,9 @@ func TestDownloadsThatFail(t *testing.T) {
 func TestUpload(t *testing.T) {
 	l := New(t.TempDir(), quiet)
 	image := []byte(strings.Repeat("made up", 1000))
-	l.add(model, release("2.2.0.900", image))
+	r := release("2.2.0.900", image)
+	r.URL = "https://fw-download.ubnt.com/x"
+	l.add(model, r)
 	send := func(b []byte) (string, error) {
 		for at := 0; ; at += 2000 {
 			end := min(at+2000, len(b))
@@ -267,4 +272,75 @@ func TestKeepsSomeSpaceFree(t *testing.T) {
 	if _, err := l.Upload(model, 0, image, true); err != nil {
 		t.Error(err)
 	}
+}
+
+// A version that came out after the program did: no list, no internet.
+func TestUploadOfANewVersion(t *testing.T) {
+	l := New(t.TempDir(), quiet)
+	image := flexminitest.Image("2.9.2.952")
+	v, err := l.Upload(model, 0, append(slices.Clone(image), "for another chip"...), true)
+	if err != nil || v != "2.9.2.952" {
+		t.Fatalf("%q %v", v, err)
+	}
+	r, b, err := l.Read(model, v)
+	if err != nil || !slices.Equal(b, image) || r.MD5 != release(v, image).MD5 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if got := l.View().Models[0].Releases[0]; got.Version != v || !got.Untested || !got.Kept || got.Released != "" {
+		t.Errorf("%+v", got)
+	}
+	l = New(filepath.Dir(l.dir), quiet)
+	if !slices.Equal(l.Kept(model), []string{v}) {
+		t.Error("lost after a restart")
+	}
+	// Then it is on Ubiquiti's list too.
+	on := release(v, image)
+	on.URL = "https://fw-download.ubnt.com/x"
+	other := release(v, []byte("other"))
+	l.add(model, other)
+	if r, _ := l.find(model, v); r.Released != "" {
+		t.Error("the facts of another file were taken")
+	}
+	l.add(model, on)
+	if r, _ := l.find(model, v); r.Released == "" || r.URL == "" {
+		t.Errorf("no date: %+v", r)
+	}
+
+	ok(t, l.Delete(model, v))
+	l = New(t.TempDir(), quiet)
+	l.Upload(model, 0, image, true)
+	ok(t, l.Delete(model, v))
+	if l.View().Models[0].Releases[0].Version == v {
+		t.Error("still listed, with nowhere to get it from")
+	}
+
+	for name, b := range map[string][]byte{
+		"cut short": image[:len(image)-1], "no signature": image[:len(image)-288], "a known version with another content": flexminitest.Image("2.1.6.762"),
+		"another model": bytes.Replace(flexminitest.Image("2.9.2.952"), []byte("USMINI\x00"), []byte("USMINI2"), 1), "only a start": image[:8],
+		"size of a part too big": slices.Concat(image[:28], []byte{0xff, 0xff, 0xff, 0xff}, image[32:]),
+	} {
+		if _, err := l.Upload(model, 0, b, true); !errors.Is(err, ErrNotOurs) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// One bit wrong, anywhere that the switch would run.
+	for i := 0; i < len(image)-288; i += 13 {
+		bad := slices.Clone(image)
+		bad[i] ^= 1
+		if v, _, ok := inspect(model, bad); ok && i >= 56 && i < 30000 {
+			t.Fatalf("byte %d: taken as %s", i, v)
+		}
+	}
+	if len(l.Kept(model)) != 0 {
+		t.Error("something was kept")
+	}
+}
+
+func FuzzInspect(f *testing.F) {
+	f.Add(flexminitest.Image("2.9.2.952"))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		if v, n, ok := inspect(model, b); ok && (n > len(b) || !versionForm.MatchString(v)) {
+			t.Errorf("%q %d", v, n)
+		}
+	})
 }
