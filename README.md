@@ -10,6 +10,8 @@ A lightweight controller for UniFi switches that runs on an OpenWrt router, with
 
 ![Page for one switch: a card for each port with its name, mode and VLAN, and a table of connected devices](docs/screenshots/switch.png)
 
+<p align="center"><sub>One switch: port config, and what is connected to each port</sub></p>
+
 It is made for portable kits, such as those used at live events: a travel router and a few small switches that need VLANs changed quickly on site.
 
 > UniFi Unplugged is an independent project. It is not affiliated with, endorsed by or supported by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
@@ -28,10 +30,11 @@ It is made for portable kits, such as those used at live events: a travel router
 
 ![Overview of three switches, with each port coloured by VLAN](docs/screenshots/switches.png)
 
-<p align="center">
-  <img src="docs/screenshots/settings.png" alt="Settings: firmware updates for each switch or all of them, and the firmware versions kept on the router" width="73.5%">
-  <img src="docs/screenshots/phone.png" alt="The page for one switch on a phone" width="22.5%">
-</p>
+<p align="center"><sub>All switches, with each port in the colour of its VLAN</sub></p>
+
+<p><img src="docs/screenshots/settings.png" alt="Settings: firmware updates for each switch or all of them, and the firmware versions kept on the router" width="77.09%"><img src="docs/screenshots/phone.png" alt="The page for one switch on a phone" width="22.91%"></p>
+
+<p align="center"><sub><b>Left:</b> firmware updates, for one switch or all of them. <b>Right:</b> one switch, on a phone.</sub></p>
 
 The screenshots show example data.
 
