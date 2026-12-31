@@ -133,14 +133,15 @@ func newMiniRouter(t *testing.T, release string) *miniRouter {
 	}
 	for p, s := range map[string]string{
 		"dev/null": "", "var/lock/x": "", "tmp/x": "", "fake/log": "", "fake/netstat": "",
-		"etc/init.d/" + app.Name: packaged(t, "init"),
-		"etc/config/" + app.ID:   packaged(t, "config"),
-		"etc/init.d/uhttpd":      "#!/bin/sh\nexit 0\n",
-		"usr/sbin/" + app.Name:   "#!/bin/sh\necho \"program $*\" >>/fake/log\n",
-		"usr/sbin/flock":         "#!/bin/sh\nexit 0\n",
-		"usr/sbin/nft":           "#!/bin/sh\necho \"nft $*\" >>/fake/log\n",
-		"usr/sbin/netstat":       "#!/bin/sh\ncat /fake/netstat\n",
-		"usr/sbin/logger":        "#!/bin/sh\necho \"logger $*\" >>/fake/log\n",
+		"etc/init.d/" + app.Name:               packaged(t, "init"),
+		"etc/config/" + app.ID:                 packaged(t, "config"),
+		"usr/lib/" + app.Name + "/watchdog.sh": packaged(t, "watchdog.sh"),
+		"etc/init.d/uhttpd":                    "#!/bin/sh\nexit 0\n",
+		"usr/sbin/" + app.Name:                 "#!/bin/sh\necho \"program $*\" >>/fake/log\n",
+		"usr/sbin/flock":                       "#!/bin/sh\nexit 0\n",
+		"usr/sbin/nft":                         "#!/bin/sh\necho \"nft $*\" >>/fake/log\n",
+		"usr/sbin/netstat":                     "#!/bin/sh\ncat /fake/netstat\n",
+		"usr/sbin/logger":                      "#!/bin/sh\necho \"logger $*\" >>/fake/log\n",
 		"usr/sbin/ubus": `#!/bin/sh
 case "$2 $3" in
 	"network.interface dump") cat /fake/network ;;
@@ -308,6 +309,14 @@ func TestService(t *testing.T) {
 			r.holds("0.0.0.0:8088", "51", "/usr/sbin/other")
 			m, _ := r.service("start")
 			want(t, m, "8089", gl)
+		})
+		fresh("GL firmware without LuCI yet", func(t *testing.T, r *miniRouter) {
+			r.put("usr/lib/oui-httpd/rpc/x", "", 0o644)
+			m, _ := r.service("start")
+			want(t, m, "8088", gl)
+			r.holds("0.0.0.0:8080", "50", "/usr/sbin/uhttpd") // someone opened it
+			m, _ = r.service("reload")
+			want(t, m, "8088", gl)
 		})
 		fresh("nothing to start", func(t *testing.T, r *miniRouter) {
 			r.lan("")

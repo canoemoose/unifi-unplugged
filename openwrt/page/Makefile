@@ -18,7 +18,9 @@ define Package/$(PKG_NAME)
   CATEGORY:=LuCI
   TITLE:=Web pages for $(NAME)
   PKGARCH:=all
-  DEPENDS:=+$(NAME) +luci-base
+  # GL.iNet firmware has no LuCI until someone opens it, and there may be no
+  # internet to get it. The page in GL's own menu does not need it.
+  DEPENDS:=+$(NAME)$(if $(wildcard ./gl),, +luci-base)
 endef
 
 define Package/$(PKG_NAME)/description

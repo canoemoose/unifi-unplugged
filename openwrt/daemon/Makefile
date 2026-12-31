@@ -19,9 +19,12 @@ RSTRIP:=:
 
 define Package/$(PKG_NAME)
   SECTION:=net
+  PKGARCH:=$(ARCHITECTURE)
   CATEGORY:=Network
   TITLE:=Lightweight controller for UniFi switches
-  DEPENDS:=+uci +nftables +uclient-fetch +ca-bundle
+  # nftables is not named, because firmware based on 21.02 has iptables instead.
+  # OpenWrt's own firewall brings the one it uses.
+  DEPENDS:=+uci +uclient-fetch +ca-bundle
 endef
 
 define Package/$(PKG_NAME)/description
@@ -66,7 +69,12 @@ define Package/$(PKG_NAME)/postinst
 # The new default settings, left beside edited ones. The program knows the
 # default of anything that is missing, so nobody has to merge them.
 rm -f /etc/config/$(ID)-opkg /etc/config/$(ID).apk-new
-[ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload
+# The pages reach the program through rpcd. GL.iNet firmware leaves it off until
+# LuCI is installed.
+if [ -x /etc/init.d/rpcd ]; then
+	/etc/init.d/rpcd enabled || /etc/init.d/rpcd enable
+	if pidof rpcd >/dev/null; then /etc/init.d/rpcd reload; else /etc/init.d/rpcd start; fi
+fi
 exit 0
 endef
 

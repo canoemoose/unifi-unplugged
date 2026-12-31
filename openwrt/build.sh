@@ -1,22 +1,29 @@
 #!/bin/sh
 # Builds the packages, checks them, and puts them in dist/:
-#   .ipk for GL.iNet firmware (OpenWrt 22.03), .apk for OpenWrt 25.12
+#   .ipk for OpenWrt 22.03 to 24.10 and GL.iNet firmware based on 22.03
+#   .apk for OpenWrt 25.12
 #
 # usage: openwrt/build.sh [architecture...]     (all of them, if none is given)
 #
-# Run test/tools/get-tools.sh once first. Needs Go, and the OpenWrt SDKs of the
-# targets below in ~/openwrt-sdk (or $OPENWRT_SDKS), still packed. They are
-# unpacked once, into a folder there.
+# Run test/tools/get-tools.sh once first. Needs Go, and the two OpenWrt SDKs below
+# in ~/openwrt-sdk (or $OPENWRT_SDKS), still packed. They are unpacked once, into a
+# folder there.
 set -eu
 
-# release, file type, architecture as OpenWrt calls it, target of the SDK, and the
-# settings for Go. The pages are the same for every architecture, so
-# there is one package of them for each release.
-targets='
-22.03 ipk mipsel_24kc        ramips-mt7621    GOARCH=mipsle GOMIPS=softfloat
-25.12 apk mipsel_24kc        ramips-mt7621    GOARCH=mipsle GOMIPS=softfloat
-25.12 apk aarch64_cortex-a53 mediatek-filogic GOARCH=arm64
-25.12 apk x86_64             x86-64           GOARCH=amd64
+# The packages for a router: what the file name says, file type, and the SDK. The
+# program needs nothing from an SDK, so one can make them for any architecture.
+releases='
+22.03-24.10 ipk 22.03 ramips-mt7621
+25.12       apk 25.12 ramips-mt7621
+'
+
+# Architecture as OpenWrt calls it, and the settings for Go.
+archs='
+mipsel_24kc               GOARCH=mipsle GOMIPS=softfloat
+mips_24kc                 GOARCH=mips GOMIPS=softfloat
+aarch64_cortex-a53        GOARCH=arm64
+arm_cortex-a7_neon-vfpv4  GOARCH=arm GOARM=7
+x86_64                    GOARCH=amd64
 '
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -64,12 +71,13 @@ unpack() { # release, target
 }
 
 # compile builds one package in an SDK and checks it.
-compile() { # release, file type, package, folder with its Makefile and files, finished file
+compile() { # release, file type, package, folder with its Makefile and files, finished file, architecture
 	pkg=$sdk/package/$3
 	log=$work/${sdk##*/}.log
 	rm -rf "$pkg"
 	cp -r "$4" "$pkg"
 	cp "$here/name" "$repo/LICENSE" "$repo/THIRD_PARTY_NOTICES.md" "$pkg/"
+	echo "ARCHITECTURE=$6" >>"$pkg/name"
 	find "$sdk/bin" -name "$3[-_]*.$2" -delete 2>/dev/null || true
 	if ! {
 		# The package is the only one wanted, not every kernel module.
@@ -86,43 +94,44 @@ compile() { # release, file type, package, folder with its Makefile and files, f
 	cp "$found" "$5"
 }
 
-build() { # release, file type, architecture, target
-	sdk=$(unpack "$1" "$4") || return 1
-	src=$work/src-$1-$3
+# build makes and checks all packages for one kind of router, one after the other,
+# because they share an SDK.
+build() { # release, file type, SDK's release, SDK's target
+	sdk=$(unpack "$3" "$4") || return 1
+	src=$work/src-$1
 	mkdir -p "$src"
-	cp -r "$here/daemon" "$src/daemon"
+	cp -r "$here/daemon" "$here/page" "$src/"
 	mkdir -p "$src/daemon/bin"
-	cp "$work/daemon-$3" "$src/daemon/bin/daemon"
-	cp -r "$here/page" "$src/page"
 	"$repo/luci/build.sh" "$src/page"
 	[ "$2" = ipk ] || rm -r "$src/page/gl"
 	end=$VERSION-$RELEASE-openwrt-$1
-	compile "$1" "$2" "$NAME" "$src/daemon" "$work/$NAME-$end-$3.$2" &&
-		compile "$1" "$2" "luci-app-$NAME" "$src/page" "$src/luci-app-$NAME-$end.$2" || return 1
-	"$here/check.sh" "$work/$NAME-$end-$3.$2" "$src/luci-app-$NAME-$end.$2" "$3" "$work/daemon-$3" "$src/page" "$sdk/staging_dir/host/bin/apk"
+	page=$work/luci-app-$NAME-$end.$2
+	compile "$1" "$2" "luci-app-$NAME" "$src/page" "$page" all || return 1
+	for a in $wanted; do
+		cp "$work/daemon-$a" "$src/daemon/bin/daemon"
+		compile "$1" "$2" "$NAME" "$src/daemon" "$work/$NAME-$end-$a.$2" "$a" &&
+			"$here/check.sh" "$work/$NAME-$end-$a.$2" "$page" "$a" "$work/daemon-$a" "$src/page" "$sdk/staging_dir/host/bin/apk" || return 1
+	done
 }
 
-# Each SDK has its own folder, so they can work at the same time.
-known=$(echo "$targets" | awk 'NF { print $3 }' | sort -u)
+known=$(echo "$archs" | awk 'NF { print $1 }')
 for a in "$@"; do
 	echo "$known" | grep -qx -- "$a" || { echo "no such architecture: $a. There are: $(echo "$known" | tr "\n" " ")" >&2; exit 1; }
 done
-wanted=${*:-$known}
+wanted=$(echo "${*:-$known}" | tr '\n' ' ')
 for a in $wanted; do
 	# shellcheck disable=SC2046 # the settings are several words
-	program "$a" $(echo "$targets" | awk -v a="$a" '$3 == a { $1 = $2 = $3 = $4 = ""; print; exit }')
+	program "$a" $(echo "$archs" | awk -v a="$a" '$1 == a { $1 = ""; print }')
 done
-echo "$targets" >"$work/targets"
-while read -r release type arch target _; do
-	echo "$wanted" | tr ' ' '\n' | grep -qx -- "${arch:--}" || continue
-	(build "$release" "$type" "$arch" "$target" >"$work/$release-$arch.out" 2>&1 </dev/null || touch "$work/failed") &
-done <"$work/targets"
+# The SDKs have a folder each, so they can work at the same time.
+echo "$releases" >"$work/releases"
+while read -r release type from target; do
+	[ -n "$release" ] || continue
+	(build "$release" "$type" "$from" "$target" >"$work/$release.out" 2>&1 </dev/null || touch "$work/failed") &
+done <"$work/releases"
 wait
 cat "$work"/*.out
 [ ! -e "$work/failed" ] || exit 1
-for p in "$work"/src-*/luci-app-"$NAME"-*-openwrt-*; do
-	[ -e "$work/${p##*/}" ] || cp "$p" "$work/"
-done
 
 mkdir -p "$dist"
 rm -f "$dist/$NAME"-*-openwrt-* "$dist/luci-app-$NAME"-*-openwrt-*

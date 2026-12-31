@@ -92,9 +92,9 @@ files <<EOF
 644 ./usr/share/licenses/$NAME/THIRD_PARTY_NOTICES.md
 644 ./usr/share/rpcd/acl.d/$NAME.json
 EOF
-depends ca-bundle libc nftables uci uclient-fetch
+depends ca-bundle libc uci uclient-fetch
 cmp "$program" "$d/data/usr/sbin/$NAME" || fail "the program was changed on the way"
-scripts "keep-package.sh /etc/$NAME/pkg $NAME" 'rpcd reload' 'still adopted' "rm -rf /etc/$NAME/pkg\$" "rmdir /usr/lib/$NAME"
+scripts "keep-package.sh /etc/$NAME/pkg $NAME" 'rpcd enable$' 'rpcd start' 'still adopted' "rm -rf /etc/$NAME/pkg\$" "rmdir /usr/lib/$NAME"
 
 # The pages. GL's files are only for GL's release.
 open "$page" "luci-app-$NAME" all noarch
@@ -110,7 +110,10 @@ view=${view#./}
 		echo "644 ./usr/share/gl-validator.d/$NAME.lua" ;;
 	esac
 } | files
-depends libc luci-base "$NAME"
+case "$page" in
+	*.ipk) depends libc "$NAME" ;;
+	*.apk) depends libc luci-base "$NAME" ;;
+esac
 cmp "$pages/luci/$view" "$d/data/www/luci-static/resources/view/$NAME/$view" || fail "the page was changed on the way"
 grep -q "\"path\": \"$NAME/${view%.js}\"" "$d/data/usr/share/luci/menu.d/luci-app-$NAME.json" || fail "the menu does not lead to the page"
 case "$page" in *.ipk)

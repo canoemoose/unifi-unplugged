@@ -12,6 +12,7 @@ WATCHDOG=/usr/lib/@NAME@/watchdog.sh
 HOSTS_DIR=/tmp/hosts
 HOSTS=$HOSTS_DIR/@NAME@
 PROC=/proc
+GL=/usr/lib/oui-httpd
 
 HOSTS_LINE=
 
@@ -21,9 +22,12 @@ log() {
 
 # port_taken reports whether another program has a TCP port, or LuCI is set to
 # use it and may not have started yet. Our own daemon, perhaps still stopping,
-# does not count.
+# does not count. On GL.iNet firmware 8080 is always LuCI's, though LuCI is only
+# installed when someone first opens it: it could not start if we had the port.
 port_taken() {
 	local pid
+
+	[ "$1" = 8080 ] && [ -d "$GL" ] && return 0
 
 	for pid in $(netstat -lntp 2>/dev/null | awk -v p=":$1" \
 		'substr($4, length($4) - length(p) + 1) == p { split($7, a, "/"); print a[1] }'); do
@@ -119,7 +123,7 @@ service_started() {
 service_stopped() {
 	name_off
 	# The watchdog does this as it stops, unless it was killed.
-	nft delete table ip @ID@ 2>/dev/null
+	/bin/sh "$WATCHDOG" off
 	return 0
 }
 
