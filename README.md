@@ -53,16 +53,20 @@ The screenshots show example data.
 | Router | Firmware | Status |
 |---|---|---|
 | GL.iNet Mango 2 (GL-MG1300) | GL.iNet 4.11 (OpenWrt 22.03) | **Tested** on the router, with a real switch |
-| Beryl AX (GL-MT3000), Flint 2 (GL-MT6000), Spitz AX (GL-X3000) | GL.iNet 4.11 (OpenWrt 21.02) | Built, not yet tested on these routers |
-| Any with a package below | OpenWrt 22.03 to 25.12 | Tested in virtual machines, with simulated switches |
+| Beryl AX (GL-MT3000), Flint 2 (GL-MT6000), Spitz AX (GL-X3000) | GL.iNet 4.11 (OpenWrt 21.02) | Not yet tested on these routers. Their package is tested on OpenWrt 21.02 in a VM |
+| Any with an architecture below | OpenWrt 22.03 to 25.12 | See below |
 
-| Package architecture | For example |
-|---|---|
-| `mipsel_24kc` | MediaTek MT7621, MT7628 |
-| `mips_24kc` | Qualcomm Atheros AR and QCA9500 series |
-| `aarch64_cortex-a53` | MediaTek Filogic (MT7981, MT7986) |
-| `arm_cortex-a7_neon-vfpv4` | Qualcomm IPQ40xx |
-| `x86_64` | PCs and virtual machines |
+Where the packages for each architecture have been tested:
+
+| Architecture | For example | `.ipk`: GL.iNet, OpenWrt 22.03 to 24.10 | `.apk`: OpenWrt 25.12 |
+|---|---|---|---|
+| `mipsel_24kc` | MediaTek MT7621, MT7628 | **Router**: Mango 2 | VM |
+| `aarch64_cortex-a53` | MediaTek Filogic (MT7981, MT7986) | VM: 21.02, 22.03 | VM |
+| `mips_24kc` | Qualcomm Atheros AR and QCA9500 series | VM: 24.10 | VM |
+| `arm_cortex-a7_neon-vfpv4` | Qualcomm IPQ40xx | VM: 24.10 | VM |
+| `x86_64` | PCs and virtual machines | VM: 22.03, 23.05, 24.10 | VM |
+
+**Router** is a real router with a real switch. **VM** is a virtual machine with simulated switches: install, adoption, a port change, a switch firmware update, a restart and removal.
 
 To see the architecture of a router: `. /etc/openwrt_release; echo $DISTRIB_ARCH`. Others need [a build of their own](#build-the-packages).
 

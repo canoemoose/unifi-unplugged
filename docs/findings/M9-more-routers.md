@@ -1,6 +1,6 @@
 # M9: more routers
 
-31 Dec 2026. Virtual machines with simulated switches, and GL.iNet's firmware files read on a PC. **None of this was on a real router.** Packages 0.5.0-56 to 0.5.0-58.
+31 Dec 2026. Virtual machines with simulated switches, and GL.iNet's firmware files read on a PC. Only the last section was on a real router. Packages 0.5.0-56 to 0.5.0-59.
 
 ## GL.iNet firmware
 
@@ -32,25 +32,36 @@ Matt's Mango 2 had LuCI from the start, so none of these showed.
 
 Tried on OpenWrt 23.05 with `rpcd` off, LuCI's web server stopped and GL's folder made: the calls work, and LuCI starts on 8080 afterwards.
 
+0.5.0-57 and -58 told GL firmware by the folder `/usr/lib/oui-httpd`. The `.ipk` puts a file there on every router, so plain OpenWrt got 8088 and the redirect too: switches worked, but LuCI was looked for where it is not. Since 0.5.0-59 it is `/etc/glversion`, which all the GL images above have.
+
 ## One package for many versions
 
 The program is built by Go and needs nothing from OpenWrt's toolchain, so one SDK for each package format makes all architectures.
 
-| OpenWrt | Architecture | Package | Result |
-|---|---|---|---|
-| 21.02.7 | `x86_64` | `.ipk` | Works, with the iptables redirect |
-| 23.05.6 | `x86_64` | `.ipk` | Works |
-| 24.10.8 | `x86_64`, `mips_24kc` | `.ipk` | Works |
-| 25.12.7 | `mips_24kc`, `arm_cortex-a7_neon-vfpv4` | `.apk` | Works |
+All with 0.5.0-59, from a fresh disk each:
 
-Installed, adopted two simulated switches, changed a port, killed the daemon and restarted the router. On `mips_24kc` and 32-bit ARM also a switch firmware update. For 32-bit ARM the image is `arm_cortex-a15_neon-vfpv4`, so the architecture was added by hand, with an emulated Cortex-A7.
+| OpenWrt | `.ipk` | `.apk` |
+|---|---|---|
+| 21.02.7 | `aarch64_cortex-a53`, made to look like a fresh GL router | |
+| 22.03.4 | `aarch64_cortex-a53`, `x86_64` | |
+| 23.05.6 | `x86_64` | |
+| 24.10.8 | `x86_64`, `mips_24kc`, `arm_cortex-a7_neon-vfpv4` | |
+| 25.12.7 | | all five |
 
-The iptables redirect on 21.02: it survives a firewall reload, is put back within 5 s after all rules are cleared, goes when the daemon freezes, so that LuCI answers, and leaves nothing after a stop or removal.
+Each one: install without internet, adopt two simulated switches, turn a port off, upload firmware and update a switch, kill the daemon, restart the router, remove the packages. All worked, with no errors in the log. After the daemon was killed, both switches were online again in 4 to 9 s.
 
-Peak memory with a firmware upload was 13.9 to 15.0 MB. The highest was `mips_24kc`, which is at the limit of 15 MB (spec 3).
+OpenWrt's images are for `arm_cortex-a15_neon-vfpv4` (32-bit ARM) and `aarch64_generic` (64-bit, 25.12), so there our architecture was added by hand, and the emulated processor was a Cortex-A7 and a Cortex-A53.
+
+The iptables redirect on 21.02: it survives a firewall reload, is put back within 5 s after all rules are cleared, goes when the daemon freezes, so that LuCI answers, and leaves nothing after a stop or removal (0.5.0-58, `x86_64`).
+
+Peak memory with a firmware upload and update: 13240 to 15204 kB, so just under the limit of 15 MB (spec 3).
 
 ## Not known
 
 - Whether the page draws well in GL's interface on the other routers, and whether VLANs made there are read correctly.
 - Anything about the Spitz (X750) beyond its firmware file. It is not one we aim for: the Spitz AX is (Matt).
 - The automatic tests cover the nftables redirect only. The iptables one was tried by hand in the VM.
+
+## On the Mango 2
+
+0.5.0-59 was installed on 31 Dec 2026 over 0.5.0-55, after a backup. The daemon was stopped for 10 s, and the real switch was in sync 4 s after it started. The switch's exported config and the router's settings were the same before and after. The redirect to 8088 is in place, and LuCI and GL's pages answer. Nothing else on the router was changed.
