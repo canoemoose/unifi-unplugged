@@ -6,7 +6,7 @@ function drawSwitches(A) {
 		h('header', null,
 			h('h2', null, 'Switches'), h('span', { class: 'upg-weak upg-grow' }, overviewLine(d.switches)),
 			h('div', { class: 'upg-buttons' },
-				g.adopted.length > 0 && button('Snapshots', function () { A.go('snapshots'); }),
+				g.adopted.length > 0 && button('Snapshots', function () { A.go('snapshots/' + g.adopted[0].mac); }),
 				button('Settings', function () { A.go('settings'); }))),
 		d.switches.map(function (s) { return drawLost(A, s); }),
 		drawMisplaced(A, d),

@@ -76,6 +76,7 @@ both(test, 'names people give can hold HTML too', async kind => {
 	for (const path of ['', 'snapshots']) {
 		const p = await open(kind, answers({ status: s, switch: v }), { path });
 		assert.equal(p.all('[onclick]').length, 0);
+		assert.ok(p.all('.upg b').every(b => b.attributes.length === 0 || b.className), 'a name became an element');
 		p.end();
 	}
 	const p = await open(kind, answers({ switch: v }), { path: A });
@@ -624,6 +625,7 @@ both(test, 'closing the page stops it', async kind => {
 	p.close();
 	const n = p.calls.length;
 	await p.refresh();
+	await new Promise(done => setTimeout(done, 3300)); // longer than the page waits between two questions
 	assert.equal(p.calls.length, n);
 	assert.equal(p.all('.upg, style').length, 0);
 	p.end();
@@ -940,5 +942,135 @@ both(test, 'no firmware to install', async kind => {
 	await p.press('Open Settings');
 	assert.match(p.text(), /Router clock/);
 	assert.equal(p.sent('upgrade').length, 0);
+	p.end();
+});
+
+// ---- found in the review of 31 Dec 2026 ----
+
+both(test, 'a reply the page cannot draw does not stop it for good', async kind => {
+	const p = await open(kind, answers());
+	const good = p.answers.status;
+	p.answers.status = { ...good, switches: [{ mac: A }], networks: 7, misplaced: undefined };
+	await p.refresh().catch(() => {});
+	p.answers.status = JSON.parse(JSON.stringify(good));
+	p.answers.status.switches[0].name = 'Back again';
+	await p.refresh();
+	assert.match(p.text(), /Back again/);
+	p.errors.length = 0; // the bad reply may well be in the browser's console
+	p.end();
+});
+
+test('Back leaves the Snapshots page in LuCI', async () => {
+	for (const typed of [false, true]) {
+		const p = await open('luci', answers());
+		const before = p.window.history.length;
+		if (typed)
+			p.window.location.hash = 'snapshots';
+		else
+			await p.press('Snapshots');
+		for (let i = 0; i < 5; i++)
+			await settle();
+		assert.match(p.window.location.hash, /^#snapshots\/./);
+		assert.equal(p.window.history.length, before + 1);
+		p.end();
+	}
+});
+
+test('an address that makes no sense shows the Switches page in LuCI', async () => {
+	const p = await open('luci', answers(), { path: '%' });
+	assert.match(p.text(), /Waiting for adoption/);
+	p.end();
+});
+
+both(test, 'what is under way on one switch does not show on the next', async kind => {
+	const slow = later();
+	const staged = args => {
+		const r = reply('switch-staged');
+		r.switch.mac = args.mac;
+		return r;
+	};
+	const p = await open(kind, answers({ switch: staged, apply: () => slow.wait }), { path: A });
+	await p.press('Apply');
+	assert.match(p.text(p.one('.upg-bar')), /Sending/);
+	await p.press('Switches');
+	await p.press('Open', p.card(MAC.b));
+	assert.match(p.text(p.one('.upg-bar')), /3 unsaved changes/);
+	assert.ok(!p.button('Apply').disabled);
+	slow.go({});
+	await settle();
+	p.end();
+});
+
+both(test, 'forgetting a switch does not take away the page opened since', async kind => {
+	const slow = later();
+	const p = await open(kind, answers({ forget: () => slow.wait }), { path: A });
+	await p.press('More actions');
+	await p.press('Forget...');
+	await p.press('Forget', p.one('dialog'));
+	await p.press('Switches');
+	await p.press('Settings');
+	slow.go({});
+	await settle();
+	await settle();
+	assert.match(p.text(), /Cached firmware/);
+	p.end();
+});
+
+both(test, 'the focus goes back to the button that opened a menu or dialog', async kind => {
+	const p = await open(kind, answers(), { path: A });
+	const more = p.button('More actions');
+	more.focus();
+	await p.press('More actions');
+	p.button('Reboot...').focus();
+	await p.key(p.document.activeElement, 'Escape');
+	assert.equal(p.document.activeElement, more);
+	await p.press('More actions');
+	p.button('Reboot...').focus();
+	await p.press('Reboot...');
+	p.button('Cancel').focus();
+	await p.press('Cancel');
+	assert.equal(p.document.activeElement, more);
+	p.end();
+});
+
+both(test, 'an object in place of a text is not made into an element', async kind => {
+	const s = reply('status');
+	s.switches[0].name = { tag: 'iframe', attrs: { srcdoc: 'x' }, kids: [] };
+	const p = await open(kind, answers({ status: s }));
+	assert.equal(p.all('iframe').length, 0);
+	p.end();
+});
+
+test('the page asks again by itself', async () => {
+	const p = await open('gl', answers());
+	const n = p.calls.length;
+	await new Promise(done => setTimeout(done, 3300));
+	assert.ok(p.calls.length > n);
+	p.end();
+});
+
+both(test, 'a tick stays while it is being sent', async kind => {
+	const slow = later();
+	const p = await open(kind, answers({ stage: () => slow.wait }), { path: A });
+	await p.press('More for port 2');
+	const box = p.all('.upg-pop input')[0], was = box.checked;
+	box.click();
+	await settle();
+	assert.equal(p.all('.upg-pop input')[0].checked, !was);
+	slow.go({});
+	await settle();
+	p.end();
+});
+
+both(test, 'the dialog for all switches follows what is online', async kind => {
+	const s = reply('settings');
+	const p = await open(kind, answers({ settings: s }), { path: 'settings' });
+	await p.press('More for all switches');
+	await p.press('Forget all...');
+	assert.match(p.text(p.one('dialog')), /Offline, skipped/);
+	p.answers.settings = JSON.parse(JSON.stringify(s));
+	p.answers.settings.saved.list.forEach(x => { if (x.state === 'offline') x.state = 'online'; });
+	await p.refresh();
+	assert.ok(!/Offline, skipped/.test(p.text(p.one('dialog'))));
 	p.end();
 });

@@ -134,12 +134,16 @@ function vlanField(A, v, p, lock) {
 }
 
 function portSwitches(A, p, lock) {
-	var off = { disabled: lock.all || A.down };
-	return [
-		checkbox('Port on', null, p.enabled, { disabled: off.disabled || A.busy['on ' + p.port], save: function (x) { A.stage('on ' + p.port, { port: p.port, enabled: x }); } }),
-		checkbox('Isolate', 'Blocks traffic to other isolated ports', p.isolated,
-			{ disabled: off.disabled || A.busy['iso ' + p.port], save: function (x) { A.stage('iso ' + p.port, { port: p.port, isolated: x }); } })
-	];
+	var one = function (key, field, text, note) {
+		key += ' ' + p.port;
+		return checkbox(text, note, key in A.draft ? A.draft[key] : p[field], { disabled: lock.all || A.down || A.busy[key], save: function (x) {
+			A.draft[key] = x;
+			var edit = { port: p.port };
+			edit[field] = x;
+			A.stage(key, edit);
+		} });
+	};
+	return [one('on', 'enabled', 'Port on', null), one('iso', 'isolated', 'Isolate', 'Blocks traffic to other isolated ports')];
 }
 
 function portCautions(v, port) {

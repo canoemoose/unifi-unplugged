@@ -68,12 +68,12 @@ function drawUpdate(A, d) {
 }
 
 function drawUpdateAll(A, d) {
-	var due = d.list.filter(function (s) { return s.update; }), on = due.filter(function (s) { return s.state === 'online'; });
+	var due = savedList(A, d).filter(function (s) { return s.update; }), on = due.filter(function (s) { return s.state === 'online'; });
 	var now = on.filter(function (s) { return s.update_ready; });
 	var names = function (list) { return list.map(function (s) { return s.name; }).join(', '); };
 	var off = due.filter(function (s) { return s.state !== 'online'; }), missing = on.filter(function (s) { return !s.update_ready; });
 	if (!now.length)
-		return getFirst(A, missing);
+		return getFirst(A, missing.length ? missing : d.list.filter(function (s) { return s.update; }));
 	return {
 		title: 'Update firmware on all switches?', yes: 'Update all', danger: true,
 		body: [h('p', null, 'Updates ' + plural(now.length, 'switch', 'switches') + ', one at a time, furthest from router first. Stops if one fails.'),
@@ -101,7 +101,7 @@ function uploadFirmware(A, m, file) {
 	var win = A.root.ownerDocument.defaultView, reader = new win.FileReader();
 	var end = function (kind, text) {
 		delete A.busy.upload;
-		A.set({ fwNote: { kind: kind, text: text } });
+		A.set(A.page.name === 'settings' ? { fwNote: { kind: kind, text: text } } : { notice: { kind: kind, text: text } });
 		A.refresh();
 	};
 	A.busy.upload = '0%';
@@ -110,6 +110,8 @@ function uploadFirmware(A, m, file) {
 	reader.onload = function () {
 		var bytes = new win.Uint8Array(reader.result);
 		var send = function (at) {
+			if (!A.root.isConnected)
+				return; // the page was left
 			var to = Math.min(at + PART, bytes.length), last = to === bytes.length;
 			return A.ask('firmware_upload', { model: m.model, offset: at, data: base64url(win, bytes.subarray(at, to)), last: last }).then(function (r) {
 				if (r.error)

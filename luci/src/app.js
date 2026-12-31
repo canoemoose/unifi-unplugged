@@ -2,7 +2,7 @@
 //
 // host is the wrapper, the only part that knows which firmware's interface the
 // page is in: kind ('gl' or 'luci'), call(method, args), path(), go(path),
-// onPath(callback) and vlanLink (the address of the VLAN page).
+// replace(path) (the same, but Back does not return to where it was), onPath(callback) and vlanLink (the address of the VLAN page).
 
 var POLL = 3000, POLL_BUSY = 1000, PHONE = 640;
 
@@ -37,7 +37,7 @@ function mount(box, host) {
 
 	// ---- drawing ----
 
-	var drawing = false, again = false;
+	var drawing = false, again = false, opener = null, wasOpen = false;
 	A.draw = function () {
 		// Taking away a field with the focus runs its blur handler, which
 		// draws too. That one waits its turn.
@@ -46,11 +46,21 @@ function mount(box, host) {
 			return;
 		}
 		drawing = true;
-		do {
-			again = false;
-			patch(root, ended ? [] : drawPage(A));
-		} while (again);
-		drawing = false;
+		// Whoever closes a dialog or a menu goes on from where they opened it.
+		var open = !!(A.dialog || A.menu);
+		if (open && !wasOpen)
+			opener = doc.activeElement;
+		try {
+			do {
+				again = false;
+				patch(root, ended ? [] : drawPage(A));
+			} while (again);
+		} finally {
+			drawing = false;
+		}
+		if (!open && wasOpen && opener && opener.isConnected && doc.activeElement === doc.body)
+			opener.focus();
+		wasOpen = open;
 	};
 	A.set = function (what) {
 		Object.assign(A, what);
@@ -71,7 +81,7 @@ function mount(box, host) {
 	function ask(method, args) {
 		return Promise.resolve().then(function () { return host.call(method, args); }).then(function (r) {
 			return tidy(method, r);
-		}, function () {
+		}).catch(function () {
 			return tidy(method, null);
 		});
 	}
@@ -85,9 +95,13 @@ function mount(box, host) {
 			// Something else has begun since, so this may be out of date.
 			if (ended || mine !== turn)
 				return;
+			timer = win.setTimeout(tick, POLL);
 			take(names, replies);
+			if (soon()) {
+				win.clearTimeout(timer);
+				timer = win.setTimeout(tick, POLL_BUSY);
+			}
 			A.draw();
-			timer = win.setTimeout(tick, soon() ? POLL_BUSY : POLL);
 		});
 	};
 
@@ -123,7 +137,7 @@ function mount(box, host) {
 			if (first)
 				win.setTimeout(function () {
 					if (!ended && A.page.name === 'snapshots' && !A.page.mac)
-						host.go('snapshots/' + first.mac);
+						host.replace('snapshots/' + first.mac);
 				}, 0);
 		}
 	}
@@ -188,7 +202,9 @@ function mount(box, host) {
 	// Apply cannot overtake the edit made just before it.
 	A.act = function (key, method, args, o) {
 		o = o || {};
-		A.busy[key] = true;
+		// Another page has its own busy, draft and page. Of two with the same key,
+		// the last one says when it is over.
+		var page = A.page, busy = A.busy, draft = A.draft, me = busy[key] = {};
 		A.notice = A.fwNote = null;
 		A.draw();
 		var done = queue.then(function () {
@@ -198,7 +214,7 @@ function mount(box, host) {
 			return ask(method, args).then(function (r) {
 				if (ended)
 					return;
-				if (r.confirm && !args.confirm)
+				if (r.confirm && !args.confirm && page === A.page)
 					A.dialog = { kind: 'confirm', text: r.error, go: function () {
 						A.act(key, method, Object.assign({}, args, { confirm: true }), o);
 					} };
@@ -206,17 +222,19 @@ function mount(box, host) {
 					A.notice = { kind: 'bad', text: sentence(r.error) };
 				else if (method === 'firmware_check' || method === 'firmware_get')
 					fwBusy = true; // it may have ended before the next reply
-				else if (o.done)
+				else if (o.done && page === A.page)
 					o.done();
 				return A.refresh();
 			});
-		}).then(function () {
-			delete A.busy[key];
-			delete A.draft[key];
+		}).finally(function () {
+			if (busy[key] === me) {
+				delete busy[key];
+				delete draft[key];
+			}
 			if (!ended)
 				A.draw();
 		});
-		queue = done;
+		queue = done.catch(function () {});
 		return done;
 	};
 
@@ -234,7 +252,7 @@ function mount(box, host) {
 		if (to.name === A.page.name && to.mac === A.page.mac)
 			return;
 		Object.assign(A, { page: to, data: null, error: '', notice: A.keep || null, keep: null, fwNote: null, dialog: null, menu: '', row: 0, edit: '',
-			list: {}, showChanges: false, mirror: null });
+			list: {}, showChanges: false, mirror: null, busy: A.busy.upload ? { upload: A.busy.upload } : {}, draft: {} });
 		fwBusy = false;
 		A.draw();
 		if (root.scrollIntoView && root.getBoundingClientRect().top < 0)
@@ -317,7 +335,8 @@ function drawPage(A) {
 	var clock = clockBanner(A.clock(), A.now());
 	return [
 		A.down && note('bad', [h('b', null, 'Controller not responding, retrying.'),
-			d ? ' Data ' + duration(A.age()) + ' old.' : '']),
+			// Hidden, or a screen reader reads it all out at each change.
+			d ? h('span', { 'aria-hidden': 'true' }, ' Data ' + duration(A.age()) + ' old.') : '']),
 		version && version !== VERSION && note('info', A.matched ? 'Package updated. Reload page.' :
 			'Version mismatch: page ' + VERSION + ', controller ' + version + '. Reload, or reinstall both packages.',
 			button('Reload', function () { A.root.ownerDocument.defaultView.location.reload(); })),
@@ -408,9 +427,14 @@ function drawDialog(A) {
 
 var OPEN = 'Any UniFi controller on network can then adopt it.';
 
+// savedList is every switch as it is now, not as when the dialog opened.
+function savedList(A, d) {
+	return A.data && A.data.settings ? A.data.settings.saved.list : d.list;
+}
+
 function allDialog(A, d, method, title, yes, text) {
-	var online = d.list.filter(function (s) { return s.state === 'online'; }).length;
-	var offline = d.list.filter(function (s) { return s.state === 'offline'; }).map(function (s) { return s.name; });
+	var all = savedList(A, d), online = all.filter(function (s) { return s.state === 'online'; }).length;
+	var offline = all.filter(function (s) { return s.state === 'offline'; }).map(function (s) { return s.name; });
 	return {
 		title: title, yes: yes, danger: true,
 		body: [online > 0 && h('p', null, 'Factory resets ' + plural(online, 'online switch', 'online switches') + '. Drops all ports for about 30 s.'),

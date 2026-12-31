@@ -1,6 +1,11 @@
 	// The page inside GL's own interface. GL runs this file with eval, so it is
 	// one expression, and its value is a Vue component.
 	var stop = null, path = '', changed = null;
+	function go(p) {
+		path = p;
+		if (changed)
+			changed();
+	}
 	var host = {
 		kind: 'gl',
 		vlanLink: '#/vlan',
@@ -12,11 +17,8 @@
 		},
 		// GL's menu owns the address, so the page within is only kept here.
 		path: function () { return path; },
-		go: function (p) {
-			path = p;
-			if (changed)
-				changed();
-		},
+		go: go,
+		replace: go,
 		onPath: function (f) {
 			changed = f;
 			return function () { changed = null; };

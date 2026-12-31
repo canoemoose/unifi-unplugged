@@ -6,8 +6,10 @@
 
 // h describes an element. attrs can hold key (which one it is, in a list),
 // onclick and the like, and onmount, which runs once when it is on the page.
+var OURS = {}; // on what h made, so that nothing in a reply can pass for it
+
 function h(tag, attrs) {
-	return { tag: tag, attrs: attrs || {}, kids: Array.prototype.slice.call(arguments, 2) };
+	return { ours: OURS, tag: tag, attrs: attrs || {}, kids: Array.prototype.slice.call(arguments, 2) };
 }
 
 // flatten gives each child a key: its own, or its place. A child that is left
@@ -20,7 +22,7 @@ function flatten(kids, prefix, out) {
 			flatten(k, prefix + i + '/', out);
 			return;
 		}
-		var v = typeof k === 'object' ? k : { text: String(k) };
+		var v = k.ours === OURS ? k : { text: String(k) };
 		out.push({ v: v, key: prefix + (v.attrs && v.attrs.key !== undefined ? 'k' + v.attrs.key : i) });
 	});
 	return out;
@@ -35,7 +37,11 @@ function patch(el, kids) {
 function patchKids(el, kids, later) {
 	var want = flatten(kids, '', []), old = {};
 	Array.from(el.childNodes).forEach(function (n) {
-		if (n._key !== undefined)
+		if (n._key === undefined)
+			return;
+		if (old[n._key])
+			n.remove();
+		else
 			old[n._key] = n;
 	});
 	var nodes = want.map(function (w) {
@@ -105,6 +111,9 @@ function setAttr(el, k, x) {
 			el.value = x;
 		return;
 	}
+	// Nor is the field taken from under them: some browsers drop the text then.
+	if (k === 'disabled' && x && el === el.ownerDocument.activeElement && el.type === 'text')
+		return;
 	if (k === 'checked') {
 		if (el.checked !== !!x)
 			el.checked = !!x;

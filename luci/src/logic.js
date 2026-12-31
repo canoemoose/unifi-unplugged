@@ -50,6 +50,7 @@ function tidy(method, r) {
 		r.networks = list(r.networks);
 		r.problems = list(r.problems);
 		r.switches = list(r.switches);
+		r.misplaced = list(r.misplaced);
 		r.switches.forEach(tidySwitch);
 	} else if (method === 'switch') {
 		tidySwitch(r.switch);
@@ -66,6 +67,8 @@ function tidy(method, r) {
 		r.models = list(r.models);
 		r.models.forEach(function (m) { m.releases = list(m.releases); });
 	} else if (method === 'settings') {
+		r.saved = r.saved || {};
+		r.saved.list = list(r.saved.list);
 		r.vlans.networks = list(r.vlans.networks);
 		r.vlans.problems = list(r.vlans.problems);
 	}

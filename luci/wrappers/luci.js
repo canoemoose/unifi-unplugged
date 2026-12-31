@@ -21,8 +21,15 @@ var host = {
 		return calls[method].apply(null, METHODS[method].map(function (k) { return args[k]; }));
 	},
 	// The part after the # says which page, so Back and reload work.
-	path: function () { return decodeURIComponent(window.location.hash.slice(1)); },
+	path: function () {
+		try {
+			return decodeURIComponent(window.location.hash.slice(1));
+		} catch (e) {
+			return '';
+		}
+	},
 	go: function (path) { window.location.hash = path; },
+	replace: function (path) { window.location.replace('#' + path); },
 	onPath: function (f) {
 		window.addEventListener('hashchange', f);
 		return function () { window.removeEventListener('hashchange', f); };
