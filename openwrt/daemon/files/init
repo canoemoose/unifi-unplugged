@@ -12,7 +12,7 @@ WATCHDOG=/usr/lib/@NAME@/watchdog.sh
 HOSTS_DIR=/tmp/hosts
 HOSTS=$HOSTS_DIR/@NAME@
 PROC=/proc
-GL=/usr/lib/oui-httpd
+GL=/etc/glversion
 
 HOSTS_LINE=
 
@@ -27,7 +27,7 @@ log() {
 port_taken() {
 	local pid
 
-	[ "$1" = 8080 ] && [ -d "$GL" ] && return 0
+	[ "$1" = 8080 ] && [ -e "$GL" ] && return 0
 
 	for pid in $(netstat -lntp 2>/dev/null | awk -v p=":$1" \
 		'substr($4, length($4) - length(p) + 1) == p { split($7, a, "/"); print a[1] }'); do

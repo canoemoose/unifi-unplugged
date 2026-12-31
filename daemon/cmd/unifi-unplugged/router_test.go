@@ -296,6 +296,11 @@ func TestService(t *testing.T) {
 				t.Errorf("stop: %s", log)
 			}
 		})
+		fresh("plain OpenWrt with our page for GL", func(t *testing.T, r *miniRouter) {
+			r.put("usr/lib/oui-httpd/rpc/"+app.Name, "", 0o644) // the .ipk brings it everywhere
+			m, _ := r.service("start")
+			want(t, m, "8080", "")
+		})
 		fresh("LuCI has 8080", func(t *testing.T, r *miniRouter) {
 			r.holds("0.0.0.0:8080", "50", "/usr/sbin/uhttpd")
 			m, _ := r.service("start")
@@ -311,7 +316,7 @@ func TestService(t *testing.T) {
 			want(t, m, "8089", gl)
 		})
 		fresh("GL firmware without LuCI yet", func(t *testing.T, r *miniRouter) {
-			r.put("usr/lib/oui-httpd/rpc/x", "", 0o644)
+			r.put("etc/glversion", "4.11.2\n", 0o644)
 			m, _ := r.service("start")
 			want(t, m, "8088", gl)
 			r.holds("0.0.0.0:8080", "50", "/usr/sbin/uhttpd") // someone opened it
