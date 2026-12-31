@@ -3,11 +3,11 @@
 # with the right modes, owner, scripts and dependencies, and the same program and
 # pages that were built.
 #
-# usage: check.sh <daemon package> <page package> <program> <pages> <the SDK's apk>
+# usage: check.sh <daemon package> <page package> <architecture> <program> <pages> <the SDK's apk>
 # (run by build.sh)
 set -eu
 
-daemon=$1 page=$2 program=$3 pages=$4 apk=$5
+daemon=$1 page=$2 arch=$3 program=$4 pages=$5 apk=$6
 . "$(dirname "$0")/name"
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
@@ -68,7 +68,7 @@ scripts() {
 }
 
 # The daemon.
-open "$daemon" "$NAME" mipsel_24kc mipsel_24kc
+open "$daemon" "$NAME" "$arch" "$arch"
 case "$daemon" in
 	*.ipk) conf=$d/control/conffiles ;;
 	*.apk)
