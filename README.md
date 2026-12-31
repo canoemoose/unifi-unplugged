@@ -50,27 +50,16 @@ The screenshots show example data.
 
 ### Routers
 
-| Router | Firmware | Status |
+| Your router | Package to download | Tested |
 |---|---|---|
-| GL.iNet Mango 2 (GL-MG1300) | GL.iNet 4.11 (OpenWrt 22.03) | **Tested** on the router, with a real switch |
-| Beryl AX (GL-MT3000), Flint 2 (GL-MT6000), Spitz AX (GL-X3000) | GL.iNet 4.11 (OpenWrt 21.02) | Not yet tested on these routers. Their package is tested on OpenWrt 21.02 in a VM |
-| Any with an architecture below | OpenWrt 22.03 to 25.12 | See below |
+| GL.iNet Mango 2 | `mipsel_24kc.ipk` | On the router, with a real switch |
+| GL.iNet Beryl AX, Flint 2, Spitz AX | `aarch64_cortex-a53.ipk` | In a virtual machine only |
+| Any other with OpenWrt 22.03 to 24.10 | `.ipk` for its architecture | In a virtual machine only |
+| Any other with OpenWrt 25.12 | `.apk` for its architecture | In a virtual machine only |
 
-Where the packages for each architecture have been tested:
+To find the architecture of a router, run `. /etc/openwrt_release; echo $DISTRIB_ARCH`. There are packages for `mipsel_24kc`, `mips_24kc`, `aarch64_cortex-a53`, `arm_cortex-a7_neon-vfpv4` and `x86_64`. Others need [a build of their own](#build-the-packages).
 
-| Architecture | For example | `.ipk`: GL.iNet, OpenWrt 22.03 to 24.10 | `.apk`: OpenWrt 25.12 |
-|---|---|---|---|
-| `mipsel_24kc` | MediaTek MT7621, MT7628 | **Router**: Mango 2 | VM |
-| `aarch64_cortex-a53` | MediaTek Filogic (MT7981, MT7986) | VM: 21.02, 22.03 | VM |
-| `mips_24kc` | Qualcomm Atheros AR and QCA9500 series | VM: 24.10 | VM |
-| `arm_cortex-a7_neon-vfpv4` | Qualcomm IPQ40xx | VM: 24.10 | VM |
-| `x86_64` | PCs and virtual machines | VM: 22.03, 23.05, 24.10 | VM |
-
-**Router** is a real router with a real switch. **VM** is a virtual machine with simulated switches: install, adoption, a port change, a switch firmware update, a restart and removal.
-
-To see the architecture of a router: `. /etc/openwrt_release; echo $DISTRIB_ARCH`. Others need [a build of their own](#build-the-packages).
-
-The packages need about 10 MB of flash, so routers with 16 MB or less are out. The daemon uses up to about 15 MB of RAM.
+The [test results](docs/findings/M9-more-routers.md) list each version and architecture tried. The packages need about 10 MB of flash, so routers with 16 MB or less are out. The daemon uses up to about 15 MB of RAM.
 
 ## Limitations
 

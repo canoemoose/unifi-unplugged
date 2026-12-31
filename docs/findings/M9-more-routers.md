@@ -45,7 +45,7 @@ All with 0.5.0-59, from a fresh disk each:
 | 21.02.7 | `aarch64_cortex-a53`, made to look like a fresh GL router | |
 | 22.03.4 | `aarch64_cortex-a53`, `x86_64` | |
 | 23.05.6 | `x86_64` | |
-| 24.10.8 | `x86_64`, `mips_24kc`, `arm_cortex-a7_neon-vfpv4` | |
+| 24.10.8 | `x86_64`, `mipsel_24kc`, `mips_24kc`, `arm_cortex-a7_neon-vfpv4` | |
 | 25.12.7 | | all five |
 
 Each one: install without internet, adopt two simulated switches, turn a port off, upload firmware and update a switch, kill the daemon, restart the router, remove the packages. All worked, with no errors in the log. After the daemon was killed, both switches were online again in 4 to 9 s.
@@ -54,7 +54,7 @@ OpenWrt's images are for `arm_cortex-a15_neon-vfpv4` (32-bit ARM) and `aarch64_g
 
 The iptables redirect on 21.02: it survives a firewall reload, is put back within 5 s after all rules are cleared, goes when the daemon freezes, so that LuCI answers, and leaves nothing after a stop or removal (0.5.0-58, `x86_64`).
 
-Peak memory with a firmware upload and update: 13240 to 15204 kB, so just under the limit of 15 MB (spec 3).
+Peak memory with a firmware upload and update: 13240 to 15488 kB. The limit is 15 MB, or 15360 kB (spec 3): one of the 13 runs, `mipsel_24kc` on 24.10, went 128 kB over it.
 
 ## Not known
 
