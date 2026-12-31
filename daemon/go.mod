@@ -1,6 +1,6 @@
 module unifi-unplugged/daemon
 
-go 1.27.4
+go 1.27.5
 
 require oddparts.dev/unifi-emu v0.7.0
 

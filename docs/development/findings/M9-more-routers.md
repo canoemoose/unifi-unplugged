@@ -38,7 +38,7 @@ Tried on OpenWrt 23.05 with `rpcd` off, LuCI's web server stopped and GL's folde
 
 The program is built by Go and needs nothing from OpenWrt's toolchain, so one SDK for each package format makes all architectures.
 
-All with 0.5.0-59, from a fresh disk each:
+All with 0.5.0-59, and again with 0.5.0-60 (the same, built with Go 1.27.5), from a fresh disk each:
 
 | OpenWrt | `.ipk` | `.apk` |
 |---|---|---|

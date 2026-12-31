@@ -3,9 +3,10 @@
 ## Before each release
 
 1. Set the version in `openwrt/name`, and write it up in `CHANGELOG.md`, with "(not released yet)" after the version.
-2. Run all tests: `go test ./...` in `daemon/`, `npm test` in `luci/`.
-3. Run `openwrt/build.sh`. It builds and checks every package.
-4. Install each package set and go through the list below. A set that was not tried is marked so in the README.
+2. Check for a newer Go (`go` line in `daemon/go.mod`), `unifi-emu` and GitHub Actions steps. The release stops if Go or a package has a known security hole.
+3. Run all tests: `go test ./...` in `daemon/`, `npm test` in `luci/`.
+4. Run `openwrt/build.sh`. It builds and checks every package.
+5. Install each package set and go through the list below. A set that was not tried is marked so in the README.
 
    | Packages | Where |
    |---|---|
@@ -14,10 +15,10 @@
    | `.apk` | Virtual machine with 25.12 |
    | Each architecture | Once, in a virtual machine or on a router |
 
-5. Bring the README's compatibility tables up to date.
-6. In `CHANGELOG.md`, put the date in place of "not released yet". Commit and push.
-7. Tag that commit with `v` and the version, such as `v0.5.0`, and push the tag. GitHub then runs all tests, builds the packages and makes a **draft** release with everything attached (`.github/workflows/release.yml`). It stops if the tag, `openwrt/name` and the changelog do not agree.
-8. Install the packages from the draft on the Mango 2, as they are the ones people will get. Then publish the draft on GitHub.
+6. Bring the README's compatibility tables up to date.
+7. In `CHANGELOG.md`, put the date in place of "not released yet". Commit and push.
+8. Tag that commit with `v` and the version, such as `v0.5.0`, and push the tag. GitHub then runs all tests, builds the packages and makes a **draft** release with everything attached (`.github/workflows/release.yml`). It stops if the tag, `openwrt/name` and the changelog do not agree.
+9. Install the packages from the draft on the Mango 2, as they are the ones people will get. Then publish the draft on GitHub.
 
 To try the tests and the build on GitHub without a release: **Actions › Release › Run workflow**.
 

@@ -52,6 +52,14 @@ jobs:
       - name: Test controller
         working-directory: daemon
         run: go vet ./... && go test ./...
+      # Known security holes in Go itself and in the packages we use, looked for in the
+      # finished program.
+      - name: Check for known vulnerabilities
+        working-directory: daemon
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/daemon" ./cmd/unifi-unplugged
+          "$(go env GOPATH)/bin/govulncheck" -mode=binary "$RUNNER_TEMP/daemon"
       - name: Test web pages
         working-directory: luci
         run: npm ci && npm test

@@ -148,7 +148,7 @@ Tests run on Debian or Ubuntu and need no hardware. Fetch the OpenWrt tools they
 test/tools/get-tools.sh
 ```
 
-Controller, with Go 1.27.4 or later:
+Controller, with Go 1.27.5 or later:
 
 ```sh
 cd daemon && go test ./...
