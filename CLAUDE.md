@@ -54,7 +54,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 ## Things that must not happen
 
 - **No Ubiquiti firmware, logos, icons or product photos** in the repo, releases or packages.
-- **No code, tests or fixtures copied from dragoman.** It's GPL-3.0 and this project is MIT. Its protocol document may be used for facts only. MIT sources (unifi-emu, Flex Direct, disunified) may be used with their notice added to `THIRD_PARTY_NOTICES.md`.
+- **No code, tests or fixtures copied from dragoman.** It's GPL-3.0 and this project is MIT. Its protocol document may be used for facts only. The same goes for OpenInform (AGPL-3.0) and unifi-openwrt (GPL-2.0). MIT sources (unifi-emu, Flex Direct, disunified) may be used with their notice added to `THIRD_PARTY_NOTICES.md`.
 - **No unscrubbed captures in git.** Before anything goes into `test/golden/`: replace MAC addresses and serials with documentation values, replace IP addresses with ones from 192.0.2.0/24, and remove any key other than the public default key.
 - **Never log or print an adopted switch's key.** The default key (`ba86f2bbe107c7c57eb5f2690775c712`) is public and fine to show.
 - **Don't push config to a real switch that could cut it off** without Matt's say-so. There is no automatic rollback on this hardware (spec 5.3.4).

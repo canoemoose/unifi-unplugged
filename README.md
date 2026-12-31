@@ -196,6 +196,10 @@ The design also draws on facts published by these projects. No code was taken fr
 - [usw-flex-mini](https://github.com/finngineering/usw-flex-mini) by finngineering: hardware, and how the switch keeps its config
 - [RTLPlayground](https://github.com/andrebrait/RTLPlayground/pull/30), adoption work by andrebrait (MIT): details of the management config
 
+### Similar projects
+
+- [OpenInform](https://github.com/open-inform/openinform) (AGPL-3.0): a self-hosted controller for larger UniFi switches and access points
+
 ## Licence
 
 [MIT](LICENSE)
