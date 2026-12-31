@@ -32,7 +32,7 @@ func send(t *testing.T, f *Switch, version, system string) {
 	f.Receive(p)
 }
 
-// The behaviour in docs/findings/P2-flex-mini.md that the daemon relies on.
+// The behaviour in docs/development/findings/P2-flex-mini.md that the daemon relies on.
 func TestBehavesAsMeasured(t *testing.T) {
 	f := New(t, "00:00:5e:00:53:10")
 	send(t, f, "v1", "switch.port.2.pvid=1\nswitch.port.3.status=disabled\nswitch.port.4.opmode=mirror\nswitch.port.4.mirror_port=5\n"+

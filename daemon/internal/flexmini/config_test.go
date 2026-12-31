@@ -10,7 +10,7 @@ import (
 	"unifi-unplugged/daemon/internal/flexminitest"
 )
 
-// Every row of the table in docs/m3-scope.md, for port 2, switched on and then
+// Every row of the table in docs/development/m3-scope.md, for port 2, switched on and then
 // back to normal.
 func TestPortLines(t *testing.T) {
 	type edit = func(*desired.Config)

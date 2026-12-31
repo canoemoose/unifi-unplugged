@@ -4,7 +4,7 @@
 
 **Objective:** the daemon holds a wanted config for each switch, sends it, and knows whether the switch took it. Covers VLANs, port names, port on/off, isolation, mirroring, the LED and Locate, with snapshots. Driven from the command line for now.
 
-**Read first:** spec 5.3.2 to 5.3.4, 5.4, 5.6, 5.7, 6.3 and 6.7, and `docs/findings/P2-flex-mini.md`.
+**Read first:** spec 5.3.2 to 5.3.4, 5.4, 5.6, 5.7, 6.3 and 6.7, and `docs/development/findings/P2-flex-mini.md`.
 
 ## Not in M3
 
@@ -84,7 +84,7 @@ Locate stops by itself after 2 minutes, by the monotonic clock. If the switch go
 | `daemon/internal/controller/` | Apply, the hash check, management port, reading ports from informs |
 | `daemon/internal/control/`, `daemon/cmd/unifi-unplugged/` | The commands |
 | `daemon/internal/flexminitest/` | A fake that behaves as measured in P2 |
-| `docs/SPEC.md` | Step 1 |
+| `docs/development/SPEC.md` | Step 1 |
 
 ## Steps
 
@@ -114,11 +114,11 @@ Locate stops by itself after 2 minutes, by the monotonic clock. If the switch go
 
 ## Bench check (step 9)
 
-Results: `docs/findings/M3-port-config.md`.
+Results: `docs/development/findings/M3-port-config.md`.
 
-Same bench as P2, with the WAN cable rules in `docs/p2-scope.md`. No factory reset needed.
+Same bench as P2, with the WAN cable rules in `docs/development/p2-scope.md`. No factory reset needed.
 
-Copy the new build over and start it as in `docs/p2-scope.md`. It sends the switch one new config version at its first check-in, because the old `devices.json` has no hash. That is expected, and changes no settings.
+Copy the new build over and start it as in `docs/development/p2-scope.md`. It sends the switch one new config version at its first check-in, because the old `devices.json` has no hash. That is expected, and changes no settings.
 
 - [x] **Port name,** first alone, then with spaces and an accented letter. Only the config version can confirm it: the P2 informs were not checked for a name field. At the time `config apply` only took plain ASCII, so send the accented one with `cli bench config <mac> "switch.port.2.name=Café"`. The mirror port with a `pvid` line needs `bench config` too.
 - [x] A full five-port config in one go, then `vlanprobe` on one access port and one trunk.

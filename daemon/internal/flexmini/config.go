@@ -76,7 +76,7 @@ func (Driver) SystemConfig(ntpServer string, want *desired.Config, mgmt int) str
 }
 
 // PortLines builds the lines for port n, in the forms seen working in P2
-// (docs/findings/P2-flex-mini.md). The normal state of a setting is no line.
+// (docs/development/findings/P2-flex-mini.md). The normal state of a setting is no line.
 //
 // Port mgmt leads to the router. It only ever gets a name and
 // opmode=switch, whatever the config says: even pvid=1 would cut every other

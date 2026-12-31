@@ -25,7 +25,7 @@
 - [x] Path B fallback and the fake port-22 switch
 - [x] End-to-end tests against unifi-emu's `USMINI`
 - [x] Cross-compile and record the size: 8,257,727 bytes, against a 10 MB budget
-- [x] One real adoption on the Mango 2: see `docs/findings/M2-real-adoption.md`
+- [x] One real adoption on the Mango 2: see `docs/development/findings/M2-real-adoption.md`
 
 ## Open questions
 

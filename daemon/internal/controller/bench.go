@@ -11,7 +11,7 @@ import (
 	"unicode"
 )
 
-// Everything in this file is for bench tests on a real switch (docs/p2-scope.md).
+// Everything in this file is for bench tests on a real switch (docs/development/p2-scope.md).
 // The control socket only offers it when the daemon is started with -bench.
 //
 // None of it is saved. After a restart the daemon no longer recognises the

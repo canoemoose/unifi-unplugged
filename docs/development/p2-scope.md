@@ -153,7 +153,7 @@ Matt decided on 28 Dec 2026 to leave the firmware tests until the firmware featu
 
 - [ ] Factory-reset or keep adopted: Matt's choice. Back up the key if kept.
 - [ ] Scrubbed copies of an adopted inform, and one with ports configured, in `test/golden/`. Check them for keys first.
-- [ ] Write `docs/findings/P2-flex-mini.md`, make dated spec edits (6.2.1, 6.3, 6.4, 6.7, 16), and flag anything that needs a design choice.
+- [ ] Write `docs/development/findings/P2-flex-mini.md`, make dated spec edits (6.2.1, 6.3, 6.4, 6.7, 16), and flag anything that needs a design choice.
 
 ## Good stopping points
 

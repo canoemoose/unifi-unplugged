@@ -4,7 +4,7 @@
 
 **Objective:** everything the command line does today can be done from the router's own web pages, on a laptop or a phone, by someone who has not read the manual. **On GL firmware that means GL's pages; on plain OpenWrt it means LuCI** (Matt, 29 Dec 2026). Nobody on GL should need Advanced Settings. Ports are given VLANs by name, and the names and numbers come from OpenWrt.
 
-**Read first:** spec 5.3 (all of it), 5.4.1, 5.5, 5.8, 6.4.2 and 6.6, `docs/mockups/`, and the findings for P2, M3 and M4. Where the mockups and the spec differ, the spec wins.
+**Read first:** spec 5.3 (all of it), 5.4.1, 5.5, 5.8, 6.4.2 and 6.6, `docs/development/mockups/`, and the findings for P2, M3 and M4. Where the mockups and the spec differ, the spec wins.
 
 M5 has two halves. The daemon half (steps 2 to 5) works and is tested without any page, so the end of step 5 is a good place to commit and `/clear`.
 
@@ -127,7 +127,7 @@ The daemon package goes to 0.5.0. `cli config apply` and `cli snapshot restore` 
 
 ## Steps
 
-- [x] 1. **On the router, with Matt.** Make two VLANs in GL's VLAN page and record what it writes. Check that the one LAN port can carry both, tagged. Remove them, do the same in LuCI, then change something unrelated in the GL pages and see whether they survive. Add a one-line test page to GL's menu that shows the daemon's status, then remove it. Try Reboot with the bench command. Save the scrubbed network files as test data, and write `docs/findings/M5-vlans-and-page.md`.
+- [x] 1. **On the router, with Matt.** Make two VLANs in GL's VLAN page and record what it writes. Check that the one LAN port can carry both, tagged. Remove them, do the same in LuCI, then change something unrelated in the GL pages and see whether they survive. Add a one-line test page to GL's menu that shows the daemon's status, then remove it. Try Reboot with the bench command. Save the scrubbed network files as test data, and write `docs/development/findings/M5-vlans-and-page.md`.
 - [x] 2. Correct the spec, and the web page rules in `CLAUDE.md`, which only allowed LuCI and no Lua: 5.3, 5.3.1, 5.3.2, 5.4, 5.5.1, 5.6, 5.8, 6.6, 8 and 9, for the above and for the cuts.
 - [x] 3. VLAN reader and checks.
 - [x] 4. Status, connected devices, clock.

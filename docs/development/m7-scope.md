@@ -31,7 +31,7 @@
 - [x] 1. Daemon: images, then upgrades, with tests.
 - [x] 2. Command line and page.
 - [x] 3. Packages, documentation, spec.
-- [x] 4. On the Mango with simulated switches and real images. Done 30 Dec 2026, in 0.5.0-40: `docs/findings/M7-firmware.md`.
+- [x] 4. On the Mango with simulated switches and real images. Done 30 Dec 2026, in 0.5.0-40: `docs/development/findings/M7-firmware.md`.
 - [x] 5. **With Matt:** the real Flex Mini. The version it has, then 2.1.3 and back: all worked, 30 Dec 2026.
 
 ## Not known until step 5

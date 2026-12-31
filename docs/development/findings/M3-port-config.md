@@ -1,6 +1,6 @@
 # M3: port config on the real switch
 
-Done except the one-hour memory reading. The plan is step 9 of `docs/m3-scope.md`.
+Done except the one-hour memory reading. The plan is step 9 of `docs/development/m3-scope.md`.
 
 ## Setup
 

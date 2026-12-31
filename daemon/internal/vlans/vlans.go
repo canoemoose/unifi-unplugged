@@ -430,7 +430,7 @@ func table(all []entry) Table {
 	})
 
 	// With bridge-vlan in place nothing else on the port comes up, as seen on
-	// the router (docs/findings/M5-vlans-and-page.md).
+	// the router (docs/development/findings/M5-vlans-and-page.md).
 	var layouts []Layout
 	for _, e := range all {
 		if e.layout != Plain && !slices.Contains(layouts, e.layout) {

@@ -84,7 +84,7 @@ func text(l []Line) string {
 	return strings.Join(out, "\n")
 }
 
-// ---- the checks table in docs/m5-scope.md ----
+// ---- the checks table in docs/development/m5-scope.md ----
 
 func TestVLANChecks(t *testing.T) {
 	v := routerHas(20, 30)

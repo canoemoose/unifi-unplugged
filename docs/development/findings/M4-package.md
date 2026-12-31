@@ -1,6 +1,6 @@
 # M4: the package on the router
 
-Done. The plan was step 7 of `docs/m4-scope.md`.
+Done. The plan was step 7 of `docs/development/m4-scope.md`.
 
 ## Setup
 

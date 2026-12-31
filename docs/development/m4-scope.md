@@ -4,7 +4,7 @@
 
 **Objective:** install one package on the Mango 2 and the daemon starts at boot, keeps its settings, and leaves LuCI and the GL pages working. No web page yet. The same source also builds a package for stock OpenWrt 25.12.
 
-**Read first:** spec 5.1, 5.2, 5.4, 5.6, 6.2.1, 7, 8 and 9, `docs/findings/P0-mango2.md` and `docs/findings/M3-port-config.md`.
+**Read first:** spec 5.1, 5.2, 5.4, 5.6, 6.2.1, 7, 8 and 9, `docs/development/findings/P0-mango2.md` and `docs/development/findings/M3-port-config.md`.
 
 ## Not in M4
 

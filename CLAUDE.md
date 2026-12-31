@@ -10,15 +10,17 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 
 | Path | What |
 |---|---|
-| `docs/releasing.md` | What to do before a release, and when Ubiquiti, OpenWrt or GL.iNet release something. |
-| `docs/*-scope.md` | One file per task: what was planned and what was done. |
-| `docs/SPEC.md` | The design. Source of truth for scope and behaviour. |
-| `docs/mockups/` | Screen images of the planned web pages, plus their source under `source/`. |
-| `docs/findings/` | What hardware checks actually showed. One file per check. |
+| `docs/` | Guides for users: quick start, command line, recovery. |
+| `docs/development/README.md` | How the parts fit together, and where to look. |
+| `docs/development/releasing.md` | What to do before a release, and when Ubiquiti, OpenWrt or GL.iNet release something. |
+| `docs/development/*-scope.md` | One file per task: what was planned and what was done. |
+| `docs/development/SPEC.md` | The design. Source of truth for scope and behaviour. |
+| `docs/development/mockups/` | Screen images of the planned web pages, plus their source under `source/`. |
+| `docs/development/findings/` | What hardware checks actually showed. One file per check. |
 | `daemon/` | Go module: the controller and four bench tools. |
 | `openwrt/` | The package, its scripts and `build.sh`. `openwrt/name` holds the names and version. |
 | `luci/` | The web pages. `src/` is shared, `wrappers/` holds the part for GL's interface and the part for LuCI, `build.sh` joins them. |
-| `docs/findings/M8-openwrt-25.12.md` | How OpenWrt 25.12 was tested in a VM. |
+| `docs/development/findings/M8-openwrt-25.12.md` | How OpenWrt 25.12 was tested in a VM. |
 | `test/golden/` | Scrubbed real packets used as test fixtures. |
 | `test/captures/raw/` | Unscrubbed captures. Git-ignored. Never commit. |
 
@@ -28,7 +30,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 - Two modes. **Autonomous:** work through without check-ins, then give one summary of changes, assumptions and flags. **Interactive:** small steps with feedback. If it's unclear which applies, ask one short question.
 - Batch questions. Don't drip-feed them.
 - UK English in docs, comments and UI text.
-- UI text is for network technicians: usual terms, no articles (a, an, the), no full stop after a single phrase. Say only what the control does not already show. `docs/wording-review.md` has the rules and the agreed wording.
+- UI text is for network technicians: usual terms, no articles (a, an, the), no full stop after a single phrase. Say only what the control does not already show. `docs/development/wording-review.md` has the rules and the agreed wording.
 
 ## Environment
 
@@ -74,7 +76,7 @@ Never connect a test switch to a network that has another UniFi controller: that
 
 ## When findings and the spec disagree
 
-The hardware wins. Write what was seen in `docs/findings/`, then make a small, dated edit to `docs/SPEC.md` so the two agree. If the finding changes scope or needs a design choice, stop and flag it; don't pick a workaround quietly.
+The hardware wins. Write what was seen in `docs/development/findings/`, then make a small, dated edit to `docs/development/SPEC.md` so the two agree. If the finding changes scope or needs a design choice, stop and flag it; don't pick a workaround quietly.
 
 ## Decided already (don't reopen)
 

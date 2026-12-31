@@ -59,7 +59,7 @@ The screenshots show example data.
 
 To find the architecture of a router, run `. /etc/openwrt_release; echo $DISTRIB_ARCH`. There are packages for `mipsel_24kc`, `mips_24kc`, `aarch64_cortex-a53`, `arm_cortex-a7_neon-vfpv4` and `x86_64`. Others need [a build of their own](#build-the-packages).
 
-The [test results](docs/findings/M9-more-routers.md) list each version and architecture tried. The packages need about 10 MB of flash, so routers with 16 MB or less are out. The daemon uses up to about 15 MB of RAM.
+The [test results](docs/development/findings/M9-more-routers.md) list each version and architecture tried. The packages need about 10 MB of flash, so routers with 16 MB or less are out. The daemon uses up to about 15 MB of RAM.
 
 ## Limitations
 
@@ -134,8 +134,10 @@ Changes in each version are in the [changelog](CHANGELOG.md).
 | `luci/` | Web interface, in plain JavaScript |
 | `openwrt/` | Package definitions and build script |
 | `test/` | Test fixtures, and a script to fetch test tools |
-| `docs/SPEC.md` | Design |
-| `docs/findings/` | Results of hardware tests |
+| `docs/` | User guides |
+| `docs/development/` | Design, test results and work notes |
+
+To find your way around the code, start with [how it fits together](docs/development/README.md).
 
 ### Run the tests
 

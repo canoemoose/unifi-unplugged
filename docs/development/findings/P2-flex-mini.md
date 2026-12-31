@@ -1,6 +1,6 @@
 # P2: what the real Flex Mini does with settings
 
-In progress. The plan is `docs/p2-scope.md`.
+In progress. The plan is `docs/development/p2-scope.md`.
 
 ## Setup
 

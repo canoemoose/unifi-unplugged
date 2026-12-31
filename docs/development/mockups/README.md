@@ -13,7 +13,7 @@ Screen images of the planned web pages. They show layout, wording and behaviour;
 
 ## Known differences from the spec
 
-- `docs/m5-scope.md` lists what M5 builds differently: the toggle stays, a trunk has no VLAN picker, and there is no auto-adopt list, pinned firmware or Ignore button.
+- `docs/development/m5-scope.md` lists what M5 builds differently: the toggle stays, a trunk has no VLAN picker, and there is no auto-adopt list, pinned firmware or Ignore button.
 - The pages are drawn inside LuCI. On GL firmware they are in GL's own interface (spec 5.3).
 - **The "Connected" column** depends on the switch reporting a MAC table (spec 6.6). Build it so the column is absent when the model doesn't report one.
 - The grey surround and file-name labels in the images are from the capture, not part of the design.

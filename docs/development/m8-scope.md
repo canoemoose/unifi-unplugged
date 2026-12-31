@@ -21,7 +21,7 @@ Asked for by Matt on 31 Dec 2026, to be done overnight without check-ins.
 - [x] 2. OpenWrt 25.12 x86-64 in QEMU: install, pages in LuCI, adoption, port config, firmware, update and removal, with simulated switches.
 - [x] 3. Review in five parts: controller; network and files; shell, packages and command line; pages; documents.
 - [x] 4. Each finding checked against the code before it is fixed, with a test where one makes sense.
-- [x] 5. `docs/findings/M8-openwrt-25.12.md`, README and spec.
+- [x] 5. `docs/development/findings/M8-openwrt-25.12.md`, README and spec.
 
 ## Open questions
 
@@ -29,7 +29,7 @@ Asked for by Matt on 31 Dec 2026, to be done overnight without check-ins.
 
 ## Review findings left as they are
 
-- The mockup pictures in `docs/mockups/` still show made-up MAC addresses that begin with a real Ubiquiti prefix. The text sources were changed.
+- The mockup pictures in `docs/development/mockups/` still show made-up MAC addresses that begin with a real Ubiquiti prefix. The text sources were changed.
 - A VLAN whose only router interface is disabled is not listed, though it is still on the wire. Its number can be typed by hand.
 - Each upgrade keeps offering its file until the switch checks in again. The review suggested stopping after 10 minutes, but a real switch's loader may still ask for it.
 - `Restore`, `Wanted` and `Snapshots` in the controller are only used by tests.

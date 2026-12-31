@@ -152,7 +152,7 @@ func newCipher(keyHex string) (cipher.Block, error) {
 }
 
 // Seal builds an uncompressed packet. The header version is 0, which is what
-// a real Flex Mini sends (docs/findings/P1-adoption-path.md).
+// a real Flex Mini sends (docs/development/findings/P1-adoption-path.md).
 func Seal(mac net.HardwareAddr, payload []byte, keyHex string, gcm bool) ([]byte, error) {
 	if len(mac) != 6 {
 		return nil, fmt.Errorf("bad MAC %q", mac)

@@ -1,4 +1,4 @@
-// Command vlanprobe is a bench tool for the tagged-VLAN tests (docs/p2-scope.md).
+// Command vlanprobe is a bench tool for the tagged-VLAN tests (docs/development/p2-scope.md).
 // It sends a counted burst of test frames out of one network port, listens on
 // another, or does both at once, and reports what arrived and with which tag.
 // It needs root and changes no settings.

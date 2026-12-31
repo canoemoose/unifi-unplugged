@@ -1,6 +1,6 @@
 # M5: VLANs on the router, and a page in GL's interface
 
-Step 1 is done. The plan is step 1 of `docs/m5-scope.md`.
+Step 1 is done. The plan is step 1 of `docs/development/m5-scope.md`.
 
 ## Setup
 

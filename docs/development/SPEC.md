@@ -51,7 +51,7 @@ A portable network kit has a GL.iNet Mango 2 as router and one or more USW-Flex-
 - Connected devices per port, named from the router's DHCP leases (section 6.6; only if the Flex Mini reports its MAC table).
 - Snapshot/restore of switch config, plus remote factory reset; the saved config goes back out once the switch is adopted again.
 - Web pages in the router's own interface: GL's on GL firmware, LuCI on plain OpenWrt (5.3, decided 29 Dec 2026).
-- Packages for GL.iNet firmware 4.x (`.ipk`) **and** stock OpenWrt 22.03 to 24.10 (the same `.ipk`) and 25.12+ (`.apk`). GL firmware: Mango 2, Beryl AX, Flint 2 and Spitz AX, not the Opal (Matt, 31 Dec 2026; `docs/findings/M9-more-routers.md`).
+- Packages for GL.iNet firmware 4.x (`.ipk`) **and** stock OpenWrt 22.03 to 24.10 (the same `.ipk`) and 25.12+ (`.apk`). GL firmware: Mango 2, Beryl AX, Flint 2 and Spitz AX, not the Opal (Matt, 31 Dec 2026; `docs/development/findings/M9-more-routers.md`).
 - **VLANs defined once, in OpenWrt.** The plugin reads the router's VLAN networks rather than keeping its own list (section 5.5).
 - **Switch firmware upgrades** from a copy kept on the router (section 6.4.1).
 
@@ -274,7 +274,7 @@ The daemon reads `/etc/config/network` itself, with `uci` and without uncommitte
 
 **Two layouts on one port do not work together:** with `bridge-vlan` in place, GL's `lan.10` never came up although GL reported success (M5 step 1, 29 Dec 2026). A mix is reported as a problem.
 
-**On GL firmware VLANs belong in GL's pages.** GL leaves a `bridge-vlan` layout alone but does not list it, and LuCI's Interfaces page there opens with an unrelated migration message. The page links to GL's VLAN page on GL, and to LuCI's Network pages elsewhere. Details: `docs/findings/M5-vlans-and-page.md`.
+**On GL firmware VLANs belong in GL's pages.** GL leaves a `bridge-vlan` layout alone but does not list it, and LuCI's Interfaces page there opens with an unrelated migration message. The page links to GL's VLAN page on GL, and to LuCI's Network pages elsewhere. Details: `docs/development/findings/M5-vlans-and-page.md`.
 
 #### 5.5.2 What the plugin derives
 - The port pickers in the UI list OpenWrt interfaces that carry a VLAN on the uplink device, shown as "show (VLAN 20, 10.20.0.0/24)".
@@ -308,7 +308,7 @@ Editing or deleting existing networks stays in LuCI's own Network pages.
 - `snapshots/<mac>/<seq>.json` (the MAC without colons): keep the last 10, plus up to 5 taken by hand. A snapshot is a copy of that switch's desired config plus the clock time, boot ID and uptime. Forgetting a switch deletes its key, config and snapshots.
 - `pkg/`: a copy of both installed package files (3.3 MB), for reinstalling offline after a GL firmware upgrade (section 8).
 - No `audit.log` (dropped 29 Dec 2026): the system log and the snapshots cover it.
-- Add `/etc/unifi-unplugged/` and `/etc/config/unplugged` to sysupgrade keep (`/lib/upgrade/keep.d/unifi-unplugged`) so keys survive firmware upgrades. The list also names itself, or a second upgrade without a reinstall in between loses the keys (seen on 31 Dec 2026, `docs/findings/M8-openwrt-25.12.md`). Without the keys, every switch needs a factory reset.
+- Add `/etc/unifi-unplugged/` and `/etc/config/unplugged` to sysupgrade keep (`/lib/upgrade/keep.d/unifi-unplugged`) so keys survive firmware upgrades. The list also names itself, or a second upgrade without a reinstall in between loses the keys (seen on 31 Dec 2026, `docs/development/findings/M8-openwrt-25.12.md`). Without the keys, every switch needs a factory reset.
 - Live state (link, counters, last inform) is RAM only.
 - A LuCI backup therefore contains the switch keys. Treat backup files as secrets.
 
@@ -389,7 +389,7 @@ The only open question is **how a factory Flex Mini comes to inform to this rout
 
 The switch then informs to that URL with the default key and adoption continues from step 1. To use Path B the daemon must find the switch's IP: UDP :10001 discovery, a DHCP lease lookup by MAC in `/tmp/dhcp.leases`, or manual entry.
 
-**Decision (P1, 28 Dec 2026): Path A works on firmware 2.1.6.762, so it's the default, with Path B as the automatic fallback.** Path B was also seen working, with another port. See `docs/findings/P1-adoption-path.md`.
+**Decision (P1, 28 Dec 2026): Path A works on firmware 2.1.6.762, so it's the default, with Path B as the automatic fallback.** Path B was also seen working, with another port. See `docs/development/findings/P1-adoption-path.md`.
 
 **Decision rule used for P1 (section 13):**
 - Path A works: ship Path A as the default and Path B as an automatic fallback (if a factory Flex Mini has a DHCP lease but hasn't informed within 60s, try the handoff).
@@ -402,7 +402,7 @@ The switch then informs to that URL with the default key and adoption continues 
 - The name is plain `unifi` on purpose. It's the name factory switches already look for, so one record serves both this and Path A adoption (6.2). And it keeps the project's own name out of anything stored on a switch, so the project could be renamed without touching adopted switches.
 - **P1 (28 Dec 2026): it resolves names,** looking up plain `unifi` before check-ins, both in factory state and while adopted by its previous controller. The original check, for the record: check the switch resolves names when informing (its factory default `http://unifi:8080/inform` suggests it does). If it doesn't, fall back to the IP and warn in Settings whenever the LAN address differs from the one the switches hold.
 - **Changing the port or name later:** the daemon first sends the new URL to every online switch, waits for each to check in on the new URL, then switches over. How the URL is sent to an adopted Flex Mini is to be confirmed in P2: Flex Direct puts `inform_url=` in `mgmt_cfg`; the general protocol also has a `set-adopt` command with a `uri` field. It listens on both old and new ports for 10 minutes. Switches that were offline need re-adopting, and the UI says which.
-- **Port:** Path A adoption only works on 8080, the port factory switches look for, so 8080 is the default and P0 checks it's free on the LAN side. If it isn't, another port can be used, but then every new switch needs the Path B handoff. **P0 (28 Dec 2026): it isn't free on GL firmware 4.11.2.** LuCI's `uhttpd` holds 8080 on all addresses. **Decision (28 Dec 2026):** on GL firmware a LAN-only firewall redirect sends 8080 to the daemon's own port. The daemon answers `/inform` and passes everything else through to LuCI at `127.0.0.1:8080` (`daemon -luci`), so GL's Advanced Settings button, which opens `http://<router>:8080/cgi-bin/luci/`, still works. GL's and LuCI's own settings aren't touched. The redirect must exist only while the daemon runs (M4), with automatic restart and a health check, because a frozen daemon would take LuCI on 8080 with it. **As built (29 Dec 2026):** a watchdog script asks the daemon for `/unifi-unplugged/health` every 5 seconds and owns the redirect. The redirect is a small nftables table of its own (`ip unplugged`), limited to the LAN device and the router's own LAN address. A firewall reload or restart only replaces OpenWrt's `inet fw4` table, so it leaves this one alone; if something clears every table, the watchdog puts it back within 5 seconds. Rejected: a redirect in `/etc/config/firewall` (a saved setting that would outlive a crash), and one handed to the firewall through procd (removing it needs a whole firewall reload, and a frozen daemon would keep it). Rejected: sending browsers to port 80 (LuCI's login page loads there, but its pages then fail with "No related RPC reply", because GL's web server has no `/ubus/`) or to 8443 (expired self-signed certificate). See `docs/findings/P0-mango2.md`.
+- **Port:** Path A adoption only works on 8080, the port factory switches look for, so 8080 is the default and P0 checks it's free on the LAN side. If it isn't, another port can be used, but then every new switch needs the Path B handoff. **P0 (28 Dec 2026): it isn't free on GL firmware 4.11.2.** LuCI's `uhttpd` holds 8080 on all addresses. **Decision (28 Dec 2026):** on GL firmware a LAN-only firewall redirect sends 8080 to the daemon's own port. The daemon answers `/inform` and passes everything else through to LuCI at `127.0.0.1:8080` (`daemon -luci`), so GL's Advanced Settings button, which opens `http://<router>:8080/cgi-bin/luci/`, still works. GL's and LuCI's own settings aren't touched. The redirect must exist only while the daemon runs (M4), with automatic restart and a health check, because a frozen daemon would take LuCI on 8080 with it. **As built (29 Dec 2026):** a watchdog script asks the daemon for `/unifi-unplugged/health` every 5 seconds and owns the redirect. The redirect is a small nftables table of its own (`ip unplugged`), limited to the LAN device and the router's own LAN address. A firewall reload or restart only replaces OpenWrt's `inet fw4` table, so it leaves this one alone; if something clears every table, the watchdog puts it back within 5 seconds. Rejected: a redirect in `/etc/config/firewall` (a saved setting that would outlive a crash), and one handed to the firewall through procd (removing it needs a whole firewall reload, and a frozen daemon would keep it). Rejected: sending browsers to port 80 (LuCI's login page loads there, but its pages then fail with "No related RPC reply", because GL's web server has no `/ubus/`) or to 8443 (expired self-signed certificate). See `docs/development/findings/P0-mango2.md`.
 
 #### 6.2.2 Which VLAN adoption happens on
 - A factory switch has no VLAN config, so it sits untagged in whatever VLAN the port it's plugged into gives it, and takes a DHCP lease there.
@@ -431,7 +431,7 @@ The switch then informs to that URL with the default key and adoption continues 
 - locate: see 6.4.2.
 
 #### 6.4.1 Firmware upgrades
-Rewritten on 30 Dec 2026 to match what was built (M7). Tested on the real Flex Mini from 2.1.6.762 to 2.1.3.755 and back, one run each way, 42 to 78 s. See `docs/findings/M7-firmware.md`.
+Rewritten on 30 Dec 2026 to match what was built (M7). Tested on the real Flex Mini from 2.1.6.762 to 2.1.3.755 and back, one run each way, 42 to 78 s. See `docs/development/findings/M7-firmware.md`.
 
 The switch updates itself: the controller sends `{"_type":"upgrade","version":…,"md5sum":…,"url":…}` once, and the switch downloads, flashes and restarts on its own. The Flex Mini accepts that form over plain HTTP, and fetches the file twice, 5 to 8 seconds apart (30 Dec 2026).
 
@@ -512,7 +512,7 @@ Tests, with the switch adopted (by Flex Direct or the early daemon):
 | **Access** | `switch.port.N.pvid=<VLAN>`, always, including `pvid=1` | That VLAN untagged. Other tags are dropped both ways. |
 | **Trunk** | no `pvid` line | VLAN 1 untagged and every other VLAN tagged. Nothing to choose. |
 
-The router's port must stay a trunk, so it never gets a `pvid` line. P2 test 1 showed this on the real switch, and UniFi Network 10.6.111 sends the same lines. It refuses a trunk with another untagged VLAN or with a VLAN left out on this model, so those are not offered here either. None of the three rows above was right. See `docs/findings/P2-flex-mini.md`.
+The router's port must stay a trunk, so it never gets a `pvid` line. P2 test 1 showed this on the real switch, and UniFi Network 10.6.111 sends the same lines. It refuses a trunk with another untagged VLAN or with a VLAN left out on this model, so those are not offered here either. None of the three rows above was right. See `docs/development/findings/P2-flex-mini.md`.
 
 The mockups already show an Access/Trunk toggle, so it stays. Their choice of native VLAN on a trunk goes, because it is always VLAN 1. Their auto-adopt list goes too (28 Dec 2026).
 
@@ -525,7 +525,7 @@ The mockups already show an Access/Trunk toggle, so it stays. Their choice of na
 
 ## 8. GL.iNet compatibility layer
 Keep all GL-specific behaviour in one module (`internal/platform/gl.go`) selected at runtime by detecting GL firmware (e.g. presence of `/etc/glversion` or `gl-sdk4-*` packages; confirm in P0). Items:
-- **dnsmasq:** the service writes the name to `/tmp/hosts/unifi-unplugged` and tells dnsmasq to read it again, rather than editing `/etc/config/dhcp`, in case the GL UI rewrites it. Not `/tmp/dnsmasq.d`, as planned before: OpenWrt 25.12 no longer reads that folder, while both releases read `/tmp/hosts` (29 Dec 2026, from their dnsmasq scripts). Checked on the Mango 2 the same day (`docs/findings/M4-package.md`). (P1, 28 Dec 2026: a hand-added entry in `/etc/config/dhcp` survived a lease-time change in the GL UI.)
+- **dnsmasq:** the service writes the name to `/tmp/hosts/unifi-unplugged` and tells dnsmasq to read it again, rather than editing `/etc/config/dhcp`, in case the GL UI rewrites it. Not `/tmp/dnsmasq.d`, as planned before: OpenWrt 25.12 no longer reads that folder, while both releases read `/tmp/hosts` (29 Dec 2026, from their dnsmasq scripts). Checked on the Mango 2 the same day (`docs/development/findings/M4-package.md`). (P1, 28 Dec 2026: a hand-added entry in `/etc/config/dhcp` survived a lease-time change in the GL UI.)
 - **Interface naming:** resolve the LAN device/bridge via `ubus call network.interface.lan status`, not hard-coded names.
 - **Ports in use:** pick the default inform port from P0 results.
 - **Firmware upgrades remove the plugin.** On GL firmware, user-installed packages are gone after a firmware upgrade even with "Keep settings"; only config survives. With no internet they can't be re-downloaded. So:
@@ -601,7 +601,7 @@ No simulator is written from scratch.
    - **Wrong-VLAN adoption:** plug a factory switch into an access port on another VLAN; it isn't adopted and the hint appears (6.2.2).
    - **Cut-off link:** make the trunk to a second switch an access port; the confirm dialog appears, and reverting brings the second switch back.
    - GL's themes, and LuCI's light and dark ones, desktop and phone width.
-4. **Hardware/VM: stock OpenWrt 25.12.** Install the `.apk` on another MT7621 device (or x86 VM, with a switch on a USB NIC); run the same functional steps. **Done in an x86-64 VM with simulated switches, 31 Dec 2026** (`docs/findings/M8-openwrt-25.12.md`). Still open with a real switch.
+4. **Hardware/VM: stock OpenWrt 25.12.** Install the `.apk` on another MT7621 device (or x86 VM, with a switch on a USB NIC); run the same functional steps. **Done in an x86-64 VM with simulated switches, 31 Dec 2026** (`docs/development/findings/M8-openwrt-25.12.md`). Still open with a real switch.
 5. **Resource check:** RSS and CPU on the Mango 2 with 3 switches, checking in every 10 seconds (the Flex Mini ignores shorter intervals, P2).
 6. **Offline clock:** boot the Mango 2 with no WAN.
    - Check-in ages and timeouts still behave.
@@ -659,11 +659,11 @@ Run Flex Direct (Docker) on a laptop against the switch, or the early daemon onc
 **Order changed on 30 Dec 2026:** Matt owns one Flex Mini and several US-8 and US-8-60W, so the full-firmware driver (5.7, until now v2) comes straight after M6, and firmware upgrades after that. In the end firmware came first (M7), and the driver waits for the hardware.
 
 1. **M1 — foundations:** unifi-emu wired in as codec and test fleet; the controller answers a fake device's informs (404 while waiting). **Done 28 Dec 2026.**
-2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/findings/M2-real-adoption.md`).
-3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots. **Built 28 Dec 2026** and checked on the real switch (`docs/findings/M3-port-config.md`).
-4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, both SDKs built by a script; runs headless on the Mango 2. **Built 29 Dec 2026** and checked on the Mango 2 the same day (`docs/findings/M4-package.md`).
-5. **M5 — VLAN read-through (5.5.1–5.5.2)** and the web pages, in GL's interface and in LuCI (`docs/m5-scope.md`).
-6. **M6 — reset/recovery, several Flex Minis (simulated)**, typed VLANs and a wording pass (`docs/m6-scope.md`). Then the `usw` driver, starting with a bench check of a US-8-60W, and several real switches together.
+2. **M2 — adoption:** adoption over inform against unifi-emu's `USMINI`, then the real switch by whichever path P1 showed works; Path B handoff and the Flex Mini shim if needed. **Done 28 Dec 2026,** including one real adoption (`docs/development/findings/M2-real-adoption.md`).
+3. **M3 — provisioning:** Flex Mini `system_cfg`/`mgmt_cfg` (VLAN, name, LED, mirror, isolation, port on/off); cfgversion confirmation; snapshots. **Built 28 Dec 2026** and checked on the real switch (`docs/development/findings/M3-port-config.md`).
+4. **M4 — OpenWrt packaging:** procd, UCI, rpcd, both SDKs built by a script; runs headless on the Mango 2. **Built 29 Dec 2026** and checked on the Mango 2 the same day (`docs/development/findings/M4-package.md`).
+5. **M5 — VLAN read-through (5.5.1–5.5.2)** and the web pages, in GL's interface and in LuCI (`docs/development/m5-scope.md`).
+6. **M6 — reset/recovery, several Flex Minis (simulated)**, typed VLANs and a wording pass (`docs/development/m6-scope.md`). Then the `usw` driver, starting with a bench check of a US-8-60W, and several real switches together.
 7. **M7 — firmware upgrades (6.4.1).**
 8. **M8 — hardware test plan pass on GL firmware;** stock 25.12 pass on stand-in hardware.
 9. **M9 (v1.x) — "Add VLAN" helper (5.5.3).**
