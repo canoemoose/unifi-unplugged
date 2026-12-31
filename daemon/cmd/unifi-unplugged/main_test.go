@@ -289,3 +289,42 @@ func TestStopsWithAnUnusedConnection(t *testing.T) {
 	time.Sleep(50 * time.Millisecond) // for the daemon to accept it
 	r.stop()                          // reports an error itself
 }
+
+func TestConnectionsAreLimited(t *testing.T) {
+	inner, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer inner.Close()
+	l := limitConns(inner, 1)
+	got := make(chan net.Conn)
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			got <- c
+		}
+	}()
+	for range 2 {
+		c, err := net.Dial("tcp", inner.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+	}
+	first := <-got
+	select {
+	case <-got:
+		t.Fatal("a second one was let in")
+	case <-time.After(100 * time.Millisecond):
+	}
+	first.Close()
+	first.Close() // must not free a second slot
+	select {
+	case <-got:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the next one was never let in")
+	}
+}

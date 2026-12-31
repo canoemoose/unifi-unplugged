@@ -252,7 +252,7 @@ func TestLateUpgrade(t *testing.T) {
 	b.wantStep(UpgradeDone)
 }
 
-// If it loses its config on the way, it waits for adoption, on the new version.
+// If it loses its config on the way, it can be adopted again at once.
 func TestUpgradeThatResets(t *testing.T) {
 	b, f := upgradeBench(t)
 	b.ok(b.Upgrade(mac1, newer))
@@ -260,9 +260,27 @@ func TestUpgradeThatResets(t *testing.T) {
 	f.Reset()
 	b.tick(20 * time.Second)
 	b.checkIn(f)
-	b.wantStep(UpgradeDone)
-	if s := b.status(); s.State != Waiting || s.Firmware != newer {
+	b.want(mac1, Waiting)
+	b.adopt(f)
+	if s := b.status(); s.Firmware != newer || s.Upgrade != nil {
 		t.Errorf("%+v", s)
+	}
+}
+
+// Anyone can say that they are this switch in factory state. The file must stay
+// there for the real one, which may be writing it to flash.
+func TestForgedInformDuringUpgrade(t *testing.T) {
+	b, f := upgradeBench(t)
+	b.ok(b.Upgrade(mac1, newer))
+	f.BadFlash = true // it fetches the file and does not run it yet
+	b.checkIn(f)
+	b.tick(5 * time.Second)
+	forged := flexminitest.New(t, mac1)
+	forged.Version = newer
+	b.checkIn(forged)
+	b.wantStep(UpgradeFetched)
+	if _, err := b.fetch("/fw/USMINI/" + newer + ".bin"); err != nil {
+		t.Error("the file was withdrawn")
 	}
 }
 

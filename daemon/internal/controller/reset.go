@@ -124,7 +124,7 @@ func (c *Controller) wipesBehind(d *device) bool {
 func (c *Controller) wiped(d *device) {
 	before := *d
 	*d = device{Device: store.Device{MAC: d.MAC, Model: d.Model, Firmware: d.Firmware, LastIP: d.LastIP, MgmtPort: d.MgmtPort},
-		seen: d.seen, lastSeen: d.lastSeen, uptime: -1}
+		seen: d.seen, lastSeen: d.lastSeen, greeted: true, uptime: -1}
 	if err := c.save(); err != nil {
 		*d = before
 		d.wipe = wipeState{} // it is then like any switch whose button was pressed

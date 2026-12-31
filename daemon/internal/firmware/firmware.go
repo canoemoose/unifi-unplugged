@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"unifi-unplugged/daemon/internal/store"
@@ -74,11 +75,13 @@ type Library struct {
 	busy     string // "check", or model/version being downloaded
 	err      string
 	upload   []byte
+	dropAt   *time.Timer // for an upload that is never finished
+	free     func(dir string) (int64, error)
 }
 
 // New keeps its files in the firmware folder under stateDir.
 func New(stateDir string, log *slog.Logger) *Library {
-	l := &Library{dir: filepath.Join(stateDir, "firmware"), api: API, hosts: []string{"ui.com", "ubnt.com"}, log: log, releases: map[string][]Release{},
+	l := &Library{dir: filepath.Join(stateDir, "firmware"), api: API, hosts: []string{"ui.com", "ubnt.com"}, log: log, free: freeSpace, releases: map[string][]Release{},
 		client: &http.Client{Timeout: 2 * time.Minute, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 			if r.URL.Scheme != "https" || len(via) > 5 {
 				return errors.New("redirect refused")
@@ -218,6 +221,15 @@ func (l *Library) View() View {
 	return v
 }
 
+// spareSpace is left on the router's flash for its settings.
+const spareSpace = 1 << 20
+
+func freeSpace(dir string) (int64, error) {
+	var s syscall.Statfs_t
+	err := syscall.Statfs(dir, &s)
+	return int64(s.Bavail) * int64(s.Bsize), err
+}
+
 func (l *Library) biggest(model string) int {
 	n := 0
 	for _, r := range l.releases[model] {
@@ -268,6 +280,9 @@ func (r Release) is(b []byte) bool {
 // keep saves an image that has been checked. The facts go first: a file with
 // none would never be found. Call with mu held.
 func (l *Library) keep(model string, r Release, b []byte) error {
+	if n, err := l.free(filepath.Dir(l.dir)); err == nil && n < int64(len(b))+spareSpace {
+		return errors.New("not enough free space on router")
+	}
 	path := l.path(model, r.Version)
 	if err := store.WriteJSON(strings.TrimSuffix(path, ".bin")+".json", r); err != nil {
 		return fmt.Errorf("saving firmware: %w", err)
@@ -445,6 +460,9 @@ func (l *Library) Download(model, version string) error {
 	})
 }
 
+// uploadFor is how long to wait for the next part.
+const uploadFor = 2 * time.Minute
+
 // Upload takes a file in parts, in order. With the last one it is kept if it is,
 // or begins with, a release of the model, and its version is returned. The file
 // on Ubiquiti's download page is the image with something for another chip
@@ -454,6 +472,9 @@ func (l *Library) Upload(model string, offset int, part []byte, last bool) (stri
 	defer l.mu.Unlock()
 	if l.releases[model] == nil {
 		return "", ErrUnknown
+	}
+	if l.dropAt != nil {
+		l.dropAt.Stop()
 	}
 	if offset == 0 {
 		l.upload = nil
@@ -467,6 +488,11 @@ func (l *Library) Upload(model string, offset int, part []byte, last bool) (stri
 	}
 	l.upload = append(l.upload, part...)
 	if !last {
+		l.dropAt = time.AfterFunc(uploadFor, func() {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			l.upload = nil
+		})
 		return "", nil
 	}
 	b := l.upload

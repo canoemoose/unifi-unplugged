@@ -14,8 +14,10 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"unifi-unplugged/daemon/internal/desired"
 	"unifi-unplugged/daemon/internal/firmware"
@@ -89,6 +91,7 @@ type device struct {
 	store.Device
 	stored   bool // has a record on disk: adopted, or part-way
 	reset    bool // has a record but came back on the default key
+	greeted  bool // its first factory check-in is in the log
 	otherKey bool
 	name     string // empty means the default one
 
@@ -246,6 +249,17 @@ type informBody struct {
 	CfgVersion string `json:"cfgversion"`
 }
 
+// sound is false for texts that no switch sends. They are kept and logged, and
+// anyone on the network can send them, so they must not be long.
+func (b informBody) sound() bool {
+	for _, s := range []string{b.Model, b.Version, b.IP, b.CfgVersion} {
+		if len(s) > 64 || strings.ContainsFunc(s, unicode.IsControl) {
+			return false
+		}
+	}
+	return true
+}
+
 // Inform handles one request. A nil reply means answer 404 with no body.
 func (c *Controller) Inform(packet []byte) []byte {
 	hw, err := wire.PeekMAC(packet)
@@ -286,6 +300,10 @@ func (c *Controller) Inform(packet []byte) []byte {
 	}
 	if m, err := normMAC(b.MAC); err != nil || m != mac {
 		c.cfg.Log.Debug("inform names a different MAC", "mac", mac)
+		return nil
+	}
+	if !b.sound() {
+		c.cfg.Log.Debug("inform holds texts that no switch sends", "mac", mac)
 		return nil
 	}
 
@@ -340,13 +358,15 @@ func (c *Controller) makeRoom() bool {
 	return true
 }
 
+// onDefaultKey answers a switch in factory state, or anyone who says that they are
+// that switch: the key is public. So nothing here may end or change what is under
+// way for a switch we have adopted, or what is saved about it.
 func (c *Controller) onDefaultKey(d *device, b informBody, x informExtras) map[string]any {
-	if !d.stored && !d.reset && d.Model == "" {
+	if !d.stored && !d.greeted {
+		d.greeted = true
 		c.cfg.Log.Info("factory switch checked in", "mac", d.MAC, "model", b.Model, "firmware", b.Version, "ip", b.IP)
 	}
-	c.upgradeReport(d, b.Version, x.Uptime)
 	if d.stored && !d.wipe.sent.IsZero() {
-		d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
 		c.wiped(d)
 	}
 	if d.stored && d.Adopted && !d.reset {
@@ -357,7 +377,9 @@ func (c *Controller) onDefaultKey(d *device, b informBody, x informExtras) map[s
 		if d.Model == "" && !d.stored {
 			c.loadWanted(d) // so that the page can say it has saved settings
 		}
-		d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
+		if !d.stored {
+			d.Model, d.Firmware, d.LastIP = b.Model, b.Version, b.IP
+		}
 		if len(x.Ports) > 0 {
 			d.MgmtPort = c.managementPort(x.Ports, d.MgmtPort)
 		}

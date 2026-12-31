@@ -67,17 +67,45 @@ func TestOpenRejects(t *testing.T) {
 	notObject, _ := Seal(testMAC, []byte(`[1]`), testKey, false)
 	plain := append(change(func(b []byte) []byte { b[15] = 0; b[39] = 7; return b[:40] }), `{"a":1}`...)
 	for name, b := range map[string][]byte{
-		"not an object":  notObject,
-		"unencrypted":    plain,
-		"snappy":         change(func(b []byte) []byte { b[15] |= 4; return b }),
-		"tampered":       change(func(b []byte) []byte { b[45] ^= 1; return b }),
-		"truncated":      good[:50],
-		"short":          good[:20],
-		"empty":          nil,
-		"big compressed": change(func(b []byte) []byte { b[15] |= 2; return append(b, make([]byte, maxCompressed)...) }),
+		"not an object": notObject,
+		"unencrypted":   plain,
+		"snappy":        change(func(b []byte) []byte { b[15] |= 4; return b }),
+		"tampered":      change(func(b []byte) []byte { b[45] ^= 1; return b }),
+		"truncated":     good[:50],
+		"short":         good[:20],
+		"empty":         nil,
+		"long":          change(func(b []byte) []byte { return append(b, make([]byte, MaxPacket)...) }),
+		"bad length":    change(func(b []byte) []byte { b[36] = 0xff; return b }),
 	} {
 		if _, err := Open(b, testKey); err == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// unifi-emu compresses all it writes, in both cipher modes. A small packet must
+// not be able to grow into something that fills the router's memory.
+func TestOpenCompressed(t *testing.T) {
+	for _, size := range []int{10, 50 << 10, 1 << 20} {
+		p := inform.Packet{Payload: []byte(`{"a":"` + strings.Repeat("x", size) + `"}`)}
+		copy(p.MAC[:], testMAC)
+		cbc, err := p.Encode(testKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gcm, err := p.EncodeGCM(testKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for mode, b := range map[string][]byte{"cbc": cbc, "gcm": gcm} {
+			m, err := Open(b, testKey)
+			if size > MaxPacket {
+				if err == nil {
+					t.Errorf("%s: %d bytes became %d and were accepted", mode, len(b), len(m.Payload))
+				}
+			} else if err != nil || !bytes.Equal(m.Payload, p.Payload) {
+				t.Errorf("%s, %d bytes: %v", mode, size, err)
+			}
 		}
 	}
 }

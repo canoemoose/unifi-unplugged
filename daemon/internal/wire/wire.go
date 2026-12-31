@@ -1,11 +1,11 @@
-// Package wire is the controller's side of the inform packet format. Reading
-// is unifi-emu's codec behind checks a controller needs; writing is ours,
-// because unifi-emu always compresses and the Flex Mini's own packets are
-// uncompressed (spec 6.1).
+// Package wire is the controller's side of the inform packet format. It is ours
+// and not unifi-emu's, which always compresses what it writes and puts no limit
+// on what a compressed packet can grow to (spec 6.1).
 package wire
 
 import (
 	"bytes"
+	"compress/zlib"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"sync"
 
@@ -30,11 +31,9 @@ const (
 	flagSnappy    = 0x04
 	flagGCM       = 0x08
 
-	// MaxPacket is the largest request accepted. A real Flex Mini sends 3.5 KB.
+	// MaxPacket is the largest request accepted, before and after it is
+	// decompressed. A real Flex Mini sends 3.5 KB, not compressed.
 	MaxPacket = 64 << 10
-	// maxCompressed is lower because zlib can expand about 1000 times and
-	// the decoder has no limit of its own: 16 KB can become at most 16 MB.
-	maxCompressed = 16 << 10
 )
 
 // ErrNoKey means none of the offered keys opens the packet.
@@ -72,7 +71,7 @@ func Open(b []byte, keys ...string) (*Message, error) {
 		return nil, errors.New("packet is not encrypted")
 	case flags&flagSnappy != 0:
 		return nil, errors.New("snappy compression is not supported")
-	case len(b) > MaxPacket, flags&flagZlib != 0 && len(b) > maxCompressed:
+	case len(b) > MaxPacket:
 		return nil, fmt.Errorf("packet too large: %d bytes", len(b))
 	}
 
@@ -82,17 +81,74 @@ func Open(b []byte, keys ...string) (*Message, error) {
 		if k == "" {
 			continue
 		}
-		p, err := inform.Decode(b, k)
+		p, err := decode(b, flags, k)
 		if err != nil {
 			continue
 		}
 		var obj map[string]json.RawMessage
-		if json.Unmarshal(p.Payload, &obj) != nil || obj == nil {
+		if json.Unmarshal(p, &obj) != nil || obj == nil {
 			continue
 		}
-		return &Message{Payload: p.Payload, Key: k, GCM: flags&flagGCM != 0}, nil
+		return &Message{Payload: p, Key: k, GCM: flags&flagGCM != 0}, nil
 	}
 	return nil, ErrNoKey
+}
+
+// decode decrypts and decompresses one packet.
+func decode(b []byte, flags uint16, keyHex string) ([]byte, error) {
+	n := binary.BigEndian.Uint32(b[36:40])
+	if uint64(n) > uint64(len(b)-headerLen) {
+		return nil, errors.New("packet is cut short")
+	}
+	iv, body := b[16:32], b[headerLen:headerLen+int(n)]
+	block, err := newCipher(keyHex)
+	if err != nil {
+		return nil, err
+	}
+	var plain []byte
+	if flags&flagGCM != 0 {
+		a, err := cipher.NewGCMWithNonceSize(block, len(iv))
+		if err != nil {
+			return nil, err
+		}
+		if plain, err = a.Open(nil, iv, body, b[:headerLen]); err != nil {
+			return nil, err
+		}
+	} else {
+		if len(body) == 0 || len(body)%16 != 0 {
+			return nil, errors.New("not whole blocks")
+		}
+		plain = make([]byte, len(body))
+		cipher.NewCBCDecrypter(block, iv).CryptBlocks(plain, body)
+		pad := int(plain[len(plain)-1])
+		if pad < 1 || pad > 16 {
+			return nil, errors.New("bad padding")
+		}
+		plain = plain[:len(plain)-pad]
+	}
+	if flags&flagZlib == 0 {
+		return plain, nil
+	}
+	z, err := zlib.NewReader(bytes.NewReader(plain))
+	if err != nil {
+		return nil, err
+	}
+	defer z.Close()
+	if plain, err = io.ReadAll(io.LimitReader(z, MaxPacket+1)); err != nil {
+		return nil, err
+	}
+	if len(plain) > MaxPacket {
+		return nil, errors.New("too large when decompressed")
+	}
+	return plain, nil
+}
+
+func newCipher(keyHex string) (cipher.Block, error) {
+	key, err := inform.ParseKey(keyHex)
+	if err != nil {
+		return nil, err
+	}
+	return aes.NewCipher(key)
 }
 
 // Seal builds an uncompressed packet. The header version is 0, which is what
@@ -101,11 +157,7 @@ func Seal(mac net.HardwareAddr, payload []byte, keyHex string, gcm bool) ([]byte
 	if len(mac) != 6 {
 		return nil, fmt.Errorf("bad MAC %q", mac)
 	}
-	key, err := inform.ParseKey(keyHex)
-	if err != nil {
-		return nil, err
-	}
-	block, err := aes.NewCipher(key)
+	block, err := newCipher(keyHex)
 	if err != nil {
 		return nil, err
 	}

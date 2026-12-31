@@ -254,3 +254,17 @@ func TestOneDownloadAtATime(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestKeepsSomeSpaceFree(t *testing.T) {
+	l := New(t.TempDir(), quiet)
+	image := []byte(strings.Repeat("made up", 1000))
+	l.add(model, release("2.2.0.900", image))
+	l.free = func(string) (int64, error) { return spareSpace + 6999, nil }
+	if _, err := l.Upload(model, 0, image, true); err == nil || len(l.Kept(model)) != 0 {
+		t.Errorf("kept on a full router: %v", err)
+	}
+	l.free = func(string) (int64, error) { return spareSpace + 7000, nil }
+	if _, err := l.Upload(model, 0, image, true); err != nil {
+		t.Error(err)
+	}
+}

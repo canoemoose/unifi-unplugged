@@ -252,6 +252,34 @@ func TestForgedFactoryInformDoesNoLastingHarm(t *testing.T) {
 	}
 }
 
+// Nor does a stream of them wear out the flash.
+func TestForgedInformsAreNotSaved(t *testing.T) {
+	b, real := newBench(t, &memStore{}), flexminitest.New(t, mac1)
+	b.adopt(real)
+	saves := b.st.saves
+	for i := range 5 {
+		forged := flexminitest.New(t, mac1)
+		forged.Version = fmt.Sprintf("9.9.9.%d", i)
+		b.checkIn(forged)
+		b.checkIn(real)
+	}
+	if b.st.saves != saves {
+		t.Errorf("%d saves", b.st.saves-saves)
+	}
+	b.want(mac1, InSync)
+}
+
+func TestLongTextsAreRefused(t *testing.T) {
+	b, f := newBench(t, &memStore{}), flexminitest.New(t, mac1)
+	for _, version := range []string{strings.Repeat("9", 65), "2.1\x1b[2J"} {
+		f.Version = version
+		b.checkIn(f)
+	}
+	if n := len(b.Status()); n != 0 {
+		t.Errorf("%d switches listed", n)
+	}
+}
+
 func TestGivesUpOnRejectedConfig(t *testing.T) {
 	b, f := newBench(t, &memStore{}), flexminitest.New(t, mac1)
 	f.KeepCfg = true

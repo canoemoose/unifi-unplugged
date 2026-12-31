@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -272,7 +273,7 @@ func (c *Controller) ServeFirmware(w http.ResponseWriter, r *http.Request) bool 
 	if u == nil {
 		return false
 	}
-	c.cfg.Log.Info("the switch is fetching its firmware", "mac", d.MAC, "from", r.RemoteAddr, "agent", r.UserAgent())
+	c.cfg.Log.Info("the switch is fetching its firmware", "mac", d.MAC, "from", r.RemoteAddr, "agent", fmt.Sprintf("%.64s", r.UserAgent()))
 	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(fetchWithin)) // it writes to flash as it reads
 	w.Header().Set("Content-Type", "application/octet-stream")
 	count := &countingWriter{ResponseWriter: w}

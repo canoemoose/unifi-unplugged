@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -165,11 +166,11 @@ func daemon(ctx context.Context, args []string) error {
 	}
 
 	timeouts := func(h http.Handler) *http.Server {
-		return &http.Server{Handler: h, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
+		return &http.Server{Handler: h, MaxHeaderBytes: 16 << 10, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
 	}
 	inform, ctl := timeouts(handler), timeouts(control.Handler(c, *bench))
 	failed := make(chan error, 2)
-	go func() { failed <- inform.Serve(il) }()
+	go func() { failed <- inform.Serve(limitConns(il, maxConns)) }()
 	go func() { failed <- ctl.Serve(cl) }()
 	log.Info("listening", "version", app.Version, "inform", il.Addr().String(), "inform_url", *informURL, "state", *stateDir)
 
@@ -183,6 +184,39 @@ func daemon(ctx context.Context, args []string) error {
 		log.Info("stopping")
 	}
 	return errors.Join(err, shutdown(inform), shutdown(ctl))
+}
+
+// maxConns is far more than a kit of switches and a few browsers on LuCI need.
+const maxConns = 100
+
+// limitConns makes further connections wait while there are n, which bounds the
+// memory that they can use.
+func limitConns(l net.Listener, n int) net.Listener {
+	return &limited{l, make(chan struct{}, n)}
+}
+
+type limited struct {
+	net.Listener
+	slots chan struct{}
+}
+
+func (l *limited) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	l.slots <- struct{}{}
+	return &limitedConn{Conn: c, free: sync.OnceFunc(func() { <-l.slots })}, nil
+}
+
+type limitedConn struct {
+	net.Conn
+	free func()
+}
+
+func (c *limitedConn) Close() error {
+	defer c.free()
+	return c.Conn.Close()
 }
 
 // newLog makes the logger. A level that is not known, perhaps a slip in the
