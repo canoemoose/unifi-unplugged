@@ -75,6 +75,8 @@
 	padding: 0;
 	background: none;
 }
+/* LuCI's own header has these for the bar across its top. */
+.upg header { margin-top: 0; margin-left: 0; margin-right: 0; box-shadow: none; }
 /* The name and state of a switch with its buttons, and its details on a line
    below. The details change length all the time, so they must not share a line
    with the buttons. A long name wraps in its own space. */
