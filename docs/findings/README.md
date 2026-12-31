@@ -1,6 +1,6 @@
 # Findings
 
-One file per hardware check, written at the bench. Names used by `brief.md`:
+One file per hardware check, written at the bench. The first two:
 
 - `P0-mango2.md`: facts about the router
 - `P1-adoption-path.md`: how a factory Flex Mini reaches a controller

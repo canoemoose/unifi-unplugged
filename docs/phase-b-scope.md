@@ -1,6 +1,6 @@
 # Phase B scope: M1 and M2
 
-**Objective:** a controller that adopts a (fake) Flex Mini over inform, survives a restart part-way, and can fall back to the port-22 handoff. `brief.md` has the definition of done.
+**Objective:** a controller that adopts a (fake) Flex Mini over inform, survives a restart part-way, and can fall back to the port-22 handoff. `brief.md` (deleted on 31 Dec 2026, still in the git history) has the definition of done.
 
 **Constraints:** spec sections 3, 5.1, 5.6, 6.1, 6.2 and 7. No UCI, LuCI, packaging or port config.
 

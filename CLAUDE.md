@@ -10,7 +10,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 
 | Path | What |
 |---|---|
-| `brief.md` | The first task, finished. The `docs/m*-scope.md` files are the later ones. |
+| `docs/*-scope.md` | One file per task: what was planned and what was done. |
 | `docs/SPEC.md` | The design. Source of truth for scope and behaviour. |
 | `docs/mockups/` | Screen images of the planned web pages, plus their source under `source/`. |
 | `docs/findings/` | What hardware checks actually showed. One file per check. |
@@ -24,7 +24,7 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 ## Working with Matt
 
 - Matt is a live-events technician who builds tools, not a professional developer. Explain decisions plainly.
-- Two modes. **Autonomous:** work through without check-ins, then give one summary of changes, assumptions and flags. **Interactive:** small steps with feedback. `brief.md` says which applies. If it's unclear, ask one short question.
+- Two modes. **Autonomous:** work through without check-ins, then give one summary of changes, assumptions and flags. **Interactive:** small steps with feedback. If it's unclear which applies, ask one short question.
 - Batch questions. Don't drip-feed them.
 - UK English in docs, comments and UI text.
 - UI text is for network technicians: usual terms, no articles (a, an, the), no full stop after a single phrase. Say only what the control does not already show. `docs/wording-review.md` has the rules and the agreed wording.
