@@ -36,7 +36,7 @@ For the US-8 step, not M6, but agreed here:
 
 The plan for the US-8 is in `docs/usw-scope.md`.
 
-1. Bench session with a US-8-60W, to learn how it behaves, before building anything. **Never on the home network, above all after a factory reset.**
+1. Bench session with a US-8-60W, to learn how it behaves, before building anything. **Never on a network with another UniFi controller, above all after a factory reset.**
 2. The `usw` driver (spec 5.7).
 3. A US-8-60W and the Flex Mini together: the real several-switch checks.
 4. Firmware upgrades (M7), for both families.

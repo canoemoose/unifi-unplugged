@@ -8,7 +8,7 @@ Adopt a US-8-60W and a US-8 beside the Flex Mini, and set their ports from the s
 
 ## Constraints
 
-- **Never on the home network, above all after a factory reset.** Only the Mango 2 and the laptop, WAN unplugged.
+- **Never on a network with another UniFi controller, above all after a factory reset.** Only the Mango 2 and the laptop, WAN unplugged.
 - Nothing is sent to the switch in part 1 of the bench session.
 - Facts only from dragoman (GPL-3.0). unifi-emu (MIT) may be used with its notice.
 - No unscrubbed captures in git. `system.cfg` can hold keys and password hashes.

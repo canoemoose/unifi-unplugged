@@ -61,10 +61,10 @@ A cut-down UniFi controller that runs as an OpenWrt package on a small travel ro
 
 ## Bench safety
 
-Matt's home network is a managed UniFi network. A factory-reset switch that touches it gets adopted by the real controller.
+Never connect a test switch to a network that has another UniFi controller: that controller can adopt it after a factory reset. Treat every network except the Mango 2's LAN as one of those.
 
-- The test switch connects only to the Mango 2 and Matt's laptop, never to the home network. The Mango 2's WAN port stays unplugged during hardware tests unless Matt says otherwise.
-- The laptop is on the home Wi-Fi for internet and reaches the Mango 2 by Ethernet. Don't enable bridging or internet sharing between the two.
+- The test switch connects only to the Mango 2 and the bench PC, never to any other network. The Mango 2's WAN port stays unplugged during hardware tests unless Matt says otherwise.
+- The bench PC reaches the Mango 2 by Ethernet and has its internet over another network. Don't enable bridging or internet sharing between the two.
 - Only talk to the Mango 2 and the test switch. No scanning or probing of anything else.
 - Record every change made on the Mango 2 in the findings file for that check.
 - Physical steps (cabling, reset button) are Matt's. Ask and wait.

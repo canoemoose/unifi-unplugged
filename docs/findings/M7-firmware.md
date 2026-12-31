@@ -90,3 +90,5 @@ The 35 seconds come from the simulator, not from a real switch.
 - Not tried with more than one real switch.
 
 Packages 0.5.0-42 to 0.5.0-52 were installed on the Mango 2 while the pages were worked on. The simulated switches were forgotten on 31 Dec 2026.
+
+Package 0.5.0-55 was installed on 31 Dec 2026 over 0.5.0-52, after a backup. The daemon was stopped for 11 s, and the real switch was back in sync 1 s after it started. Its exported config was the same before and after. Peak memory in the first half minute: 8.3 MB. opkg left its copy of the default settings in `/etc/config/unplugged-opkg`, which nothing reads.

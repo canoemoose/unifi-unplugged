@@ -17,19 +17,19 @@ Nothing after M2 is in scope for this session. No packaging, no LuCI, no provisi
 
 ### The bench, and the rules for it
 
-Matt's laptop is also on his home network, which is a managed UniFi network with a real controller. The Flex Mini must never see that network while it's in factory state, or the real controller will adopt it.
+The bench PC is also on another network, which has a real UniFi controller. The Flex Mini must never see that network while it's in factory state, or the real controller will adopt it.
 
-- The Flex Mini connects **only** to the Mango 2's LAN port and Matt's laptop. Nothing else plugs into it, and it never connects to the home network.
+- The Flex Mini connects **only** to the Mango 2's LAN port and the bench PC. Nothing else plugs into it, and it never connects to the other network.
 - The Mango 2's **WAN port stays unplugged** for the whole of Phase A.
 - Factory-reset the Flex Mini **only after** it's cabled to the Mango 2.
-- Talk only to the Mango 2 and the Flex Mini. Don't scan, probe or SSH to anything on the home network, and don't touch the home UniFi controller.
+- Talk only to the Mango 2 and the Flex Mini. Don't scan, probe or SSH to anything on the other network, and don't touch its UniFi controller.
 - Changes allowed on the Mango 2: one dnsmasq address entry, temporary DNS query logging, and files under `/tmp`. Anything else, ask first. Record every change in the findings file so it can be undone.
 - Don't install packages on the Mango 2 (it has no internet in this phase anyway).
-- Don't "forget" the switch in the home controller. Leaving its record there is how it gets back afterwards.
+- Don't "forget" the switch in the other controller. Leaving its record there is how it gets back afterwards.
 
 ### How the bench is cabled
 
-The laptop gets its internet from the home Wi-Fi, so it reaches the Mango 2 by Ethernet. The Mango 2 has one LAN port, so the cabling changes between stages:
+The laptop gets its internet from the other network, so it reaches the Mango 2 by Ethernet. The Mango 2 has one LAN port, so the cabling changes between stages:
 
 - **Stage 1 (A1 to A3, no switch yet):** laptop Ethernet straight into the Mango 2 LAN port.
 - **Stage 2 (A4 onwards):** Mango 2 LAN port to Flex Mini port 1, laptop Ethernet to another Flex Mini port. A factory Flex Mini should pass traffic like a plain switch, so the laptop still reaches the Mango 2 through it.
@@ -95,7 +95,7 @@ uci commit dhcp
 nslookup unifi <mango-lan-ip>
 ```
 
-Query the Mango 2 by address as shown. The laptop's own resolver may answer `unifi` with the home controller.
+Query the Mango 2 by address as shown. The laptop's own resolver may answer `unifi` with the other controller.
 
 ### A4. The test (P1)
 
@@ -117,7 +117,7 @@ Query the Mango 2 by address as shown. The laptop's own resolver may answer `uni
 - Stop `informlog`.
 - Write `docs/findings/P1-adoption-path.md`: what was done, what was seen, and the outcome against the decision rule in spec 6.2 (Path A works / only Path B works / neither).
 - Update `docs/SPEC.md`: the evidence table in section 0, the decision in 6.2, and any P0 facts that change sections 3, 8 or 12. Keep the edits small and dated.
-- Tell Matt the outcome in a few lines and confirm he's happy for Phase B to run unattended. The switch can stay on the Mango 2 or go back to the home network; if it goes back, the home controller should re-adopt it.
+- Tell Matt the outcome in a few lines and confirm he's happy for Phase B to run unattended. The switch can stay on the Mango 2 or go back to the other network; if it goes back, the other controller should re-adopt it.
 
 **If neither path works, stop after A5.** The design has a fallback for that (spec 6.2 and the last paragraph of section 13) and it needs a decision from Matt, not a workaround.
 
